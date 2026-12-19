@@ -3,9 +3,9 @@
 // Split out of the single board.js (issue #8); the modules share state through core.js.
 import { openAsk } from "./ask.js";
 import { endQuest } from "./ending.js";
-import { $, allyMeta, CS, esc, escortedBy, exploredSet, FURN_LABEL, fxChips, H, hasFx, HERO_META, isWallEdge, K, knownTraps, MON_META, parseDoor, peek, reg, requestRender, rockSet, S, send, shownHero, shownLog, shownMonsters, T, theFig, theHero, TOPT, TRAP_NAME, ui, W } from "./core.js";
+import { $, allyMeta, CS, esc, escortedBy, exploredSet, FURN_LABEL, fxChips, H, hasFx, HERO_META, hpOf, isWallEdge, K, knownTraps, maxHpOf, MON_META, parseDoor, peek, reg, requestRender, rockSet, S, send, shownHero, shownLog, shownMonsters, T, theFig, theHero, TOPT, TRAP_NAME, ui, W } from "./core.js";
 import { KEYS, markKey } from "./keys.js";
-import { aliveOrder, attack, endTurn, moveAlly, moveHero, openDoor, request, rollMove, undoMove } from "./turn.js";
+import { aliveOrder, attack, endTurn, moveAlly, moveHero, openDoor, request, startMove, undoMove, useAbility } from "./turn.js";
 import { openHero, openHeroId } from "./hero.js";
 import { openSpells } from "./spells.js";
 import { heroFxActive, lungeOf, pendingReady, showAttack } from "./fx.js";
@@ -38,23 +38,31 @@ function renderDice() {
   // In the 3D HUD the battle panel (fx.js) rolls and shows combat dice, so the tray keeps to movement rolls: a
   // combat roll there would give the result away before the panel's dice land. The exception is a Potion of
   // Battle roll waiting for Reroll or Keep, which only the tray shows.
-  box.classList.toggle("combat", !!(d && d.combat) && !(S.turn && S.turn.attackRoll));
+  box.classList.toggle("combat", !!(d && (d.combat || d.d20 != null)) && !(S.turn && S.turn.attackRoll));
   if (!d) {
     box.innerHTML = `<span class="label">No roll yet</span><div class="faces"></div>`;
-    lastDiceSig = null;          // seen: the first roll after this is new and gets thrown (it used to go silent)
+    lastDiceSig = null;
     return;
   }
   let faces = "";
-  if (d.red) faces = d.red.map(n => `<span class="die red">${n}</span>`).join("");
+  if (d.d20 != null) {
+    const critCls = d.crit ? " crit" : d.hit ? " hit" : "";
+    faces = `<span class="die d20${critCls}" title="Hit check: ${d.d20} + ${d.accuracy ?? 0} = ${d.hitTotal} vs Evasion ${d.evasion}">d20:${d.d20}</span>`;
+    if (d.d6 && d.d6.length) faces += d.d6.map(n => `<span class="die red">${n}</span>`).join("");
+  } else if (d.d6) {
+    faces = d.d6.map(n => `<span class="die red">${n}</span>`).join("");
+  } else if (d.red) {
+    faces = d.red.map(n => `<span class="die red">${n}</span>`).join("");
+  }
   if (d.combat) faces = d.combat.map(f => faceHtml(f, f===d.mark)).join("");
   if (d.vs && d.vs.length) faces += `<span style="align-self:center;color:var(--ink-dim)">vs</span>` + d.vs.map(f => faceHtml(f, f===d.vsMark)).join("");
-  box.innerHTML = `<span class="label">${esc(d.label)}</span><div class="faces">${faces}</div>`;
+  const summary = d.d20 != null
+    ? ` (${d.d20}+${d.accuracy ?? 0}=${d.hitTotal} vs ${d.evasion}${d.crit ? " CRIT!" : d.hit ? ` → ${d.dmg} dmg` : " MISS"})`
+    : "";
+  box.innerHTML = `<span class="label">${esc(d.label + summary)}</span><div class="faces">${faces}</div>`;
   requestAnimationFrame(() => placeTray(box, d.hero));
   const sig = JSON.stringify(d);
-  // A new red roll (movement, an ally's move, a resist roll) is thrown across the middle of the screen with its
-  // own sounds (diceroll.js); combat dice tumble in the battle panel (fx.js). A spell's resist roll (d.fx) is
-  // thrown by the spell's animation instead, after its card is closed (fx.js playSpell).
-  if (lastDiceSig !== undefined && sig !== lastDiceSig && d.red && !d.fx) throwDice(d.red);
+  if (lastDiceSig !== undefined && sig !== lastDiceSig && d.red && !d.d20 && !d.fx) throwDice(d.red);
   if (lastDiceSig !== undefined && sig !== lastDiceSig && !d.fx && !reduceMotion()) {
     box.querySelectorAll(".die").forEach((die, i) => {
       const fin = die.innerHTML, red = die.classList.contains("red");
@@ -245,7 +253,7 @@ function renderBoard() {
   const mons = Object.values(shownMonsters());
   const hidM = [];
   const near = new Set((to && to.near) || []);
-  const canStrike = S.turn && (!S.turn.actionDone || (to && to.again));   // a second attack (Orc's Bane) rings too
+  const canStrike = S.turn && ((S.turn.actionsLeft ?? 0) > 0 || (S.turn.freeAttacks ?? 0) > 0);
   for (const [list, ghost] of [[mons,false],[hidM,true]]) for (const m of list) {
     const adj = !ghost && near.has(m.id);
     const gg = el("g", { opacity: ghost ? .4 : 1, class: (!ghost) ? "cell-hot" : "" }, g);
@@ -254,13 +262,17 @@ function renderBoard() {
     const cx = (m.x+.5)*CS, cy = (m.y+.5)*CS;
     el("circle", { cx, cy, r:16, fill: m.name ? "#1f4d2c" : "#2f6a3c", stroke: ui.selected===m.id ? "#d1a84c" : (adj && canStrike ? "#e0483f" : "#0f2416"), "stroke-width": ui.selected===m.id || (adj && canStrike) ? 4 : 2.5, "stroke-dasharray": ghost ? "4 3" : "" }, gg);
     el("text", { x:cx, y:cy+5, "text-anchor":"middle", "font-size":13, "font-weight":700, fill:"#f2ebdb" }, gg, MON_META[m.t][1]);
-    if (!ghost && m.maxBody > 1) for (let i=0; i<m.maxBody; i++)
-      el("rect", { x:cx-(m.maxBody*7)/2+i*7, y:cy+12, width:5, height:5, fill: i < m.body ? "#6fae6a" : "#4b3f3f" }, gg);
+    const mHp = hpOf(m), mMax = maxHpOf(m);
+    if (!ghost && mMax > 1) {
+      const bw = 26, bh = 4, pct = Math.max(0, Math.min(1, mHp / mMax));
+      el("rect", { x:cx-bw/2, y:cy+12, width:bw, height:bh, rx:1, fill:"#2a2020" }, gg);
+      el("rect", { x:cx-bw/2, y:cy+12, width:Math.round(bw*pct), height:bh, rx:1, fill:"#6fae6a" }, gg);
+    }
     if (m.name) el("text", { x:cx, y:cy-19, "text-anchor":"middle", "font-size":11, "font-weight":700, fill:"#1f4d2c" }, gg, m.name);
-    const asleep = hasFx(m, "sleep"), skips = m.skipRound != null && m.skipRound === S.round;
-    if (asleep || skips) el("text", { x:cx+14, y:cy-10, "text-anchor":"middle", "font-size":12, "font-weight":800, fill:"#86a3e0" }, gg, asleep ? "Zz" : "~");
+    const asleep = hasFx(m, "sleep"), staggered = (m.actionsPenalty || 0) > 0, chilled = (m.movePenalty || 0) > 0;
+    if (asleep || staggered) el("text", { x:cx+14, y:cy-10, "text-anchor":"middle", "font-size":12, "font-weight":800, fill:"#86a3e0" }, gg, asleep ? "Zz" : "!");
     if (!ghost) gg.addEventListener("click", () => { ui.selected = ui.selected===m.id ? null : m.id; requestRender(); });
-    el("title", {}, gg, `${m.name || MON_META[m.t][0]}  Move ${m.move} · Attack ${m.attack} · Defend ${m.defend} · Body ${m.body ?? m.maxBody}${asleep ? " · ASLEEP" : ""}${skips ? " · misses its next turn" : ""}`);
+    el("title", {}, gg, `${m.name || MON_META[m.t][0]}  HP ${mHp}/${mMax} · Move ${m.movement ?? m.move} · Acc +${m.accuracy ?? 0} · Power ${m.power ?? m.attack}d6 · Eva ${m.evasion ?? 10} · Arm ${m.armor ?? 0}${asleep ? " · ASLEEP" : ""}${staggered ? " · STAGGERED (-1 Action)" : ""}${chilled ? ` · CHILLED (-${m.movePenalty} Move)` : ""}`);
   }
   // allies (Sir Ragnar): a knight's token with Body pips; a fallen ally lies with a skull badge
   for (const a of Object.values(S.allies || {})) {
@@ -278,10 +290,13 @@ function renderBoard() {
     if (escorted && escorted.id === a.id) el("circle", { cx, cy, r:19, fill:"none", stroke:"#d1a84c", "stroke-width":3 }, gg);
     el("rect", { x:cx-15, y:cy-15, width:30, height:30, rx:7, fill: am.color, stroke:"#f2ebdb", "stroke-width":2 }, gg);
     el("text", { x:cx, y:cy+6, "text-anchor":"middle", "font-size":17, "font-weight":800, fill:"#fff" }, gg, am.init);
-    for (let i=0; i<a.maxBody; i++)
-      el("rect", { x:cx-(a.maxBody*7)/2+i*7, y:cy+12, width:5, height:5, fill: i < a.body ? "#6fae6a" : "#4b3f3f" }, gg);
+    const aHp = hpOf(a), aMax = maxHpOf(a), aEva = a.evasion ?? 10, aArm = a.armor ?? 0;
+    const pipN = Math.min(aMax, 8);
+    const filled = aMax > 0 ? Math.ceil((aHp / aMax) * pipN) : 0;
+    for (let i=0; i<pipN; i++)
+      el("rect", { x:cx-(pipN*5)/2+i*5, y:cy+12, width:4, height:4, fill: i < filled ? "#6fae6a" : "#4b3f3f" }, gg);
     const esc_ = a.escort && HERO_META[a.escort] ? ` · moved by ${theHero(a.escort)}` : "";
-    el("title", {}, gg, `${am.label}  Body ${a.body}/${a.maxBody} · Defend ${a.defend} · cannot attack${esc_}${a.safe ? " · on the stairway" : ""}`);
+    el("title", {}, gg, `${am.label}  HP ${aHp}/${aMax} · Eva ${aEva} · Arm ${aArm} · cannot attack${esc_}${a.safe ? " · on the stairway" : ""}`);
   }
   // heroes (offset when sharing the stairs)
   const placed = {};
@@ -318,12 +333,18 @@ function renderSide() {
     const hm = HERO_META[S.active];
     b.className = "banner";
     const esc_ = S.turn.allyRoll != null ? escortedBy(S.active) : null;
+    const al = S.turn.actionsLeft ?? 2;
+    const pips = "●".repeat(Math.max(0, al)) + "○".repeat(Math.max(0, 2 - al));
+    const extras = [];
+    if ((S.turn.freeAttacks || 0) > 0) extras.push(`+${S.turn.freeAttacks} Free Attack`);
+    if ((S.turn.freeSteps || 0) > 0) extras.push(`+${S.turn.freeSteps} Free Step${S.turn.freeSteps === 1 ? "" : "s"}`);
     let what = esc_ ? (S.turn.allyLeft > 0 ? `Move ${allyMeta(esc_).label}: ${S.turn.allyLeft} square${S.turn.allyLeft===1?"":"s"} left. Click a gold square.` : `${allyMeta(esc_).label} has moved. End the turn.`) :
-      !S.turn.moveRoll && !S.turn.actionDone ? "Roll to move, or act first." :
-      S.turn.moveLeft > 0 ? `${S.turn.moveLeft} square${S.turn.moveLeft===1?"":"s"} of movement left. Click a gold square.` :
-      S.turn.actionDone ? "Action taken. End the turn when ready." : "Movement done. Take an action or end the turn.";
-    const fresh = (S.round||1) > 1 && S.active === aliveOrder()[0] && !S.turn.moveRoll && !S.turn.actionDone && !S.turn.moved;
-    b.innerHTML = `${fresh ? `<div class="eyebrow">Zargon's turn is over · Round ${S.round}</div>` : ""}<div class="who" style="color:${hm.color}">${esc(hm.label)}'s turn</div><div class="what">${esc(what)}</div>`;
+      (S.turn.freeSteps || 0) > 0 ? `Nimble Step: ${S.turn.freeSteps} free square${S.turn.freeSteps===1?"":"s"} left. Click a gold square.` :
+      S.turn.moveLeft > 0 ? `Moving: ${S.turn.moveLeft} square${S.turn.moveLeft===1?"":"s"} left · ${al} Action${al===1?"":"s"} left.` :
+      al > 0 ? `Actions ${pips} (${al} left)${extras.length ? " · " + extras.join(" · ") : ""}. Click a gold square to move, or choose an action.` :
+      extras.length ? `${extras.join(" · ")} remaining, or end the turn.` : "No Actions left. End the turn when ready.";
+    const fresh = (S.round||1) > 1 && S.active === aliveOrder()[0] && al === 2 && !S.turn.moved;
+    b.innerHTML = `${fresh ? `<div class="eyebrow">GM turn complete · Round ${S.round}</div>` : ""}<div class="who" style="color:${hm.color}">${esc(hm.label)}'s turn <span class="apips" title="${al} of 2 Actions remaining">${pips}</span></div><div class="what">${esc(what)}</div>`;
   } else if (S.phase === "zargon") {
     b.className = "banner zargon";
     const n = (S.pending||[]).length;
@@ -404,33 +425,35 @@ function renderSide() {
         : t.allyLeft > 0 ? `Click a gold square to move ${allyMeta(ally).label}. He can pass heroes but not stop on one.` : "";
       return renderHeroCards();
     }
-    btn(t.moveRoll ? `Rolled ${t.moveRoll}` : "Roll to move", rollMove, t.moveRoll || (t.actionDone && t.moved) || ui.busy, "brass", "roll");
-    btn("Take back move", undoMove, !t.moved || t.actionDone || t.noUndo || ui.busy, "", "undo");
-    // One button per way this hero can attack the chosen monster (M7): any weapon they carry next to it,
-    // a crossbow or a thrown dagger or handaxe from a distance, or bare hands (1 die) when nothing else
-    // reaches. The server checks line of sight and range (hqgm/rules/combat.py).
+    const al = t.actionsLeft ?? 2, fa = t.freeAttacks || 0, canAct = al > 0;
+    const mv = hh.movement ?? 6;
+    btn(t.moveLeft > 0 ? `Moving (${t.moveLeft} sq left)` : `Move (${mv} sq)`, startMove, t.moveLeft > 0 || !canAct || ui.busy, "brass", "roll");
+    btn("Take back move", undoMove, !t.moved || t.noUndo || ui.busy, "", "undo");
     const target = (ui.selected && S.monsters[ui.selected]) || sel;
     const opts = target ? attackLabels(hh, target, (to.attacks || {})[target.id] || []) : [];
     if (!opts.length) btn(adj ? `Attack ${sel.name || MON_META[sel.t][0]}` : "Attack", () => attack(sel.id), true, "primary");
-    // to.again: the action is taken but the weapon allows one more attack (Orc's Bane against an orc); the
-    // options then list only those attacks (hqgm/rules/options.py).
     opts.forEach((o, i) => btn(o.label, () => send("attack", { hero: S.active, monster: target.id, weapon: o.weapon }),
-      (t.actionDone && !to.again) || ui.busy, i === 0 ? "primary" : "", i === 0 ? "attack" : ""));
-    btn("Cast spell", () => openSpells(), t.actionDone || ui.busy || !to.canCast, "", "cast");
-    // Searches the rules forbid right now (a monster in the room or in sight, a room this hero has already
-    // searched for treasure) are greyed out, with the server's reason as the tooltip (hqgm/rules/options.py).
+      (!canAct && fa <= 0) || ui.busy, i === 0 ? "primary" : "", i === 0 ? "attack" : ""));
+    // Active Hero Abilities (GDD section 13.2) with cooldown badges
+    for (const ab of to.abilities || []) {
+      const cd = ab.cooldownLeft || 0;
+      const needsMonster = ab.target === "monster";
+      const abLabel = cd > 0 ? `${ab.name} (CD ${cd}T)` : ab.name;
+      const abDis = ui.busy || !canAct || cd > 0 || (needsMonster && !target);
+      const bEl = btn(abLabel, () => useAbility(ab.name, needsMonster ? target.id : null), abDis, "brass");
+      bEl.title = `${ab.name} (Cooldown ${ab.cooldown}T): ${ab.text}`;
+    }
+    btn("Cast spell", () => openSpells(), !canAct || ui.busy || !to.canCast, "", "cast");
     const why = to.searchWhy || {};
     const search = (label, kind, key) => {
-      const x = btn(label, () => request(kind), t.actionDone || ui.busy || !!why[kind], "", key);
+      const x = btn(label, () => request(kind), !canAct || ui.busy || !!why[kind], "", key);
       if (why[kind]) x.title = `${label}: ${why[kind]} (${KEYS[key].show})`;
     };
     search("Search treasure", "treasure", "treasure");
-    search("Search doors", "secret", "doors");
-    search("Search traps", "traps", "traps");
+    search("Search traps & doors", "traps_and_secrets", "traps");
     btn("Ask Zargon", openAsk, ui.busy, "", "ask");
-    // Creeping Grasp: the held hero, or a hero next to them, can spend the action to tear the vines away.
     for (const vid of to.freeVines || [])
-      btn(vid === S.active ? "Break free of the vines" : `Free ${theHero(vid)}`, () => send("free_hero", { hero: S.active, target: vid }), t.actionDone || ui.busy, "wide");
+      btn(vid === S.active ? "Break free of the vines" : `Free ${theHero(vid)}`, () => send("free_hero", { hero: S.active, target: vid }), !canAct || ui.busy, "wide");
     // Quest 4: a chest the heroes may carry, right next to the active hero (picking up is not an action).
     for (const fid of to.pickUp || [])
       btn("Pick up the chest", () => send("pick_up", { hero: S.active, furniture: fid }), ui.busy, "wide");
@@ -459,29 +482,31 @@ function renderSide() {
 function renderHeroCards() {
   // heroes
   $("heroes").innerHTML = S.order.map(id => {
-    const h = shownHero(id), hm = HERO_META[id];        // held as they were while a blow still plays (fx.js)
-    const hurt = h.alive && h.body <= Math.max(1, Math.floor(h.maxBody / 3));
+    const h = shownHero(id), hm = HERO_META[id];
+    const hp = hpOf(h), maxHp = maxHpOf(h);
+    const acc = h.accuracy ?? 0, pwr = h.power ?? h.attack ?? 1, eva = h.evasion ?? 10, arm = h.armor ?? 0, mv = h.movement ?? 6;
+    const hurt = h.alive && hp <= Math.max(1, Math.floor(maxHp / 3));
     const pt = ui.portraits[id] ? `<img alt="" src="${ui.portraits[id]}">` : `<span class="init">${esc(hm.init)}</span>`;
     return `<button type="button" class="hero${S.active===id && S.phase==="heroes"?" active":""}${h.alive?"":h.escaped?" escaped":" dead"}${hurt?" hurt":""}" data-hero="${id}" aria-label="${esc(hm.label)} details" style="--hc:${hm.color}">
       <div class="pt">${pt}</div>
-      <div class="stats">${statHtml("atk", h.attack + (h.bonusAttack || 0), "Attack dice")}${statHtml("def", h.defend, "Defend dice")}${statHtml("body", h.body, `Body ${h.body}/${h.maxBody}`)}${statHtml("mind", h.mind, `Mind ${h.mind}/${h.maxMind}`)}</div>
+      <div class="stats">${statHtml("body", hp, `HP ${hp}/${maxHp}`)}${statHtml("atk", `${pwr}d6`, `Power ${pwr}d6 · Accuracy +${acc}`)}${statHtml("def", eva, `Evasion ${eva} · Armor ${arm}`)}${statHtml("mind", arm, `Armor ${arm} · Move ${mv}`)}</div>
       <div class="nm">${esc(hm.label)}${phoneBadge(id)}</div>
       <div class="top">
         <span class="name"><span class="dot" style="background:${hm.color}"></span>${esc(hm.label)}${h.name ? ` <small class="htype">${esc(hm.type)}</small>` : ""}${h.alive||h.escaped?"":" ✝"}${phoneBadge(id)}</span>
         <span class="gauges">
-          <span class="gauge" title="Body ${h.body}/${h.maxBody}">${pie(h.body, h.maxBody, "#6fae6a")}${h.body}</span>
-          <span class="gauge" title="Mind ${h.mind}/${h.maxMind}">${pie(h.mind, h.maxMind, "#6f8fd1")}${h.mind}</span>
+          <span class="gauge" title="HP ${hp}/${maxHp}">${pie(hp, maxHp, "#6fae6a")}${hp}</span>
+          <span class="gauge" title="Move ${mv}">${mv}m</span>
         </span>
       </div>
       <div class="bottom">
-        <span><span class="lbl">Atk</span> <strong>${h.attack}${h.bonusAttack ? `<span style="color:var(--brass)">+${h.bonusAttack}</span>` : ""}</strong><span class="sep">•</span><span class="lbl">Def</span> <strong>${h.defend}</strong></span>
+        <span><span class="lbl">Acc</span> <strong>+${acc}</strong><span class="sep">·</span><span class="lbl">Pwr</span> <strong>${pwr}d6</strong><span class="sep">·</span><span class="lbl">Eva</span> <strong>${eva}</strong><span class="sep">·</span><span class="lbl">Arm</span> <strong>${arm}</strong></span>
         <span class="more">Details ›</span>
       </div>
       ${allyCard(id)}
-      ${escortedBy(id) ? (a => `<div class="fxchips"><span class="fxchip ally-chip" title="Moves ${esc(allyMeta(a).label)} after their own turn (1 red die)">Escorting ${esc(allyMeta(a).label)} · Body ${a.body}/${a.maxBody}</span></div>`)(escortedBy(id)) : ""}
-      ${h.carrying ? `<div class="fxchips"><span class="fxchip" title="1 red die for movement">Carrying ${esc(h.carrying)}</span></div>` : ""}
+      ${escortedBy(id) ? (a => `<div class="fxchips"><span class="fxchip ally-chip" title="Moves ${esc(allyMeta(a).label)} after their own turn">Escorting ${esc(allyMeta(a).label)} · HP ${hpOf(a)}/${maxHpOf(a)}</span></div>`)(escortedBy(id)) : ""}
+      ${h.carrying ? `<div class="fxchips"><span class="fxchip" title="Movement halved while carrying">Carrying ${esc(h.carrying)}</span></div>` : ""}
       ${h.taken ? `<div class="fxchips"><span class="fxchip bad" title="No weapons, armor, items or spells until they collect their equipment">Equipment taken</span></div>` : ""}
-      ${h.alive && knownTraps().some(t => t.kind === "pit" && t.sprung && t.x === h.x && t.y === h.y) ? `<div class="fxchips"><span class="fxchip bad" title="One fewer die to attack and defend (never below 1). Step out next turn.">In a pit</span></div>` : ""}
+      ${(h.thrownWeapons || []).length ? `<div class="fxchips"><span class="fxchip" title="Auto-recovered once no monsters are in LoS">Thrown: ${esc(h.thrownWeapons.join(", "))}</span></div>` : ""}
       ${fxChips(h)}
     </button>`;
   }).join("");
@@ -503,12 +528,13 @@ function allyCard(hid) {
   if (!a) return "";
   const am = allyMeta(a), fallen = a.alive === false;
   const moving = !fallen && S.phase === "heroes" && S.active === hid && S.turn && S.turn.allyRoll != null;
-  const hurt = !fallen && a.body <= Math.max(1, Math.floor(a.maxBody / 3)) && a.maxBody > 1;
+  const aHp = hpOf(a), aMax = maxHpOf(a), aEva = a.evasion ?? 10, aArm = a.armor ?? 0;
+  const hurt = !fallen && aHp <= Math.max(1, Math.floor(aMax / 3)) && aMax > 1;
   const pt = ui.portraits[a.id] ? `<img alt="" src="${ui.portraits[a.id]}">` : `<span class="init">${esc(am.init)}</span>`;
   return `<div class="allycard${moving ? " moving" : ""}${hurt ? " hurt" : ""}${fallen ? " fallen" : ""}" data-ally="${esc(a.id)}"
-      title="${esc(am.label)}: Body ${a.body}/${a.maxBody}, Defend ${a.defend}${fallen ? ", fallen" : `, escorted by ${esc(theHero(hid))}`}" style="--hc:${am.color}">
+      title="${esc(am.label)}: HP ${aHp}/${aMax}, Eva ${aEva}, Arm ${aArm}${fallen ? ", fallen" : `, escorted by ${esc(theHero(hid))}`}" style="--hc:${am.color}">
     <div class="pt">${pt}</div>
-    <div class="stats">${statHtml("body", a.body, `Body ${a.body}/${a.maxBody}`)}${statHtml("def", a.defend, "Defend dice")}</div>
+    <div class="stats">${statHtml("body", aHp, `HP ${aHp}/${aMax}`)}${statHtml("def", aEva, `Evasion ${aEva}, Armor ${aArm}`)}</div>
     <div class="nm">${esc(am.label)}</div>
   </div>`;
 }
@@ -528,10 +554,10 @@ function pie(v, max, color) {
 // Button labels for S.options.turn.attacks[monster]: [{weapon, how: melee | shoot | throw | fists}], the weapon
 // in hand first (the server orders them).
 function attackLabels(h, m, opts) {
-  const name = m.name || MON_META[m.t][0], several = (h.weapons || [h.weapon]).filter(Boolean).length > 1;
+  const name = m.name || MON_META[m.t][0];
   return opts.map(o => ({ weapon: o.weapon, label:
     o.how === "shoot" ? `Shoot ${name} (${o.weapon})` : o.how === "throw" ? `Throw ${o.weapon} at ${name}` :
-    o.how === "fists" ? `Attack ${name} (1 die)` : several ? `Attack ${name} (${o.weapon})` : `Attack ${name}` }));
+    o.how === "fists" ? `Attack ${name} (Fists)` : `Attack ${name}` }));
 }
 
 // ---------- Spell picker (M6) ----------

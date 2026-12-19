@@ -251,6 +251,14 @@ const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 // (monster's attack roll), "defend" (the defender's roll that settles it).
 function combatLine(stage, e, r, seed) {
   const A = who(e.a, fxWho(e.a)), D = who(e.d, fxWho(e.d));
+  if ((stage === "attack" || stage === "mattack") && e.d20 != null) {
+    if (!e.hit) return pick([`${cap(A)} attacks ${D}, and misses.`, `${cap(A)} swings at ${D}, but misses.`, `A miss!`], seed);
+    const crit = e.crit ? "Critical hit! " : "";
+    if (e.kill) return `${crit}${pick([`${cap(D)} is slain!`, `${cap(A)} destroys ${D}!`, `${cap(D)} falls!`], seed)}`;
+    if (e.fell) return `${crit}${pick([`${cap(D)} has fallen!`, `${cap(D)} drops to zero HP!`], seed)}`;
+    if (!e.dmg) return `${cap(D)} takes no damage.`;
+    return `${crit}${cap(A)} hits ${D} for ${e.dmg} damage! ${cap(D)} has ${e.left} HP left.`;
+  }
   if (stage === "attack") {
     if (!e.hits) return pick([`${cap(A)} misses.`, `A miss!`, `${cap(D)} is untouched.`], seed);
     if (!e.dmg) return pick([`${cap(D)} blocks the blow.`, `Blocked!`], seed);

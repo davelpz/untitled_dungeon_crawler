@@ -52,9 +52,15 @@ function pickProxy(g, height, info) {
 function monsterProxy(g, m, height) {
   if (!(S.monsters || {})[m.id]) return;  // a killed one still standing for its burst: nothing to select
   const name = m.name || (MON[m.t] || {}).name || m.t;
-  const body = m.body ?? m.maxBody;
+  const hp = m.hp ?? m.body ?? m.maxHp ?? m.maxBody;
+  const maxHp = m.maxHp ?? m.maxBody ?? hp;
+  const move = m.movement ?? m.move ?? 0;
+  const acc = m.accuracy ?? 0;
+  const pwr = m.power ?? m.attack ?? 1;
+  const eva = m.evasion ?? 10;
+  const arm = m.armor ?? 0;
   pickProxy(g, height, { kind: "monster", id: m.id,
-    label: `${name}: Move ${m.move}, Attack ${m.attack}, Defend ${m.defend}, Body ${body}` });
+    label: `${name}: HP ${hp}/${maxHp}, Move ${move}, Acc +${acc}, Pwr ${pwr}d6, Eva ${eva}, Arm ${arm}` });
 }
 function tile(mat, x, y, info, lift = .025, edgeMat = MK.edge) {
   const t = new THREE.Mesh(tileGeo, mat);
@@ -77,7 +83,9 @@ function buildMarks() {
   clear(marks);
   reach = new Map(); reachInfo = null; pathGroup = null;
   const to = ctx.interactive && S && S.options && S.options.turn;
-  const near = new Set(to && (!(S.turn || {}).actionDone || to.again) ? to.near || [] : []);   // to.again: Orc's Bane
+  const turn = S && S.turn;
+  const canAct = turn && ((turn.actionsLeft ?? (!turn.actionDone ? 1 : 0)) > 0 || (turn.freeAttacks || 0) > 0);
+  const near = new Set(to && (canAct || to.again) ? to.near || [] : []);
   for (const m of Object.values((S && S.monsters) || {})) {
     const mat = ctx.selected === m.id ? MK.sel : near.has(m.id) ? MK.near : null;
     if (!mat) continue;
@@ -108,7 +116,7 @@ function buildMarks() {
   for (const j of to.jumps || []) {
     const t = (S.traps || {})[K(j.trap[0], j.trap[1])];
     tile(MK.jump, j.to[0], j.to[1], { kind: "jump", trap: j.trap, to: j.to,
-      label: `Jump the ${t ? t.kind : "trap"} to here (2 moves, fails on a skull)` }, .03, MK.jumpEdge);
+      label: `Jump the ${t ? t.kind : "trap"} to here (2 moves, 2–6 on d6 clears)` }, .03, MK.jumpEdge);
   }
   const WH = opt.walls === "low" ? WALL_LOW : WALL_FULL;
   for (const key of to.doors || []) {

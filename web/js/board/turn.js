@@ -38,7 +38,13 @@ function pathTo(prev, from, to) {
 // ---------- Turn flow ----------
 const aliveOrder = () => S.order.filter(id => S.heroes[id].alive);
 function endTurn() { ui.selected = null; return send("end_turn", { hero: S.active }); }
-function rollMove() { return send("roll_move", { hero: S.active }); }
+function rollMove() { return send("start_move", { hero: S.active }); }
+function startMove() { return send("start_move", { hero: S.active }); }
+function useAbility(ability, target) {
+  const args = { hero: S.active, ability };
+  if (target) args.target = target;
+  return send("use_ability", args);
+}
 async function moveHero(target) {
   if (ui.busy) return;
   const hid = S.active, h = S.heroes[hid];
@@ -46,18 +52,12 @@ async function moveHero(target) {
   if (!r || !r.ends.includes(target)) return;
   const prev = r.prev;
   const steps = pathTo(prev, K(h.x,h.y), target);
-  // One server step per square: the server moves the hero and reveals what they now see, so rooms and
-  // corridors open up square by square. A step into something hidden is refused and the move stops.
-  // "last" lets the server apply the end-of-move rules (not on another hero; no more moving after acting).
-  // busyWhile frees the board and redraws however this ends; safeRender keeps a drawing error from ending the
-  // move halfway (issue #121).
   await busyWhile(async () => {
     for (let i = 0; i < steps.length; i++) {
       const [x,y] = steps[i].split(",").map(Number);
       if (!(await act("step", { hero: hid, to: [x, y], last: i === steps.length - 1 }))) break;
       safeRender();
-      // A trap sprang: the turn ended, the move ended (a pit), or the hero must now pick a square off the rubble.
-      if (S.active !== hid || !S.turn || !(S.turn.moveLeft > 0) || S.turn.leaveBlock) break;
+      if (S.active !== hid || !S.turn || (!(S.turn.moveLeft > 0) && !(S.turn.freeSteps > 0)) || S.turn.leaveBlock) break;
       await new Promise(r => setTimeout(r, T(STEP_PAUSE)));
     }
   });
@@ -75,4 +75,4 @@ function defend(pid) {
   return send("defend", { pid });
 }
 
-export { aliveOrder, attack, defend, endTurn, moveAlly, moveHero, openDoor, pathTo, request, rollMove, undoMove };
+export { aliveOrder, attack, defend, endTurn, moveAlly, moveHero, openDoor, pathTo, request, rollMove, startMove, undoMove, useAbility };

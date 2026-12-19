@@ -10,8 +10,10 @@ function renderSpells() {
   if (!spellPick) return;
   const id = spellPick.caster, hm = HERO_META[id], book = heroOpt(id).spells;
   const cardsHtml = spellSchoolsOf(id).map(sc => `<div class="sec">${sc}</div><div class="cardgrid">${book.filter(c => c.school === sc).map(c => {
-    const n = c.name, spent = c.used;
-    return `<div class="cardcell"><button type="button" class="card${spent ? " spent" : ""}${spellPick.spell === n ? " picked" : ""}" data-spell="${esc(n)}" ${spent ? "disabled" : ""} aria-label="${esc(n)}${spent ? " (cast)" : ""}">${cardFace(n, "spells", spent ? "Cast" : "")}</button><div class="cap">${esc(n)}</div></div>`;
+    const n = c.name, cdLeft = c.cooldownLeft || 0, spent = cdLeft > 0;
+    const stamp = spent ? `CD ${cdLeft}T` : "";
+    const cdCap = c.cooldown ? `${n} (${c.cooldown}T)` : n;
+    return `<div class="cardcell"><button type="button" class="card${spent ? " spent" : ""}${spellPick.spell === n ? " picked" : ""}" data-spell="${esc(n)}" ${spent ? "disabled" : ""} aria-label="${esc(n)}${spent ? ` (cooldown ${cdLeft} turns)` : ""}">${cardFace(n, "spells", stamp)}</button><div class="cap">${esc(cdCap)}</div></div>`;
   }).join("")}</div>`).join("");
   let targets = "";
   if (spellPick.spell) {
@@ -27,7 +29,7 @@ function renderSpells() {
       <div class="tgts">${opts.join("") || '<span class="muted">Nothing to cast it on right now.</span>'}</div></div>`;
   }
   $("spellModalBody").innerHTML = `<div class="mhead"><div><h2><span style="width:16px;height:16px;border-radius:50%;background:${hm.color};flex:none"></span>${esc(theHero(id, true))} casts a spell</h2>
-      <div class="sub">Pick a spell, then its target. The caster must be able to see the target.</div></div>
+      <div class="sub">Costs 1 Action. Cooldowns tick down at turn start and reset to 0 out of combat.</div></div>
       <button type="button" class="x" data-act="close" aria-label="Close">&#x2715;</button></div>
     <div class="mbody">${targets}${spellPick.msg ? `<div class="spellmsg" role="alert">${esc(spellPick.msg)}</div>` : ""}${cardsHtml}</div>
     <div class="mfoot"><button type="button" data-act="close">Cancel</button></div>`;

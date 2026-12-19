@@ -72,7 +72,7 @@ function drawParty() {
     return `<button type="button" class="nc-hero" data-hero="${esc(h.id)}" aria-pressed="${picked}"${!picked && full ? " disabled" : ""}>
       ${picked ? `<span class="nc-n">${at + 1}</span>` : ""}${portrait(h.id)}
       <span class="nc-hn">${esc(h.label)}</span><small class="nc-role">${esc(h.role || "")}</small>
-      <span class="nc-stats"><span>Body <b>${h.body}</b></span><span>Mind <b>${h.mind}</b></span><span>Attack <b>${h.attack}</b></span><span>Defend <b>${h.defend}</b></span></span>
+      <span class="nc-stats"><span>HP <b>${h.hp ?? h.body}</b></span><span>Move <b>${h.movement ?? 0}</b></span><span>Acc <b>+${h.accuracy ?? 0}</b></span><span>Pwr <b>${h.power ?? h.attack}d6</b></span><span>Eva <b>${h.evasion ?? 10}</b></span><span>Arm <b>${h.armor ?? 0}</b></span></span>
     </button>`;
   }).join("");
   const order = choice.party.map((id, i) => `<li><span class="nc-n">${i + 1}</span><span class="nc-ot">${esc(heroInfo(id).label)}</span>

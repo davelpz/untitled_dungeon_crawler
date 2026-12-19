@@ -771,3 +771,21 @@ body.is3d.has-ally .dice { left: 238px; }
 .pj-tag svg { width: 15px; height: 15px; }
 .pj-note { font-size: 14px; color: #b9ae9c; }
 @media (max-width: 720px) { .pj-body { flex-direction: column; align-items: stretch; } .pj-left { width: auto; } }
+
+/* ---- GDD v1.4 rules UI: 2-action pips, d20+d6 dice, 6-stat tiles, 4-slot equipment & hero abilities ---- */
+.apips { font-size: 13px; letter-spacing: 2px; color: var(--brass); margin-left: 6px; vertical-align: 1px; }
+.die.d20, .die.d6, .die.eva { display: inline-grid; place-items: center; min-width: 34px; height: 34px; padding: 0 6px;
+  font: 800 17px var(--f-display); color: #f7efe0; background: #2d2638; border: 2px solid #756588; border-radius: 8px; }
+.die.d20 { min-width: 40px; height: 40px; font-size: 20px; border-radius: 10px; border-color: var(--brass); background: linear-gradient(180deg, #3c3148, #241c2c); }
+.die.d6 { background: linear-gradient(180deg, #3f2828, #271618); border-color: #a8544c; }
+.die.eva { background: linear-gradient(180deg, #253345, #182230); border-color: #5b7fa8; color: #b8d3f2; }
+.die.crit { border-color: #ffcf5a; color: #ffe799; box-shadow: 0 0 14px rgba(255, 207, 90, .55); }
+.die.miss { opacity: .65; border-color: #6a6274; color: #c4bccb; }
+.tiles.tiles-6 { grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); }
+.card.empty-slot { display: grid; place-items: center; background: rgba(255,255,255,.03); border: 1px dashed #51465e; color: var(--ink-dim); cursor: default; }
+.ablist { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.abcard { background: rgba(255,255,255,.04); border: 1px solid #4a4155; border-radius: 8px; padding: 10px 12px; display: grid; gap: 4px; }
+.abcard.on-cd { opacity: .72; }
+.abhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; }
+.abtxt { font-size: 13px; color: var(--ink-dim); line-height: 1.35; }
+.mini.on { background: var(--brass); color: #231a08; border-color: var(--brass); font-weight: 700; }

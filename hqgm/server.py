@@ -428,11 +428,15 @@ def create_app(save_file: Path | None = None, speaker: tts.Speaker | None = None
         One entry per card name (the earliest printing)."""
         seen: dict[str, dict[str, Any]] = {}
         in_play = enabled_sets(store)
+        slot_order = {"mainHand": 0, "body": 1, "offHand": 2, "accessory": 3, "gear": 4, "consumable": 5}
+        armory_fields = (
+            "name", "cost", "slot", "category", "twoHanded", "accuracy", "power", "evasion", "armor", "movement",
+            "diagonal", "ranged", "thrown", "spellBonusToggle", "actionCost", "timing", "heal", "notFor", "text", "year",
+        )
         for c in cardmod.all_cards().get("armory", []):
             if c["name"] not in seen and cardmod.in_play(c, in_play):     # the campaign's sets only
-                seen[c["name"]] = {k: c.get(k) for k in ("name", "cost", "slot", "attack", "defendBonus", "notFor",
-                                                         "notWith", "diagonal", "ranged", "thrown", "text", "year")}
-        return JSONResponse(sorted(seen.values(), key=lambda c: (c["slot"] != "weapon", c["slot"], c["cost"] or 0)))
+                seen[c["name"]] = {k: c.get(k) for k in armory_fields}
+        return JSONResponse(sorted(seen.values(), key=lambda c: (slot_order.get(str(c["slot"]), 9), c["cost"] or 0)))
 
     @app.get("/api/roster")
     async def roster_api() -> JSONResponse:

@@ -59,7 +59,7 @@ function render() {
     } else if (type === "escape") {
       toast(`${who} escapes!`, "Up the stairway and out of the dungeon", "rise");
       say(`${who} escapes!`);
-    } else toast(`${who} rises!`, `Back on their feet with ${S.heroes[id].body} Body`, "rise");
+    } else toast(`${who} rises!`, `Back on their feet with ${S.heroes[id].hp ?? S.heroes[id].body} HP`, "rise");
   }
   // The round and turn banners wait for the battle too: the Defend roll that ends Zargon's turn plays first, and
   // a hero who falls to it gets their banner before "Zargon's turn is over" (Dave, 12 Dec 2026).

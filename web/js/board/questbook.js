@@ -45,7 +45,11 @@ function party() {
   const ids = (c && c.party) || (S && S.order) || [];
   return ids.map(id => {
     const h = (c && c.heroes && c.heroes[id]) || {}, m = HERO_META[id] || { label: id, color: "#555" };
-    const kit = [...(h.weapon ? [cardThumb(h.weapon, "armory", "", "Weapon")] : []), ...(h.armor || []).map(a => cardThumb(a, "armory", "", "Armor"))];
+    const slots = h.slots || {};
+    const slotLabels = [["mainHand", "Main"], ["offHand", "Off-Hand"], ["body", "Body"], ["accessory", "Accessory"]];
+    const kit = Object.keys(slots).length
+      ? slotLabels.filter(([k]) => slots[k]).map(([k, lab]) => cardThumb(slots[k], "armory", "", lab))
+      : [...(h.weapon ? [cardThumb(h.weapon, "armory", "", "Weapon")] : []), ...(h.armor || []).map(a => cardThumb(a, "armory", "", "Armor"))];
     return `<div class="qb-hero"><div class="qb-hn"><span class="dot" style="background:${esc(m.color)}"></span>${esc(m.label)}
         <span class="qb-gold">${h.gold || 0} gold</span></div><div class="qb-kit">${kit.join("") || '<span class="dim">No kit yet</span>'}</div></div>`;
   }).join("");

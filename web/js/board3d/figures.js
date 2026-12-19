@@ -103,8 +103,9 @@ function addFigures() {
       dress(g, "m:" + m.id, m);
       track("m:" + m.id, g);
       if (m.ghost) continue;
-      if (m.name || m.maxBody > 1) {
-        const l = labelSprite(m.name, m.maxBody > 1 ? [m.body, m.maxBody] : null);
+      const mHp = m.hp ?? m.body, mMax = m.maxHp ?? m.maxBody ?? mHp;
+      if (m.name || mMax > 1) {
+        const l = labelSprite(m.name, mMax > 1 ? [mHp, mMax] : null);
         l.position.y = FIGURE_MODELS[key].height + .2; g.add(l);
       }
       monsterProxy(g, m, FIGURE_MODELS[key].height);
@@ -114,7 +115,8 @@ function addFigures() {
     dress(g, "m:" + m.id, m);
     track("m:" + m.id, g);
     if (m.ghost) continue;
-    if (m.name || m.maxBody > 1) { const l = labelSprite(m.name, m.maxBody > 1 ? [m.body, m.maxBody] : null); l.position.y = 1.0; g.add(l); }
+    const mHp = m.hp ?? m.body, mMax = m.maxHp ?? m.maxBody ?? mHp;
+    if (m.name || mMax > 1) { const l = labelSprite(m.name, mMax > 1 ? [mHp, mMax] : null); l.position.y = 1.0; g.add(l); }
     monsterProxy(g, m, .9);
   }
   for (const a of Object.values(S.allies || {})) {
@@ -123,14 +125,16 @@ function addFigures() {
       const g = modelFigure(a.id, a.x + .5, a.y + .5, null);
       g.getObjectByName("model").rotation.y = towardNearestMonster(a.x, a.y, mons) ?? 0;
       track("a:" + a.id, g);
-      const l = labelSprite(a.name, [a.body, a.maxBody]); l.position.y = FIGURE_MODELS[a.id].height + .2; g.add(l);
-      pickProxy(g, FIGURE_MODELS[a.id].height, { kind: "figure", label: `${a.name}: Body ${a.body}/${a.maxBody}` });
+      const aHp = a.hp ?? a.body, aMax = a.maxHp ?? a.maxBody ?? aHp;
+      const l = labelSprite(a.name, [aHp, aMax]); l.position.y = FIGURE_MODELS[a.id].height + .2; g.add(l);
+      pickProxy(g, FIGURE_MODELS[a.id].height, { kind: "figure", label: `${a.name}: HP ${aHp}/${aMax}` });
       continue;
     }
     const g = standee(a.x + .5, a.y + .5, tokenTex(a.init || (a.name || "A")[0], a.color || "#8a6d1f", true), .75, 128 / 192);
     track("a:" + a.id, g);
-    const l = labelSprite(a.name, [a.body, a.maxBody]); l.position.y = 1.0; g.add(l);
-    pickProxy(g, .9, { kind: "figure", label: `${a.name}: Body ${a.body}/${a.maxBody}` });
+    const aHp = a.hp ?? a.body, aMax = a.maxHp ?? a.maxBody ?? aHp;
+    const l = labelSprite(a.name, [aHp, aMax]); l.position.y = 1.0; g.add(l);
+    pickProxy(g, .9, { kind: "figure", label: `${a.name}: HP ${aHp}/${aMax}` });
   }
   const placed = {};
   for (const id of S.order || []) {
@@ -165,7 +169,8 @@ function addFigures() {
       ring.userData.shared = true;
       g.add(ring);
     }
-    pickProxy(g, (FIGURE_MODELS[id] || { height: 1 }).height, { kind: "figure", label: `${hm.label || id}: Body ${h.body}` });
+    const hHp = h.hp ?? h.body, hMax = h.maxHp ?? h.maxBody ?? hHp;
+    pickProxy(g, (FIGURE_MODELS[id] || { height: 1 }).height, { kind: "figure", label: `${hm.label || id}: HP ${hHp}/${hMax}` });
     track("h:" + id, g);
   }
 }

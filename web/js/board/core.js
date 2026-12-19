@@ -22,7 +22,9 @@ const HERO_META = {};
 const MON_META = {};
 // The card pictures of the open campaign's sets, "<deck>/<slug>-<year>[-n]" (board/cards.js maps names to them).
 const CARD_FILES = [];
-const spellSchoolsOf = hid => (HERO_META[hid] && HERO_META[hid].spellSchools) || [];
+const spellSchoolsOf = hid => (S && S.heroes && S.heroes[hid] && S.heroes[hid].spellSchools) || (HERO_META[hid] && HERO_META[hid].spellSchools) || [];
+const hpOf = fig => fig ? (fig.hp ?? fig.body ?? 0) : 0;
+const maxHpOf = fig => fig ? (fig.maxHp ?? fig.maxBody ?? fig.hp ?? fig.body ?? 0) : 0;
 async function loadRoster() {
   const r = await (await fetch("/api/roster")).json();
   Object.assign(HERO_META, r.heroes);
@@ -76,7 +78,7 @@ const rockSet = () => new Set((S && S.board && S.board.rock) || []);
 // weapon, jumps, disarms, doors, spells, usable items. The board only draws it; the intents check the rules.
 const OPT = () => (S && S.options) || {};
 const TOPT = () => (OPT().turn) || null;                     // the active hero's options, or null
-const heroOpt = id => ((OPT().heroes) || {})[id] || { spells: [], items: [] };
+const heroOpt = id => ((OPT().heroes) || {})[id] || { spells: [], abilities: [], items: [] };
 // Traps the heroes know about (M7): S.traps = {"x,y": {x, y, kind: pit|spear|block|chest, sprung}}. Hidden
 // traps stay on the server and spring when a hero steps on them (hqgm/rules/traps.py).
 const knownTraps = () => Object.values((S && S.traps) || {});
@@ -104,12 +106,14 @@ function parseDoor(key) { const [d, x, y] = key.split(":"); return { key, d, x: 
 // each {kind, src, ...}. The server applies them (hqgm/rules/effects.py); the board only shows them.
 const hasFx = (fig, kind) => !!(fig && fig.effects && fig.effects.some(e => e.kind === kind));
 const FX_LABEL = {
-  attackDice: e => `+${e.n} attack`, defendDice: e => `+${e.n} defend`, rockSkin: () => "Rock Skin", extraAttack: () => "2 attacks",
-  moveDice: e => `x${e.mult} move dice`, moveBonus: e => `+${e.n} move`, passThroughRock: () => "Through walls",
+  attackDice: e => `+${e.n} attack`, defendDice: e => `+${e.n} defend`, rockSkin: e => `+${e.n || 2} Armor`, extraAttack: () => "Extra attack",
+  courage: e => `+${e.acc || 1} Acc / +${e.power || 1}d6 Pwr`, powerBonus: e => `+${e.n || 1}d6 Power`, defenseBuff: e => `+${e.n || 2} Evasion`,
+  evasionPenalty: e => `-${e.n || 2} Evasion`, moveMult: e => `x${e.mult || 2} Move`,
+  moveDice: e => `x${e.mult} move`, moveBonus: e => `+${e.n} move`, passThroughRock: () => "Through walls",
   veilOfMist: () => "Veil of Mist", fear: () => "Fear", sleep: () => "Asleep", paralyzed: () => "Paralyzed",
-  commanded: () => "Commanded", missTurn: () => "Misses a turn", dreadlights: () => "Dreadlights", restrained: () => "Vines",
+  commanded: () => "Commanded", missTurn: () => "Staggered", dreadlights: () => "Dreadlights", restrained: () => "Vines",
   stone: e => e.turns > 0 ? `Stone (${e.turns} turn${e.turns === 1 ? "" : "s"})` : "Stone (wakes next turn)" };
-const FX_BAD = new Set(["fear", "sleep", "paralyzed", "commanded", "missTurn", "dreadlights", "restrained", "stone"]);
+const FX_BAD = new Set(["fear", "sleep", "paralyzed", "commanded", "missTurn", "dreadlights", "restrained", "stone", "evasionPenalty"]);
 function fxChips(fig) {
   const list = (fig && fig.effects) || [];
   if (!list.length) return "";
@@ -239,4 +243,4 @@ function shownState() {
   return { ...S, ...map, heroes, monsters: shownMonsters() };
 }
 
-export { $, act, acting, adopt, allyMeta, busyWhile, CARD_FILES, CS, edgeKey, esc, escortedBy, exploredSet, figMeta, FURN_LABEL, FX_BAD, FX_LABEL, fxChips, H, hasFx, HERO_META, heroName, heroOpt, isWallEdge, K, knownTraps, lastActError, livingAllies, loadRoster, MON_META, onRender, OPT, PAD, parseDoor, peek, reg, REGION, requestRender, rockSet, ROOMS, S, safeRender, send, setStatus, showMsg, shownHero, shownLog, shownMonsters, shownState, SLOW, spellSchoolsOf, T, theFig, theHero, TOPT, TRAP_NAME, W };
+export { $, act, acting, adopt, allyMeta, busyWhile, CARD_FILES, CS, edgeKey, esc, escortedBy, exploredSet, figMeta, FURN_LABEL, FX_BAD, FX_LABEL, fxChips, H, hasFx, HERO_META, heroName, heroOpt, hpOf, isWallEdge, K, knownTraps, lastActError, livingAllies, loadRoster, maxHpOf, MON_META, onRender, OPT, PAD, parseDoor, peek, reg, REGION, requestRender, rockSet, ROOMS, S, safeRender, send, setStatus, showMsg, shownHero, shownLog, shownMonsters, shownState, SLOW, spellSchoolsOf, T, theFig, theHero, TOPT, TRAP_NAME, W };

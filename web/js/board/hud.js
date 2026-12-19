@@ -26,13 +26,16 @@ const P = {
   ally: `<circle cx="9" cy="7" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M17 8v6M14 11h6"/>`,
   armory: `<path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6z"/><path d="M9 12l2 2 4-4"/>`,
   keep: `<path d="M5 12l5 5L20 7"/>`,
+  bolt: `<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>`,
+  boot: `<path d="M5 17h14v3H5zM7 17V9l4-2 3 5h5v5"/>`,
 };
 const svg = (name, cls = "ic") => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name]}</svg>`;
 
 // An action button's icon, from its label (view.js names every button in words; the words stay as its caption).
 const RULES = [
-  [/^(roll|rolled)/i, "dice"], [/^take back/i, "undo"], [/^shoot/i, "bow"], [/^throw/i, "axe"],
-  [/\(1 die\)$/, "fist"], [/^attack/i, "sword"], [/^cast/i, "spell"], [/^search treasure/i, "chest"],
+  [/^(roll|rolled)/i, "dice"], [/^move \(/i, "boot"], [/^take back/i, "undo"], [/^shoot/i, "bow"], [/^throw/i, "axe"],
+  [/\(fists\)|\(1 die\)$/, "fist"], [/^attack/i, "sword"], [/^(reckless strike|shield bash|piercing shot|arcane surge)/i, "bolt"],
+  [/^cast/i, "spell"], [/^search treasure/i, "chest"],
   [/^search doors/i, "door"], [/^search traps/i, "trap"], [/^ask/i, "ask"], [/^end t/i, "end"],
   [/^(break free|free the)/i, "free"], [/^pick up/i, "lift"], [/^through the door/i, "door"],
   [/^take the gold/i, "chest"], [/^put down/i, "lift"], [/^disarm/i, "tool"], [/^move .*red die/i, "ally"],
