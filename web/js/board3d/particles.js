@@ -264,12 +264,114 @@ function heal(at) {
   wake(dur * 1000 + 1400);
   return 600;
 }
-const SPELLS = { fireball, fireWrath, heal };
+function firebolt(from, at) {
+  const a = new THREE.Vector3(from[0] + .5, .7, from[1] + .5), b = new THREE.Vector3(at[0] + .5, .7, at[1] + .5);
+  const dur = Math.min(1.1, Math.max(.42, a.distanceTo(b) * .14)), head = new THREE.Vector3();
+  blaze(dur + .55, s => {
+    if (s < dur) { headAt(a, b, s / dur, fireLight.position); return BLAZE.ball * .55; }
+    fireLight.position.set(b.x, LAMP_Y, b.z);
+    const since = s - dur;
+    return BLAZE.blast * .5 * Math.max(0, 1 - since / .55) ** 2;
+  });
+  emitFor(dur, 170, (n, t) => {
+    const { x, y, z } = headAt(a, b, t, head);
+    for (let i = 0; i < n; i++) {
+      fire(x + rnd(-.03, .03), y + rnd(-.03, .03), z + rnd(-.03, .03),
+           rnd(-.15, .15), rnd(0, .28), rnd(-.15, .15), rnd(.14, .28), .20, .05, -.4, 1.1);
+    }
+    if (t >= 1) {
+      for (let i = 0; i < 36; i++) {
+        const [vx, vy, vz] = spray(.55, 1.8, .9);
+        fire(b.x, HIT_Y, b.z, vx, vy, vz, rnd(.24, .5), .22, .06, 1.4, 2.4);
+      }
+      embers(16, b.x, b.z, 1.0);
+      for (let i = 0; i < 8; i++) {
+        const [vx, vy, vz] = spray(.15, .45, .6);
+        emit("smoke", b.x, rnd(.3, .7), b.z, vx, vy + .2, vz, rnd(.6, 1.0), .14, .38, .18, .15, .13, .38, -.1, 1);
+      }
+    }
+  });
+  wake((dur + .8) * 1000);
+  return (dur + .35) * 1000;
+}
+function frostDart(from, at) {
+  const a = new THREE.Vector3(from[0] + .5, .7, from[1] + .5), b = new THREE.Vector3(at[0] + .5, .7, at[1] + .5);
+  const dur = Math.min(1.1, Math.max(.42, a.distanceTo(b) * .14)), head = new THREE.Vector3();
+  emitFor(dur, 180, (n, t) => {
+    const { x, y, z } = headAt(a, b, t, head);
+    for (let i = 0; i < n; i++) {
+      // Bright icy white-blue dart core + cool blue frost trail
+      const hot = i % 3 === 0;
+      emit("glow", x + rnd(-.03, .03), y + rnd(-.03, .03), z + rnd(-.03, .03),
+           rnd(-.14, .14), rnd(-.06, .18), rnd(-.14, .14), rnd(.15, .32), hot ? .16 : .19, .04,
+           hot ? 2.2 : .45, hot ? 2.8 : 1.5, hot ? 3.5 : 3.0, .95, -.2, 1.2);
+    }
+    if (t >= 1) {
+      for (let i = 0; i < 40; i++) {
+        const [vx, vy, vz] = spray(.6, 1.9, .95);
+        const bright = i % 2 === 0;
+        emit("glow", b.x, HIT_Y, b.z, vx, vy, vz, rnd(.28, .65), .18, .03,
+             bright ? 2.1 : .4, bright ? 2.7 : 1.45, bright ? 3.5 : 3.0, 1, 1.2, 2.2);
+      }
+      for (let i = 0; i < 12; i++) {
+        const [vx, vy, vz] = spray(.25, .7, .7);
+        emit("smoke", b.x, rnd(.25, .75), b.z, vx, vy + .1, vz, rnd(.6, 1.1), .16, .46, .75, .90, 1.0, .35, -.05, 1.2);
+      }
+    }
+  });
+  wake((dur + .8) * 1000);
+  return (dur + .35) * 1000;
+}
+function stoneFist(from, at) {
+  const a = new THREE.Vector3(from[0] + .5, .65, from[1] + .5), b = new THREE.Vector3(at[0] + .5, .65, at[1] + .5);
+  const dur = Math.min(1.0, Math.max(.45, a.distanceTo(b) * .25)), head = new THREE.Vector3();
+  emitFor(dur, 140, (n, t) => {
+    const { x, y, z } = headAt(a, b, t, head);
+    for (let i = 0; i < n; i++) {
+      emit("smoke", x + rnd(-.06, .06), y + rnd(-.06, .06), z + rnd(-.06, .06),
+           rnd(-.2, .2), rnd(-.1, .25), rnd(-.2, .2), rnd(.2, .45), .18, .32, .45, .36, .24, .65, .6, 1.2);
+    }
+    if (t >= 1) {
+      for (let i = 0; i < 34; i++) {
+        const [vx, vy, vz] = spray(.7, 2.1, 1.1);
+        emit("glow", b.x, HIT_Y, b.z, vx, vy, vz, rnd(.25, .55), .12, .03, 1.8, 1.3, .55, .95, 2.8, 1.8);
+      }
+      for (let i = 0; i < 16; i++) {
+        const [vx, vy, vz] = spray(.35, 1.0, .9);
+        emit("smoke", b.x, rnd(.2, .7), b.z, vx, vy + .15, vz, rnd(.6, 1.1), .2, .55, .42, .35, .26, .5, .3, 1.3);
+      }
+    }
+  });
+  wake((dur + .9) * 1000);
+  return (dur + .45) * 1000;
+}
+function windBlast(from, at) {
+  const a = new THREE.Vector3(from[0] + .5, .7, from[1] + .5), b = new THREE.Vector3(at[0] + .5, .7, at[1] + .5);
+  const dur = Math.min(.95, Math.max(.38, a.distanceTo(b) * .13)), head = new THREE.Vector3();
+  emitFor(dur, 170, (n, t) => {
+    const { x, y, z } = headAt(a, b, t, head);
+    for (let i = 0; i < n; i++) {
+      emit("smoke", x + rnd(-.08, .08), y + rnd(-.08, .08), z + rnd(-.08, .08),
+           rnd(-.25, .25), rnd(-.1, .2), rnd(-.25, .25), rnd(.18, .36), .2, .42, .75, .88, .94, .4, 0, 1.4);
+      if (i % 3 === 0) emit("glow", x, y, z, rnd(-.2, .2), rnd(-.1, .2), rnd(-.2, .2), rnd(.14, .28), .1, .03, 1.4, 2.1, 2.4, .85, 0, 1.4);
+    }
+    if (t >= 1) {
+      for (let i = 0; i < 28; i++) {
+        const [vx, vy, vz] = spray(.9, 2.4, 1.0);
+        emit("smoke", b.x, HIT_Y, b.z, vx, vy, vz, rnd(.4, .85), .18, .55, .78, .9, .95, .42, -.1, 1.8);
+      }
+    }
+  });
+  wake((dur + .75) * 1000);
+  return (dur + .35) * 1000;
+}
+const SPELLS = { fireball, firebolt, frostDart, stoneFist, windBlast, fireWrath, heal };
+const PROJECTILE = new Set(["fireball", "firebolt", "frostDart", "stoneFist", "windBlast"]);
 // r: {fx, from: [x, y] the caster's square, at: [x, y] the target's}. Returns the ms until its outcome may show (0: nothing).
 function spell(r) {
   const play = SPELLS[r && r.fx];
   if (!play || !r.at) return 0;
-  return r.fx === "fireball" ? fireball(r.from || r.at, r.at) : play(r.at);
+  return PROJECTILE.has(r.fx) ? play(r.from || r.at, r.at) : play(r.at);
 }
 
 // ---------- Ambient: embers from the torches, dust in the torchlight (full graphics, motion allowed) ----------

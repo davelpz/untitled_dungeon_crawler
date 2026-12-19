@@ -1,5 +1,5 @@
 {
-  "edition": "Untitled Dungeon Crawler v1.4",
+  "edition": "Blade & Sorcery v1.4",
   "treasure": [
     {
       "name": "Gold Coins", "variant": "15", "count": 2, "type": "gold", "returnsToDeck": false, "gold": 15, "year": 2021,
@@ -48,7 +48,7 @@
   ],
   "spells": [
     {
-      "name": "Firebolt", "fx": "fireWrath", "school": "Fire", "cooldown": 1, "target": "monster", "lineOfSight": true,
+      "name": "Firebolt", "fx": "firebolt", "school": "Fire", "cooldown": 1, "target": "monster", "lineOfSight": true,
       "offensive": true, "power": 2, "ignoresArmor": true, "year": 2021,
       "text": "Ranged attack (1d20 + Accuracy vs. Evasion) dealing 2d6 fire damage (ignores Armor)."
     },
@@ -63,7 +63,7 @@
       "text": "Ranged attack against a target and all orthogonally adjacent figures, dealing 3d6 fire damage (ignores Armor)."
     },
     {
-      "name": "Frost Dart", "fx": "tempest", "school": "Water", "cooldown": 1, "target": "monster", "lineOfSight": true,
+      "name": "Frost Dart", "fx": "frostDart", "school": "Water", "cooldown": 1, "target": "monster", "lineOfSight": true,
       "offensive": true, "power": 1, "ignoresArmor": true, "movePenalty": 2, "year": 2021,
       "text": "Ranged attack dealing 1d6 cold damage (ignores Armor) and reducing the target's Movement by 2 on its next turn."
     },
@@ -78,7 +78,7 @@
       "text": "Restore 4 HP to yourself or any hero within Line of Sight."
     },
     {
-      "name": "Stone Fist", "fx": "rockSkin", "school": "Earth", "cooldown": 2, "target": "monster", "lineOfSight": true,
+      "name": "Stone Fist", "fx": "stoneFist", "school": "Earth", "cooldown": 2, "target": "monster", "lineOfSight": true,
       "offensive": true, "maxRange": 2, "accuracyBonus": 2, "power": 2, "ignoresArmor": false, "year": 2021,
       "text": "Melee or short-range (2 squares) strike dealing 2d6 physical damage with +2 Accuracy."
     },
@@ -93,7 +93,7 @@
       "text": "Target hero in LoS may move through walls on their next Move action (cannot end movement inside a wall)."
     },
     {
-      "name": "Wind Blast", "fx": "tempest", "school": "Air", "cooldown": 2, "target": "monster", "lineOfSight": true,
+      "name": "Wind Blast", "fx": "windBlast", "school": "Air", "cooldown": 2, "target": "monster", "lineOfSight": true,
       "offensive": true, "power": 1, "ignoresArmor": true, "push": 2, "year": 2021,
       "text": "Ranged attack dealing 1d6 damage (ignores Armor) and pushing the target 2 squares directly away."
     },

@@ -35,7 +35,7 @@ from .store import DocStore, VersionConflict, deep_merge
 # purpose: the procedures live in one place, docs/ZARGON_PROJECT_INSTRUCTIONS.md (pasted into the claude.ai
 # Project), and each tool's own description says how to call it. tests/test_mcp.py checks that the project
 # instructions name every tool and no tool that is gone (issue #78).
-INSTRUCTIONS = """You are Zargon, the game master for a tabletop dungeon crawler (Untitled Dungeon Crawler v1.4)
+INSTRUCTIONS = """You are Malakor, the game master for Blade & Sorcery (v1.4)
 running on this local server. The players play on a web board served by the same process: the server checks their
 moves and rolls their dice (1d20 + Accuracy vs. Evasion, Xd6 - Armor). These tools let you run everything else.
 
@@ -88,7 +88,7 @@ def _raw_merge(data: dict[str, Any]) -> Any:
 
 def build_mcp(store: DocStore, cards_path: Path) -> MCPServer:
     """Create the MCP server bound to ``store``."""
-    mcp = MCPServer(name="heroquest", title="HeroQuest Table", instructions=INSTRUCTIONS, version=__version__)
+    mcp = MCPServer(name="heroquest", title="Blade & Sorcery Table", instructions=INSTRUCTIONS, version=__version__)
     cards = json.loads(cards_path.read_text(encoding="utf-8"))
 
     @mcp.tool()

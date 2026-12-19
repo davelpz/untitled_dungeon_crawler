@@ -104,26 +104,19 @@ def _bfs(state: GameState, x0: int, y0: int, left: int, passable: Any) -> tuple[
 
 
 def hero_reach(state: GameState, hid: str) -> dict[str, Any] | None:
-    """Where the active hero can end a move now: uses ``freeSteps`` (Nimble Step) if available, else
-    ``moveLeft`` of an in-progress Move action, else previews a fresh fixed-Movement action if an Action remains."""
+    """Where the active hero can end a move now: uses ``freeSteps`` (Nimble Step) if available, or
+    ``moveLeft`` of an active Move action (after the player clicks Move / ``start_move``). Returns None
+    when no Move action or free steps are active, so gold squares only appear after choosing Move."""
     h = state["heroes"][hid]
     turn = state.get("turn") or {}
     if fx_.has(h, "restrained"):
         return None
     free_steps = int(turn.get("freeSteps") or 0)
     move_left = int(turn.get("moveLeft") or 0)
-    will_spend = False
     if free_steps > 0:
         left = free_steps
     elif move_left > 0:
         left = move_left
-    elif turns.actions_left(state) > 0:
-        st = equipment.effective_stats(hid, h)
-        mult = max([int(e.get("mult", 1)) for e in fx_.get(h, "moveDice") + fx_.get(h, "moveMult")] or [1])
-        left = st["movement"] * mult
-        if h.get("carrying"):
-            left = max(1, left // 2)
-        will_spend = True
     else:
         return None
     walls_off, veil = fx_.has(h, "passThroughRock"), fx_.has(h, "veilOfMist")
@@ -148,7 +141,7 @@ def hero_reach(state: GameState, hid: str) -> dict[str, Any] | None:
         x, y = (int(v) for v in k.split(","))
         if move_end_refusal(state, hid, x, y) is None:
             ends.append(k)
-    return {"ends": ends, "prev": prev, "steps": left, "willSpendAction": will_spend, "freeSteps": free_steps > 0}
+    return {"ends": ends, "prev": prev, "steps": left, "freeSteps": free_steps > 0}
 
 
 def ally_reach(state: GameState, aid: str) -> dict[str, Any] | None:

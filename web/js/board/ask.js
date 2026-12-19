@@ -12,7 +12,7 @@ let draft = "";                               // kept when the box is closed wit
 function openAsk() {
   const here = S.options && S.options.zargonAnswers;
   $("askModalBody").innerHTML = `
-    <div class="mhead"><div><h2 id="askTitle">Ask Zargon</h2>
+    <div class="mhead"><div><h2 id="askTitle">Ask Malakor</h2>
       <div class="sub">${esc(HERO_META[S.active].label)} asks. It does not use your action. ${here ? "He answers on a scroll in a few seconds." : "The answer comes when you type go in Claude."}</div></div></div>
     <form class="mbody" id="askForm">
       <textarea id="askText" rows="3" maxlength="${MOST}" aria-labelledby="askTitle" placeholder="Can I attack diagonally with a staff?"></textarea>

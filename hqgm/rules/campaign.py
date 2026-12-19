@@ -238,26 +238,25 @@ def new_campaign_options() -> dict[str, Any]:
 
 
 def quest_book_status(campaign: Campaign | None, size: int, ready: list[int]) -> dict[str, Any]:
-    """Where the party stands in its quest book (issue #69): each quest's status, the next quest and the lost
-    ones that may be played again. ``size``: the quests in the printed book; ``ready``: those transcribed.
+    """Where the party stands in its quest book (issue #69): each quest's status, the next quest and any lost
+    quest that must be replayed. ``size``: the quests in the printed book; ``ready``: those transcribed.
 
-    Dave (9 Dec 2026): only the next quest in the book can be started, plus a replay of a quest the party lost.
-    The next quest follows the highest quest played, won or lost, so a party that loses Quest 3 may go on to
-    Quest 4 or try 3 again. Statuses: "done" (won), "next", "lost" (may be replayed), "locked", and "missing"
-    (not transcribed yet: it cannot be played, whatever else it would be)."""
+    A quest must be won to unlock the next quest in the book. If the party fails or abandons a quest, that
+    quest is marked "lost" (playable again) and subsequent quests remain "locked". Statuses: "done" (won),
+    "next", "lost" (may be replayed), "locked", and "missing" (not transcribed yet)."""
     c = campaign or {}
     done = set(c.get("completed") or [])
     history = list(c.get("history") or [])
-    played = done | {int(h["quest"]) for h in history if h.get("quest") is not None}
     lost = {int(h["quest"]) for h in history if h.get("outcome") != "won" and h.get("quest") is not None} - done
-    nxt = max(played, default=0) + 1
+    nxt = max(done, default=0) + 1
     quests = []
     for n in range(1, size + 1):
-        status = "done" if n in done else "next" if n == nxt else "lost" if n in lost else "locked"
+        status = "done" if n in done else "lost" if n in lost else "next" if n == nxt else "locked"
         if n not in ready and status != "done":
             status = "missing"
         quests.append({"n": n, "status": status})
-    return {"quests": quests, "next": nxt if nxt in ready else None,
+    next_q = nxt if (nxt in ready and nxt not in lost) else None
+    return {"quests": quests, "next": next_q,
             "replay": sorted(n for n in lost if n in ready), "finished": nxt > size}
 
 
@@ -453,7 +452,7 @@ def _pay(campaign: Campaign, state: GameState, quest: Quest, outcome: str, rewar
     paid = quest_rewards(state, quest, outcome)
     summary["rewards"] = list(paid["lines"])
     if reward_each:
-        summary["rewards"].append(f"Zargon adds {int(reward_each)} gold to each surviving hero.")
+        summary["rewards"].append(f"Malakor adds {int(reward_each)} gold to each surviving hero.")
     for hid in living:
         ch = campaign["heroes"][hid]
         ch["gold"] += int(reward_each) + paid["gold"].get(hid, 0)

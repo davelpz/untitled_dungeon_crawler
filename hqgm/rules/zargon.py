@@ -240,7 +240,7 @@ def _summary(state: GameState, heroes: list[dict[str, Any]], monsters: list[dict
     """The lines situation's ``summary`` is made of, in the order Claude reads them; the last is the next step."""
     lines = [f"Round {state.get('round')}, phase {state.get('phase')}"
              + (f", {label(state['active'], state)}'s turn" if state.get("active") else "")
-             + (", Zargon's turn already done" if state.get("phase") == "zargon" and state.get("zargonDone") else "")]
+             + (", Malakor's turn already done" if state.get("phase") == "zargon" and state.get("zargonDone") else "")]
     lines += [_hero_line(state, hv) for hv in heroes]
     lines += [_monster_line(state, mv) for mv in monsters]
     lines += summary_lines(state)
@@ -281,7 +281,7 @@ def next_step(state: GameState) -> dict[str, str]:
     if over and state.get("phase") != "armory":
         return {"do": "end_quest", "outcome": over["outcome"], "why": over["why"]}
     if waiting_question(state):
-        return {"do": "wait", "auto": "answer", "why": "the server has Zargon answer a question by itself in a moment"}
+        return {"do": "wait", "auto": "answer", "why": "the server has Malakor answer a question by itself in a moment"}
     # A question nobody could answer keeps nobody waiting when the server plays the monsters (it stays open for "go").
     skip = state.get("phase") == "zargon" and state.get("autoZargon")
     open_ = [r for r in state.get("requests") or [] if not (skip and r["kind"] == "other")]
@@ -296,12 +296,12 @@ def next_step(state: GameState) -> dict[str, str]:
         return {"do": "wait", "why": "the players roll Defend on the board first"}
     if phase == "zargon":
         if state.get("zargonDone"):
-            return {"do": "wait", "why": "Zargon's turn is done; the next round starts on the board"}
+            return {"do": "wait", "why": "Malakor's turn is done; the next round starts on the board"}
         if state.get("autoZargon"):
             # ``auto`` names what the server is about to do by itself (plays_alone); for Claude it is a "wait".
             return {"do": "wait", "auto": "zargon_turn",
-                    "why": 'the server plays the monsters by itself in a moment (Settings, Who plays Zargon: "The table")'}
-        return {"do": "zargon_turn", "why": "it is Zargon's turn"}
+                    "why": 'the server plays the monsters by itself in a moment (Settings, Who plays Malakor: "The table")'}
+        return {"do": "zargon_turn", "why": "it is Malakor's turn"}
     active = state.get("active")
     return {"do": "wait", "why": f"it is {the(active, state)}'s turn" if active else "nothing to do yet"}
 
@@ -350,9 +350,9 @@ def zargon_turn(state: GameState, quest: Quest, actions: list[dict[str, Any]],
 def _check_turn(state: GameState) -> None:
     """Refuse a Zargon turn that is not due."""
     if state.get("phase") != "zargon":
-        raise Illegal(f"It is not Zargon's turn (phase is {state.get('phase')!r}). Wait until the heroes end their turns.")
+        raise Illegal(f"It is not Malakor's turn (phase is {state.get('phase')!r}). Wait until the heroes end their turns.")
     if state.get("zargonDone"):
-        raise Illegal("Zargon's turn is already done this round.")
+        raise Illegal("Malakor's turn is already done this round.")
 
 
 def begin_turn(state: GameState, quest: Quest, fx: dict[str, Any], set_ids: list[str] | None = None) -> TurnInPlay:
@@ -632,7 +632,7 @@ def gm_adjust(state: GameState, quest: Quest, patch: dict[str, Any], reason: str
     changed += _adjust_heroes(state, quest, patch.get("heroes") or {})
     changed += _adjust_monsters(state, quest, patch.get("monsters") or {})
     changed += _adjust_top(state, quest, patch)
-    log(state, f"Zargon rules: {reason.strip()}", True)
+    log(state, f"Malakor rules: {reason.strip()}", True)
     settle(state)
     return changed
 

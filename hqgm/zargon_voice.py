@@ -226,7 +226,7 @@ class ZargonVoice:
         except VersionConflict as e:                         # another campaign was opened meanwhile (SaveSwitched)
             log.info("his words came too late: %s", e)
         except Exception:
-            log.exception("Zargon could not find his words")
+            log.exception("Malakor could not find his words")
             await self._complain("something went wrong on the server", generation)
         return None
 
@@ -257,7 +257,7 @@ class ZargonVoice:
             except VersionConflict:
                 continue
             except Exception:
-                log.exception("could not say Zargon's line")
+                log.exception("could not say Malakor's line")
                 return
 
     async def _complain(self, reason: str, generation: int) -> None:
@@ -267,9 +267,9 @@ class ZargonVoice:
         self._complained = True
 
         def run(d: Draft) -> None:
-            log_line(d.state, f"Zargon is silent: {reason.rstrip('.')}. His monsters play on.", True)
+            log_line(d.state, f"Malakor is silent: {reason.rstrip('.')}. His monsters play on.", True)
         try:
             await change(self.store, "zargon", run)
         except Exception as e:
             self._complained = False
-            log.info("could not tell the table why Zargon is silent: %s", e)
+            log.info("could not tell the table why Malakor is silent: %s", e)

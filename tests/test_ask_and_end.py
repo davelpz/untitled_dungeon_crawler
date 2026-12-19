@@ -46,7 +46,7 @@ def won(*fallen: str, **state) -> dict:
 def test_a_question_keeps_its_words_and_costs_no_action():
     s = asking("  Can I \n attack diagonally?  ", **VOICE)
     assert s["requests"][0]["text"] == "Can I attack diagonally?" and not s["turn"].get("actionDone")
-    assert s["log"][-1]["m"] == 'Elf asks Zargon: "Can I attack diagonally?"'
+    assert s["log"][-1]["m"] == 'Elf asks Malakor: "Can I attack diagonally?"'
     assert next_step(s)["auto"] == "answer" and board_notes(s)["zargonAnswers"] is True
 
 
@@ -97,7 +97,7 @@ def test_the_report_for_a_question_has_the_whole_partys_cards():
 
 
 def test_every_task_has_its_text():
-    assert all(task_text(t).startswith("You are Zargon") for t in ("turn", "ending", "question"))
+    assert all(task_text(t).startswith("You are Malakor") for t in ("turn", "ending", "question"))
     both = task_text("question", "rules")
     assert "Rules come only from" in both and "The rules at this table" in both
 
@@ -178,7 +178,7 @@ def test_his_answer_comes_as_a_scroll_and_aloud():
         await until(lambda: not game(store)["requests"])
         s = game(store)
         assert s["note"] | {"id": "", "ts": 0} == {
-            "id": "", "ts": 0, "kind": "answer", "eyebrow": "The Elf asks Zargon", "title": "Can I attack diagonally?",
+            "id": "", "ts": 0, "kind": "answer", "eyebrow": "The Elf asks Malakor", "title": "Can I attack diagonally?",
             "text": "Only with a longsword or a staff, little Elf.", "gold": 0, "hero": "elf"}
         assert s["speech"]["text"] == s["note"]["text"] and s["active"] == "elf"
         memory = store.get(MEMORY).data

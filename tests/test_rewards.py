@@ -101,7 +101,7 @@ def test_zargons_extra_gold_comes_on_top():
     s = new_game(quest(2))
     c = camp.new_campaign()
     summary = camp.end_quest(c, s, quest(2), "won", reward_each=5)
-    assert gold(c)["dwarf"] == 65 and summary["rewards"][-1] == "Zargon adds 5 gold to each surviving hero."
+    assert gold(c)["dwarf"] == 65 and summary["rewards"][-1] == "Malakor adds 5 gold to each surviving hero."
 
 
 def test_the_quest_checker_knows_rewards_and_bounties():

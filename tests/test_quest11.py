@@ -127,7 +127,7 @@ def test_zargons_turn_passes_when_only_the_sleeping_gargoyle_is_on_the_board():
     s["active"] = s["order"][-1]
     s["turn"]["hero"] = s["active"]
     end_turn(s)
-    assert any("Nothing stirs. Zargon's turn passes." in e["m"] for e in s["log"])
+    assert any("Nothing stirs. Malakor's turn passes." in e["m"] for e in s["log"])
     s = in_the_gargoyles_room(x=6, y=10)
     s["monsters"]["ga1"]["statue"] = "awake"                  # once it wakes, Zargon plays it
     s["active"] = s["order"][-1]

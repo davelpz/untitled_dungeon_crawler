@@ -195,8 +195,13 @@ def test_options_and_actions_wiring():
     opts = options.hero_options(state)
     turn = opts["turn"]
     assert turn["actionsLeft"] == 2
-    assert turn["move"]["willSpendAction"] is True
-    assert turn["move"]["steps"] == 6
+    assert turn["move"] is None  # gold squares only appear after clicking Move (start_move)
+    intents.start_move(state, "barbarian")
+    turn_moving = options.hero_options(state)["turn"]
+    assert turn_moving["actionsLeft"] == 1
+    assert turn_moving["move"]["steps"] == 6
+    intents.undo_move(state, "barbarian")  # Cancel move refunds the action cleanly
+    assert state["turn"]["actionsLeft"] == 2 and state["turn"]["moveLeft"] == 0
     assert len(opts["heroes"]["barbarian"]["abilities"]) == 2
     assert len(opts["heroes"]["wizard"]["spells"]) == 9
     assert len(opts["heroes"]["elf"]["spells"]) == 3

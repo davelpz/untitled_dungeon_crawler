@@ -88,7 +88,7 @@ def resolve_now(state: GameState, quest: Quest, deck: dict[str, Any] | None, rev
         if result.get("card"):
             r["card"] = result["card"]
         state.setdefault("requests", []).append(r)
-        log(state, f"Zargon must rule on {the(result['hero'], state)}'s search. Type go in Claude.")
+        log(state, f"Malakor must rule on {the(result['hero'], state)}'s search. Type go in Claude.")
     return result, patch
 
 

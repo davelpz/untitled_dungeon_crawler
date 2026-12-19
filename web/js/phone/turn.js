@@ -51,8 +51,9 @@ function moveBlock(hid, t, busy) {
   const h = S.heroes[hid] || {};
   const stepsLeft = (t.moveLeft || 0) + (t.freeSteps || 0);
   const left = actionsLeftOf(t);
-  const undo = t.moved && !t.noUndo;
-  const undoBtn = undo ? `<button type="button" class="btn stone undo" data-act="undo" ${busy ? "disabled" : ""}>${icon("back", 18)}Take back</button>` : "";
+  const undo = (t.moved || (!!t.moveActionSpent && (t.moveLeft || 0) > 0)) && !t.noUndo;
+  const undoLbl = t.moved ? "Take back" : "Cancel move";
+  const undoBtn = undo ? `<button type="button" class="btn stone undo" data-act="undo" ${busy ? "disabled" : ""}>${icon("back", 18)}${undoLbl}</button>` : "";
   if (stepsLeft > 0) {
     const freeNote = (t.freeSteps || 0) > 0 && !(t.moveLeft > 0) ? "Nimble Step (free)" : `Fixed Move (${h.movement ?? 0})`;
     return `<div class="panel moved"><span class="dice"><span class="rdie wide">${stepsLeft}</span></span>
@@ -116,7 +117,7 @@ function actionTiles(hid, t, busy) {
 // Ask Zargon: a small, quiet button under the hero's cards, away from the action tiles. A question is rare, and as a
 // big tile beside Attack and Search it was easy to tap by mistake.
 function askButton(busy) {
-  return `<button type="button" class="btn ghost askz" data-act="ask" ${busy ? "disabled" : ""}>${medal(zargonArt(), 24, { ring: "#9b3b4a" })}Ask Zargon a question</button>`;
+  return `<button type="button" class="btn ghost askz" data-act="ask" ${busy ? "disabled" : ""}>${medal(zargonArt(), 24, { ring: "#9b3b4a" })}Ask Malakor a question</button>`;
 }
 
 // The Potion of Battle's choice, when the attack waits on it and no Attack screen is up (a reload, or the big screen).
@@ -133,7 +134,7 @@ function potionBlock(t, busy) {
 function waiting(hid) {
   const LABEL = { treasure: "Searching for treasure", secret: "Searching for secret doors", traps: "Searching for traps", spell: "A spell", other: "Your question", ruling: "A search" };
   const mine = (S.requests || []).filter(r => r.hero === hid);
-  return mine.length ? `<div class="panel waitz">${medal(zargonArt(), 36, { ring: "#9b3b4a" })}<div><b>Zargon is thinking</b>
+  return mine.length ? `<div class="panel waitz">${medal(zargonArt(), 36, { ring: "#9b3b4a" })}<div><b>Malakor is thinking</b>
     ${mine.map(r => `<small>${esc(r.text ? `“${r.text}”` : (LABEL[r.kind] || r.kind))}</small>`).join("")}</div></div>` : "";
 }
 
@@ -291,7 +292,7 @@ function searchSheet(hid, sheet) {
   const why = tOpt().searchWhy || {};
   return `<div class="sheetbox search" role="dialog" aria-label="Search">
     <div class="grab"></div><h1 class="sh">Search</h1>
-    <p class="hint small">A search is your action for this turn. Zargon tells you what you find.</p>
+    <p class="hint small">A search is your action for this turn. Malakor tells you what you find.</p>
     ${SEARCH.map(s => `<button type="button" class="srow" data-act="searchgo" data-kind="${s.kind}" ${why[s.kind] ? "disabled" : ""}>
       <span class="lead">${icon(s.ic, 24, s.col)}</span><span class="wt"><b>${s.label}</b>${why[s.kind] ? `<small>${esc(why[s.kind])}</small>` : ""}</span></button>`).join("")}
     ${sheetMsg(sheet)}
@@ -301,9 +302,9 @@ function searchSheet(hid, sheet) {
 
 // A question for Zargon, in the player's words (the "other" request, as the big screen's Ask box).
 function askSheet(sheet) {
-  return `<div class="sheetbox ask" role="dialog" aria-label="Ask Zargon">
+  return `<div class="sheetbox ask" role="dialog" aria-label="Ask Malakor">
     <div class="grab"></div>
-    <div class="foehead">${medal(zargonArt(), 56, { ring: "#9b3b4a" })}<div><h1>Ask Zargon</h1><small class="muted">A rules question, or something you try</small></div></div>
+    <div class="foehead">${medal(zargonArt(), 56, { ring: "#9b3b4a" })}<div><h1>Ask Malakor</h1><small class="muted">A rules question, or something you try</small></div></div>
     <textarea id="askText" rows="3" maxlength="400" placeholder="Can I jump over the pit?">${esc(sheet.text || "")}</textarea>
     ${sheetMsg(sheet)}
     <button type="button" class="btn brass big" data-act="asksend">Ask</button>

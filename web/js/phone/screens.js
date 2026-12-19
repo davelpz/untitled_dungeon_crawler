@@ -76,7 +76,7 @@ function fxChips(h) {
 // No game yet (a fresh server) or no heroes: say what the table must do.
 function waitScreen(text) {
   return `<section class="screen wait">
-    <div class="brand"><div class="logo">HeroQuest</div><div class="orn">The Table</div></div>
+    <div class="brand"><div class="logo">Blade &amp; Sorcery</div><div class="orn">The Table</div></div>
     <div class="panel waitbox">${medal(zargonArt(), 72, { ring: "#9b3b4a" })}<p>${esc(text)}</p></div>
   </section>`;
 }
@@ -99,7 +99,7 @@ function joinScreen(picks, mine = []) {
   const changing = mine.length > 0;
   const label = names.length ? `Play as ${names.join(" and ")}` : changing ? "Tick a hero to play" : "Tap your hero";
   return `<section class="screen join">
-    <div class="brand"><div class="logo">HeroQuest</div><div class="orn">The Table</div></div>
+    <div class="brand"><div class="logo">Blade &amp; Sorcery</div><div class="orn">The Table</div></div>
     <div class="jhead"><h1>Choose your hero</h1><p>${esc(questTitle())}</p></div>
     <div class="jgrid">${tiles}</div>
     <p class="hint">${changing ? "Tap a hero to tick it or untick it." : "Playing two heroes? Tap a second one too."}</p>
@@ -130,7 +130,7 @@ function turnBanner(hid) {
   }
   if (S.phase === "zargon") {
     return `<div class="banner panel zargon">${medal(zargonArt(), 44, { ring: "#9b3b4a" })}
-      <div><div class="bt">Zargon's turn</div><div class="bs">His monsters stir</div></div>${round}</div>`;
+      <div><div class="bt">Malakor's turn</div><div class="bs">His monsters stir</div></div>${round}</div>`;
   }
   const what = S.phase === "armory" ? "Between quests: the armory is open on the big screen" : S.phase === "over" ? "The quest is over" : "Waiting for the table";
   return `<div class="banner panel"><div><div class="bt">${esc(what)}</div></div></div>`;

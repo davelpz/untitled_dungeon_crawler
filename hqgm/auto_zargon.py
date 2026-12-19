@@ -105,12 +105,12 @@ class AutoZargon:
                 continue
             except VersionConflict as e:          # another change, or another campaign opened (SaveSwitched)
                 failed += 1
-                log.info("Zargon's part (%s) met another change (%s)", what, e)
+                log.info("Malakor's part (%s) met another change (%s)", what, e)
                 if failed >= TRIES:
                     await self._give_up(what)
                     return
             except Exception:
-                log.exception("Zargon could not do his part by himself (%s)", what)
+                log.exception("Malakor could not do his part by himself (%s)", what)
                 await self._give_up(what)
                 return
 
@@ -134,7 +134,7 @@ class AutoZargon:
                 d.write(quest_path(d.quest["id"]), {"monsters": moved})
             return out
         _, result, _ = await change(self.store, "zargon", run)
-        log.info("Zargon played his turn: %s", result["results"] or "no monster acted")
+        log.info("Malakor played his turn: %s", result["results"] or "no monster acted")
 
     # ----- the end of a quest -----
 
@@ -196,11 +196,11 @@ class AutoZargon:
                 raise _NotNow
             d.state["autoZargon"] = False
             d.state.pop("ending", None)
-            log_line(d.state, f"Zargon could not {GAVE_UP[what]} by himself. Type go in Claude. (The Settings screen "
+            log_line(d.state, f"Malakor could not {GAVE_UP[what]} by himself. Type go in Claude. (The Settings screen "
                               "turns him on again.)", True)
         try:
             await change(self.store, "zargon", run)
         except _NotNow:
             pass
         except Exception:
-            log.exception("could not turn Zargon's own turns off")
+            log.exception("could not turn Malakor's own turns off")

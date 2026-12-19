@@ -640,7 +640,7 @@ def cast_dread_spell(state: GameState, quest: Quest, caster: str, spell: str, ta
         raise Illegal(f"{spell!r} is not a Dread spell. Dread spells: {', '.join(dict.fromkeys(listed))}.")
     in_play_check(spell, "dreadSpells", set_ids)
     if not in_turn and (state.get("phase") != "zargon" or state.get("zargonDone")):
-        raise Illegal("Dread spells are cast on Zargon's turn, before zargon_turn ends it.")
+        raise Illegal("Dread spells are cast on Malakor's turn, before zargon_turn ends it.")
     if fx_.has(m, "sleep") or m.get("skipRound") == state.get("round"):
         raise Illegal(f"{The_monster(m)} cannot act this turn.")
     if m.get("castRound") == state.get("round"):

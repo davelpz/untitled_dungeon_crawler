@@ -107,7 +107,7 @@ def test_websocket_turn_flow_fixed_move_and_round_cycle(tmp_path: Path):
         assert st["phase"] == "heroes"
         assert st["turn"]["actionsLeft"] == 2
         assert st["options"]["turn"]["actionsLeft"] == 2
-        assert st["options"]["turn"]["move"]["willSpendAction"] is True
+        assert st["options"]["turn"]["move"] is None
         assert len(st["options"]["heroes"][st["active"]]["abilities"]) == 2
 
         # Start Move (1 Action):
@@ -118,6 +118,7 @@ def test_websocket_turn_flow_fixed_move_and_round_cycle(tmp_path: Path):
         st2 = reply["data"]
         assert st2["turn"]["actionsLeft"] == 1
         assert st2["turn"]["moveLeft"] == st2["heroes"][st2["active"]]["movement"]
+        assert st2["options"]["turn"]["move"]["steps"] == st2["heroes"][st2["active"]]["movement"]
 
         # End Turn moves to next hero:
         first_hero = st2["active"]

@@ -360,10 +360,12 @@ def undo_move(state: GameState, hero: str | None = None) -> None:
     hid, h = _active_hero(state, hero)
     no_open_defense(state)
     turn = state["turn"]
-    if not turn.get("moved"):
+    can_cancel = bool(turn.get("moveActionSpent")) and int(turn.get("moveLeft") or 0) > 0
+    if not turn.get("moved") and not can_cancel:
         raise Illegal("Nothing to take back (or you have already acted).")
     if turn.get("noUndo"):
         raise Illegal("A trap was sprung or dice were rolled on this move: it cannot be taken back.")
+    was_moved = bool(turn.get("moved"))
     h["x"], h["y"] = turn["sx"], turn["sy"]
     if turn.get("moveActionSpent"):
         left = min(turns.ACTIONS_PER_TURN, turns.actions_left(state) + 1)
@@ -382,7 +384,7 @@ def undo_move(state: GameState, hero: str | None = None) -> None:
         turn["movedThisTurn"] = bool(turn.pop("hadMovedBefore"))
     turn["moved"] = False
     traps.unwatch(state, hid)                 # Quest 12: a self-dropping block they stepped onto is not passed
-    log(state, f"{label(hid, state)} takes the move back.")
+    log(state, f"{label(hid, state)} takes the move back." if was_moved else f"{label(hid, state)} cancels the move.")
 
 
 REQUEST_LABELS = {
@@ -391,7 +393,7 @@ REQUEST_LABELS = {
     "traps": "searches for traps",
     "traps_and_secrets": "searches for traps and secret doors",
     "spell": "wants to cast a spell",
-    "other": "asks Zargon something",
+    "other": "asks Malakor something",
 }
 
 

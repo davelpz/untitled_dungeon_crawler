@@ -45,7 +45,7 @@ LINE_CHARS = 320        # a line longer than this is cut at a sentence: somebody
 SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
-        "line": {"type": "string", "description": "What Zargon says aloud."},
+        "line": {"type": "string", "description": "What Malakor says aloud."},
         "grudge": {"type": "string", "description": "A hero id, or empty."},
         "caster": {"type": "string", "description": "A monster id, or empty."},
         "spell": {"type": "string", "description": "One of that monster's spells left, or empty."},
@@ -61,14 +61,14 @@ SCHEMA: dict[str, Any] = {
 _NOTES = {k: SCHEMA["properties"][k] for k in ("remember", "forget")}
 ENDING_SCHEMA: dict[str, Any] = {
     "type": "object",
-    "properties": {"epilogue": {"type": "string", "description": "What Mentor says to close the quest."},
-                   "line": {"type": "string", "description": "Zargon's parting line."}, **_NOTES},
+    "properties": {"epilogue": {"type": "string", "description": "What Vaelen says to close the quest."},
+                   "line": {"type": "string", "description": "Malakor's parting line."}, **_NOTES},
     "required": ["epilogue", "line", "remember", "forget"],
     "additionalProperties": False,
 }
 QUESTION_SCHEMA: dict[str, Any] = {
     "type": "object",
-    "properties": {"answer": {"type": "string", "description": "Zargon's answer to the player."}},
+    "properties": {"answer": {"type": "string", "description": "Malakor's answer to the player."}},
     "required": ["answer"],
     "additionalProperties": False,
 }

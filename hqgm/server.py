@@ -360,7 +360,7 @@ def create_app(save_file: Path | None = None, speaker: tts.Speaker | None = None
 
     @contextlib.asynccontextmanager
     async def lifespan(app: FastAPI):
-        log.info("HeroQuest table %s", build_label())
+        log.info("Blade & Sorcery table %s", build_label())
         if slots is not None:
             # RoundBackups follows the store from slot to slot (it takes the round of each save it opens).
             store.add_listener(round_backups)
@@ -386,7 +386,7 @@ def create_app(save_file: Path | None = None, speaker: tts.Speaker | None = None
             gone = await asyncio.to_thread(voice.prune)
             log.info("server voice ready%s", f"; pruned {gone} old clips" if gone else "")
         why = words.status()["why"]
-        log.info("Zargon's words from Claude: %s", f"not available. {why}" if why else "ready, for campaigns that turn them on")
+        log.info("Malakor's words from Claude: %s", f"not available. {why}" if why else "ready, for campaigns that turn them on")
         store.add_listener(auto)
         auto.check()                                # a save left in the middle of Zargon's turn goes on
         try:
@@ -395,7 +395,7 @@ def create_app(save_file: Path | None = None, speaker: tts.Speaker | None = None
         finally:
             await auto.stop()
 
-    app = FastAPI(title="HeroQuest Table", lifespan=lifespan)
+    app = FastAPI(title="Blade & Sorcery Table", lifespan=lifespan)
     app.state.store = store
     # The last added runs first: a foreign Host is refused before anything looks at the Origin (issue #116).
     app.add_middleware(SameOriginOnly)

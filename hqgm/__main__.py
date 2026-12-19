@@ -71,7 +71,7 @@ def _allowed_hosts(host: str, extra: list[str]) -> list[str]:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(prog="hqgm", description="HeroQuest table: board + game store + MCP server")
+    ap = argparse.ArgumentParser(prog="hqgm", description="Blade & Sorcery table: board + game store + MCP server")
     ap.add_argument("--host", default="127.0.0.1", help="bind address: 0.0.0.0 lets other computers at home in (no password)")
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--save", type=Path, default=None,

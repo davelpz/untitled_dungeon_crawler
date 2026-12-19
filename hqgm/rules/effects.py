@@ -46,7 +46,7 @@ from .schema import Effect, Figure, GameState, Monster
 
 # Effects that stop a hero from taking their turn, and the words for the log.
 DISABLING = {"stone": "is a stone statue", "sleep": "is asleep", "paralyzed": "is paralyzed",
-             "commanded": "is under Zargon's command", "missTurn": "misses this turn"}
+             "commanded": "is under Malakor's command", "missTurn": "misses this turn"}
 # Effects that break on a 6 with 1 red die per Mind Point.
 MIND_BREAK = {"fear", "sleep", "paralyzed", "commanded"}
 MOVE_ONLY = {"passThroughRock", "veilOfMist"}

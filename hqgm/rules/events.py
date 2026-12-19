@@ -169,7 +169,7 @@ def _attack(e: dict[str, Any], c: Ctx) -> dict[str, Any]:
     doors = c.state.get("doors") or {}
     move_ev = _approach(c, mid, str(hid)) if e.get("approach") else None
     if not can_melee(doors, m["x"], m["y"], h["x"], h["y"]):
-        log(c.state, f"{monster_name(m)} is not next to {the(hid, c.state)}: it comes for them on Zargon's turn.", True)
+        log(c.state, f"{monster_name(m)} is not next to {the(hid, c.state)}: it comes for them on Malakor's turn.", True)
         return {"attack": None, "note": "not adjacent"}
     if m.get("statue"):
         del m["statue"]                       # it has attacked: from now on it can be harmed
@@ -245,7 +245,7 @@ def _move_furniture(e: dict[str, Any], c: Ctx) -> dict[str, Any]:
 def _give(e: dict[str, Any], c: Ctx) -> dict[str, Any]:
     hid = _hero_for(e.get("to"), c, e.get("monster"))
     if not hid:
-        log(c.state, f"Nobody takes the {e['item']}: Zargon decides who finds it.", True)
+        log(c.state, f"Nobody takes the {e['item']}: Malakor decides who finds it.", True)
         return {"give": None}
     h = c.state["heroes"][hid]
     card = cards.find(e["item"], "armory") or cards.find(e["item"], "artifacts") or {}

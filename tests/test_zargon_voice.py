@@ -256,14 +256,14 @@ def test_without_an_answer_the_turn_is_silent_and_the_table_is_told_once(trouble
     async def run():
         store, auto = await table(Fake(trouble))
         await until(lambda: game(store).get("round") == 2)
-        await until(lambda: logged(store, "Zargon is silent"))
+        await until(lambda: logged(store, "Malakor is silent"))
         assert game(store)["autoZargon"] is True
         s = zturn(orc("or1", 3, 15)) | {"autoZargon": True, "zargonVoice": "opus", "round": 2, "rev": game(store)["rev"],
                                         "log": game(store)["log"]}
         await store.set("game/state", s)
         await until(lambda: game(store).get("round") == 3)
         await asyncio.sleep(0.05)
-        assert logged(store, "Zargon is silent") == 1
+        assert logged(store, "Malakor is silent") == 1
         await auto.stop()
     asyncio.run(run())
 

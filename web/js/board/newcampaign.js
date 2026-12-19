@@ -88,7 +88,7 @@ function drawConfirm() {
   return `<label class="nc-namel">Campaign name <input id="ncName" maxlength="60" placeholder="New campaign" autocomplete="off"></label>
     <div class="nc-sum"><div><span class="dim">Quest book</span> ${esc(book ? book.title : choice.questBook)}</div>
       <div><span class="dim">Party, in turn order</span> ${choice.party.map(id => esc(named(id))).join(", ")}</div></div>
-    <p class="ts-note">Quest 1 is set up on Start, so Claude finds it ready and plays Zargon.</p>`;
+    <p class="ts-note">Quest 1 is set up on Start, ready for your party to face Malakor.</p>`;
 }
 
 // "Borin (Dwarf)", or "Dwarf" without a name.

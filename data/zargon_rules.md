@@ -1,6 +1,6 @@
-# The rules at this table (Untitled Dungeon Crawler v1.4)
+# The rules at this table (Blade & Sorcery v1.4)
 
-**A hero's turn.** Every hero receives **2 Actions** per turn. Actions may be repeated in any order (for example Move + Attack, Attack + Move, Move + Move, or Attack + Attack). Opening an adjacent door and asking Zargon are free.
+**A hero's turn.** Every hero receives **2 Actions** per turn. Actions may be repeated in any order (for example Move + Attack, Attack + Move, Move + Move, or Attack + Attack). Opening an adjacent door and asking Malakor are free.
 
 **Actions (1 Action each).** Move (up to your fixed Movement stat), Attack, Cast a Spell, Use an Active Hero Ability, Search for Treasure, Search for Traps & Secret Doors (combined), Disarm a Trap, Equip/Unequip gear from your Backpack, or drink a Potion of Healing.
 

@@ -148,7 +148,7 @@ def test_illegal_actions_are_refused_with_a_reason(actions, msg):
 
 def test_only_on_zargons_turn_and_only_once():
     s = new_game(QUEST)
-    with pytest.raises(Illegal, match="not Zargon's turn"):
+    with pytest.raises(Illegal, match="not Malakor's turn"):
         rz.zargon_turn(s, QUEST, [], "", FX)
     s = zstate()
     s["zargonDone"] = True
@@ -204,9 +204,9 @@ def test_next_says_what_go_should_do():
     s["pending"] = [{"id": "p1", "mid": "or9", "hero": "elf", "hits": 1}]
     assert rz.next_step(s)["why"] == "the players roll Defend on the board first"
     z = zstate(orc("or9", 4, 17))
-    assert rz.next_step(z) == {"do": "zargon_turn", "why": "it is Zargon's turn"}
+    assert rz.next_step(z) == {"do": "zargon_turn", "why": "it is Malakor's turn"}
     out = rz.situation(z, QUEST)
-    assert out["next"]["do"] == "zargon_turn" and "Next: zargon_turn (it is Zargon's turn)" in out["summary"]
+    assert out["next"]["do"] == "zargon_turn" and "Next: zargon_turn (it is Malakor's turn)" in out["summary"]
     z["zargonDone"] = True
     assert rz.next_step(z)["do"] == "wait"
     z["phase"] = "armory"
@@ -226,7 +226,7 @@ def test_narrate_writes_every_key_of_note_and_card():
 def test_gm_adjust_rules():
     s = zstate(orc("or9", 4, 17))
     rz.gm_adjust(s, QUEST, {"heroes": {"elf": {"body": 0}}}, "The pit was deeper than it looked.")
-    assert s["heroes"]["elf"]["alive"] is False and "Zargon rules: The pit" in s["log"][-1]["m"]
+    assert s["heroes"]["elf"]["alive"] is False and "Malakor rules: The pit" in s["log"][-1]["m"]
     rz.gm_adjust(s, QUEST, {"heroes": {"elf": {"body": 3}}, "monsters": {"or9": {"__delete__": True}}}, "Potion.")
     assert s["heroes"]["elf"]["alive"] and "or9" in s["dead"] and "or9" not in s["monsters"]
     for patch, msg in [({"heroes": {"elf": {"speed": 3}}}, "cannot be adjusted"),

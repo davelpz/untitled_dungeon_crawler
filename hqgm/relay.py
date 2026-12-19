@@ -39,7 +39,7 @@ from mcp.server.stdio import stdio_server
 from .mcp_tools import INSTRUCTIONS
 
 DEFAULT_URL = "http://127.0.0.1:8765/mcp"
-DOWN_MESSAGE = ("The HeroQuest game server is not reachable at {url}. Ask Dave to start it with "
+DOWN_MESSAGE = ("The Blade & Sorcery game server is not reachable at {url}. Ask Dave to start it with "
                 "'python -m hqgm --open' (or scripts\\run.ps1), then call the tool again.")
 
 MAYBE_MESSAGE = ("The game server did not answer this {tool} call, and the call MAY have been applied. Do not "
@@ -98,7 +98,7 @@ def build_relay(url: str = DEFAULT_URL) -> Server[Any]:
     async def call_tool(ctx: Any, params: types.CallToolRequestParams) -> types.CallToolResult:
         return await relay_call(url, params.name, params.arguments or {})
 
-    return Server("heroquest", title="HeroQuest Table (relay)", instructions=INSTRUCTIONS,
+    return Server("heroquest", title="Blade & Sorcery Table (relay)", instructions=INSTRUCTIONS,
                   on_list_tools=list_tools, on_call_tool=call_tool)
 
 

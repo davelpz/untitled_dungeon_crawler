@@ -33,7 +33,7 @@ const svg = (name, cls = "ic") => `<svg class="${cls}" viewBox="0 0 24 24" fill=
 
 // An action button's icon, from its label (view.js names every button in words; the words stay as its caption).
 const RULES = [
-  [/^(roll|rolled)/i, "dice"], [/^move \(/i, "boot"], [/^take back/i, "undo"], [/^shoot/i, "bow"], [/^throw/i, "axe"],
+  [/^(roll|rolled)/i, "dice"], [/^move \(/i, "boot"], [/^(take back|cancel move)/i, "undo"], [/^shoot/i, "bow"], [/^throw/i, "axe"],
   [/\(fists\)|\(1 die\)$/, "fist"], [/^attack/i, "sword"], [/^(reckless strike|shield bash|piercing shot|arcane surge)/i, "bolt"],
   [/^cast/i, "spell"], [/^search treasure/i, "chest"],
   [/^search doors/i, "door"], [/^search traps/i, "trap"], [/^ask/i, "ask"], [/^end t/i, "end"],

@@ -27,7 +27,7 @@ import { setTitleStyle, TITLE_STYLES, titleStyle } from "../title/backdrop.js";
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 // The action bar's shortcut keys (board/keys.js), listed on the Keys tab.
 const KEY_NAMES = { roll: "Roll to move", undo: "Take back move", attack: "Attack", cast: "Cast spell",
-  treasure: "Search treasure", doors: "Search doors", traps: "Search traps", ask: "Ask Zargon", end: "End turn" };
+  treasure: "Search treasure", doors: "Search doors", traps: "Search traps", ask: "Ask Malakor", end: "End turn" };
 
 // ---------- The pieces every tab is made of ----------
 // One setting: its name and explanation on the left, its control on the right. cls: "off" greys it out.
@@ -98,7 +98,7 @@ function drawZargon() {
   const box = $("stZargon");
   if (!box || !S) return;
   const now = whoNow(), z = zargonInfo;
-  box.innerHTML = `<div class="st-cards" id="stWho" role="radiogroup" aria-label="Who plays Zargon">` +
+  box.innerHTML = `<div class="st-cards" id="stWho" role="radiogroup" aria-label="Who plays Malakor">` +
     card("app", "Claude, in the Claude app", "On each of his turns, type <b>go</b> in Claude. Claude plans every monster's move, attack and spell itself.",
          ["Claude decides the moves", "Waits for “go”", "Needs the Claude app connected"], now) +
     card("table", "The table, in silence", "The monsters move the moment the heroes are done, by the game's own tactics. Nobody speaks for him.",
@@ -141,7 +141,7 @@ function boardTab() {
         seg("stWalls", s.walls, [["cut", "Cutaway"], ["full", "Full"], ["low", "Low"]], "Walls"), off) +
     row("Textures", "Painted floors and walls, or simple drawn ones.", seg("stTex", s.tex, [["painted", "Painted"], ["drawn", "Simple"]], "Textures"), off) +
     row("Camera speed", "How fast the camera glides and turns.", seg("stCam", s.camSpeed, [[0.6, "Slow"], [1, "Normal"], [1.6, "Fast"]], "Camera speed"), off) +
-    row("Camera follows the action", "Glides to the hero whose turn it is, and on Zargon's turn to each monster that moves or attacks.",
+    row("Camera follows the action", "Glides to the hero whose turn it is, and on Malakor's turn to each monster that moves or attacks.",
         toggle("stFollow", s.follow, "Camera follows the action"), off) +
     row("Torchlight", "Flickering light from the torches on the walls.", toggle("stTorch", s.torches, "Torchlight"), off) +
     `<details class="st-adv${flat ? " off" : ""}"><summary>Advanced</summary>` +
@@ -153,7 +153,7 @@ function boardTab() {
 function soundTab() {
   const src = voiceSources(), both = src.server && src.browser;
   return head("Sound", "here") +
-    row("Voice", "Reads the story aloud, calls out what happens, and speaks Zargon's lines.", toggle("stVoice", voiceOn, "Voice")) +
+    row("Voice", "Reads Vaelen's story aloud, calls out what happens, and speaks Malakor's lines.", toggle("stVoice", voiceOn, "Voice")) +
     (both ? row("Voice from", "This computer's voice (Kokoro) sounds more natural; the browser's own voice is the fallback.",
                 seg("stVoiceSrc", src.using, [["server", "This computer"], ["browser", "The browser"]], "Voice from"), voiceOn ? "" : "off") : "") +
     row("Sound effects", "Footsteps, blows, doors and spells.", seg("stSfx", sfxLevel(), SFX_LEVELS.map((n, i) => [i, cap(n)]), "Sound effects"));
@@ -167,7 +167,7 @@ function keysTab() {
 }
 
 // ---------- The screen ----------
-const TABS = [["zargon", "Zargon"], ["board", "Board & 3D"], ["sound", "Sound"], ["keys", "Keys"]];
+const TABS = [["zargon", "Malakor"], ["board", "Board & 3D"], ["sound", "Sound"], ["keys", "Keys"]];
 const TAB_ICONS = {
   zargon: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c-4 0-7 3-7 7 0 2.5 1.2 4.3 3 5.5V18h8v-3.5c1.8-1.2 3-3 3-5.5 0-4-3-7-7-7zM9.5 9a1.5 1.5 0 110 3 1.5 1.5 0 010-3zm5 0a1.5 1.5 0 110 3 1.5 1.5 0 010-3zM9 19h6v2H9z"/></svg>`,
   board: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l9 5-9 5-9-5 9-5z"/><path d="M3 12l9 5 9-5M3 17l9 5 9-5"/></svg>`,
@@ -184,7 +184,7 @@ function drawSettings() {
   $("stBody").innerHTML =
     `<div class="st-tabs" role="tablist">${TABS.map(([k, t]) =>
       `<button type="button" class="st-tab" role="tab" data-tab="${k}" aria-selected="false">${TAB_ICONS[k]}${esc(t)}</button>`).join("")}</div>` +
-    `<div class="st-pane" data-pane="zargon">${head("Who plays Zargon?", "campaign")}` +
+    `<div class="st-pane" data-pane="zargon">${head("Who plays Malakor?", "campaign")}` +
       `<p class="st-lead">Who moves the monsters on his turn, and whether he speaks.</p><div id="stZargon"></div></div>` +
     `<div class="st-pane" data-pane="board">${boardTab()}</div>` +
     `<div class="st-pane" data-pane="sound">${soundTab()}</div>` +

@@ -176,7 +176,7 @@ def _use_item(c: Ctx) -> None:
     res = items.use_item(c.state, c.quest, str(c.hero or c.state.get("active")), str(c.args.get("item")),
                          c.args.get("target"), fx_rev(c.fx), c.fx["ts"])
     if res.get("needs_ruling"):
-        raise Illegal("Ask Zargon: " + res["needs_ruling"])
+        raise Illegal("Ask Malakor: " + res["needs_ruling"])
 
 
 def _use_ability(c: Ctx) -> None:
@@ -282,7 +282,7 @@ def _zargon_voice(c: Ctx) -> None:
     Whether Claude can be reached is not checked here: the Settings screen says so, and a silent Zargon still plays."""
     model = c.args.get("model")
     if not isinstance(model, str) or (model and model not in MODELS):
-        raise Illegal(f'zargon_voice needs "model": one of {", ".join(MODELS)}, or "" for a silent Zargon.')
+        raise Illegal(f'zargon_voice needs "model": one of {", ".join(MODELS)}, or "" for a silent Malakor.')
     c.state["zargonVoice"] = model
 
 
@@ -333,9 +333,9 @@ REGISTRY: dict[str, Action] = {
                             _finish_attack),
     "end_quest": Action('"give": for each fallen hero, the survivor who carries their things home, or null for nobody',
                         _end_quest),
-    "auto_zargon": Action('"on": true for the server to play Zargon\'s turns by itself, false to wait for "go"',
+    "auto_zargon": Action('"on": true for the server to play Malakor\'s turns by itself, false to wait for "go"',
                           _auto_zargon),
-    "zargon_voice": Action('"model": who speaks for Zargon when he plays by itself ("opus", "sonnet", "haiku"), "" for nobody',
+    "zargon_voice": Action('"model": who speaks for Malakor when he plays by itself ("opus", "sonnet", "haiku"), "" for nobody',
                            _zargon_voice),
     "buy": Action('"hero" and "item" (an armory card), between quests', None),
     "start_quest": Action('"quest": the next quest of the book, or one the party lost, between quests', None),

@@ -118,7 +118,7 @@ def test_sleeping_skipping_and_stone_monsters_do_nothing(rig):
 
 
 def test_only_on_zargons_turn():
-    with pytest.raises(Illegal, match="not Zargon's turn"):
+    with pytest.raises(Illegal, match="not Malakor's turn"):
         tactics.play_turn(turn_of("elf", orc("or1", 0, 5)), QUEST, FX)
 
 

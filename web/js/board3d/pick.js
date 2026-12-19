@@ -126,7 +126,7 @@ function buildMarks() {
     b.scale.set(vert ? .3 : 1.02, WH + .04, vert ? 1.02 : .3);
     b.position.set(vert ? +x : +x + .5, (WH + .04) / 2, vert ? +y + .5 : +y);
     b.renderOrder = 3;
-    b.userData.pick = { kind: "door", key, label: "Open this door" };
+    b.userData.pick = { kind: "door", key, label: "Open this door (free)" };
     marks.add(b);
     pickables.push(b);
   }

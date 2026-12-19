@@ -65,9 +65,9 @@ function render() {
   // a hero who falls to it gets their banner before "Zargon's turn is over" (Dave, 12 Dec 2026).
   if (!fxBusy && !fxQ.length) {
     if (ui.lastRound !== null && S.phase === "heroes" && (S.round||1) > ui.lastRound)
-      toast("Zargon's turn is over", `Round ${S.round} · ${HERO_META[S.active].label}'s turn`);
+      toast("Malakor's turn is over", `Round ${S.round} · ${HERO_META[S.active].label}'s turn`);
     else if (ui.lastPhase === "heroes" && S.phase === "zargon")
-      toast("Zargon's turn", S.options && S.options.zargonPlays ? "His monsters stir" : "Type go in Claude");
+      toast("Malakor's turn", S.options && S.options.zargonPlays ? "His monsters stir" : "Type go in Claude");
     ui.lastRound = S.round || 1; ui.lastPhase = S.phase;
   }
 }

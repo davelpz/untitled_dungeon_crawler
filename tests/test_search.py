@@ -102,7 +102,7 @@ def test_a_hazard_on_the_last_heros_search_passes_an_empty_zargon_turn():
     s["heroes"]["wizard"].update(x=2, y=16)
     apply_action(s, QUEST, "request", {"kind": "treasure"}, FX, deck=_one_card("Hazard! (pit)"))
     assert s["phase"] == "heroes" and s["active"] == s["order"][0] and s["requests"] == []
-    assert any("Zargon's turn passes" in e["m"] for e in s["log"])
+    assert any("Malakor's turn passes" in e["m"] for e in s["log"])
 
 
 def test_spells_and_questions_still_wait_for_claude():

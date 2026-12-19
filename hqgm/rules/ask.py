@@ -54,7 +54,7 @@ def put(state: GameState, hid: str, text: str) -> None:
     if text:
         r["text"] = text
     state["requests"] = [q for q in state.get("requests") or [] if not (q["kind"] == "other" and q["hero"] == hid)] + [r]
-    log(state, f'{label(hid, state)} asks Zargon: "{text}"' if text else f"{label(hid, state)} asks Zargon something.")
+    log(state, f'{label(hid, state)} asks Malakor: "{text}"' if text else f"{label(hid, state)} asks Malakor something.")
     if not (text and answers_questions(state)):
         state["log"][-1]["m"] += " Type go in Claude."
 
@@ -64,11 +64,11 @@ def answer(state: GameState, request: dict[str, Any], text: str, rev: int, now: 
     has taken the request off the list."""
     log(state, text, True)
     speak(state, text, f"z{rev}", now)
-    state["note"] = {"id": f"n{rev}", "kind": "answer", "eyebrow": f"{The(request['hero'], state)} asks Zargon",
+    state["note"] = {"id": f"n{rev}", "kind": "answer", "eyebrow": f"{The(request['hero'], state)} asks Malakor",
                      "title": request.get("text") or "", "text": text, "gold": 0, "hero": request["hero"], "ts": now}
 
 
 def no_answer(state: GameState, request: dict[str, Any]) -> None:
     """Claude could not answer ``request`` (one of ``state``'s): it stays open for "go"."""
     request["unanswered"] = True
-    log(state, f"Zargon gives no answer to {the(request['hero'], state)}. Ask again, or type go in Claude.", True)
+    log(state, f"Malakor gives no answer to {the(request['hero'], state)}. Ask again, or type go in Claude.", True)

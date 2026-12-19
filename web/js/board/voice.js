@@ -212,7 +212,7 @@ try { voiceOn = localStorage.getItem("hqVoice") === "on"; } catch (e) {}
 function setVoiceBtn() {
   const b = $("voiceBtn");
   b.classList.toggle("on", voiceOn); b.setAttribute("aria-pressed", String(voiceOn));
-  b.title = voiceOn ? "Voice on: click to silence the voice" : "Voice off: click to hear the story, call-outs and Zargon";
+  b.title = voiceOn ? "Voice on: click to silence the voice" : "Voice off: click to hear Vaelen's story, call-outs and Malakor";
   b.setAttribute("aria-label", voiceOn ? "Voice on" : "Voice off");
   b.hidden = !canSpeak();
 }

@@ -157,7 +157,7 @@ def start_round(state: GameState) -> None:
         return
     state["active"] = order[0]
     fresh_turn(state, order[0])
-    state.setdefault("log", []).append({"r": state["round"], "m": f"Zargon's turn is over. Round {state['round']} begins.",
+    state.setdefault("log", []).append({"r": state["round"], "m": f"Malakor's turn is over. Round {state['round']} begins.",
                                         "h": True})
     log(state, f"{label(order[0], state)}'s turn.")
     _turn_begins(state, order[0])
@@ -192,8 +192,8 @@ def end_turn(state: GameState) -> None:
         _turn_begins(state, nxt)
     elif not awake(state) and not state.get("requests") and not state.get("pending"):
         state["turn"] = None  # type: ignore[typeddict-item]
-        log(state, "Nothing stirs. Zargon's turn passes." if state.get("monsters")
-            else "No monsters on the board. Zargon's turn passes.")
+        log(state, "Nothing stirs. Malakor's turn passes." if state.get("monsters")
+            else "No monsters on the board. Malakor's turn passes.")
         state["dice"] = None
         start_round(state)
     else:
@@ -201,7 +201,7 @@ def end_turn(state: GameState) -> None:
         state["active"] = None
         state["zargonDone"] = False
         state["turn"] = None  # type: ignore[typeddict-item]
-        log(state, "The heroes have moved. Zargon's turn.")
+        log(state, "The heroes have moved. Malakor's turn.")
 
 
 def awake(state: GameState) -> list[str]:

@@ -3,7 +3,7 @@
   "sets": [
     {
       "id": "base",
-      "title": "HeroQuest",
+      "title": "Blade & Sorcery",
       "heroes": ["barbarian", "dwarf", "elf", "wizard"],
       "monsters": ["goblin", "skeleton", "zombie", "orc", "abomination", "mummy", "dread_warrior", "gargoyle", "dread_sorcerer"],
       "cardYears": [2021],

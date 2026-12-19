@@ -235,7 +235,7 @@ function renderBoard() {
     } else {
       const canOpen = !!to && st === "closed" && (to.doors || []).includes(d.key);
       const r = el("rect", { x:cx-w/2, y:cy-hgt/2, width:w, height:hgt, rx:2, fill: canOpen ? "#d1a84c" : secretFound.has(d.key) ? "#8d867e" : "#8b5a2b", stroke:"#2b1a0e", "stroke-width":2, class: canOpen ? "cell-hot" : "" }, gg);
-      if (canOpen) { r.addEventListener("click", () => openDoor(d.key)); el("title", {}, r, "Open this door"); }
+      if (canOpen) { r.addEventListener("click", () => openDoor(d.key)); el("title", {}, r, "Open this door (free)"); }
     }
   }
   // fallen heroes: tipped-over token with a skull badge (cosmetic only, does not block movement)
@@ -323,7 +323,7 @@ function renderBoard() {
 }
 
 function renderSide() {
-  $("qname").textContent = S && S.board ? `Quest ${S.board.quest}: ${S.board.name}` : "HeroQuest";
+  $("qname").textContent = S && S.board ? `Quest ${S.board.quest}: ${S.board.name}` : "Blade & Sorcery";
   $("round").textContent = S ? `Round ${S.round||1}` : "";
   // banner
   const b = $("banner");
@@ -332,7 +332,7 @@ function renderSide() {
     // The quest can be ended (hqgm.rules.ending): the goal is done and everyone is home, or every hero fell.
     const won = S.questOver.outcome === "won";
     b.className = won ? "banner" : "banner zargon";
-    b.innerHTML = `<div class="eyebrow">${won ? "The quest is won" : "The quest is lost"}</div><div class="who">${won ? "Quest complete!" : "All is lost"}</div><div class="what">${esc(S.questOver.why.replace(/^./, c => c.toUpperCase()).replace(/\.$/, ""))}. ${end && end.soon ? "Zargon closes the book on this quest…" : "End the quest when you are ready."}</div>`;
+    b.innerHTML = `<div class="eyebrow">${won ? "The quest is won" : "The quest is lost"}</div><div class="who">${won ? "Quest complete!" : "All is lost"}</div><div class="what">${esc(S.questOver.why.replace(/^./, c => c.toUpperCase()).replace(/\.$/, ""))}. ${end && end.soon ? "Malakor closes the book on this quest…" : "End the quest when you are ready."}</div>`;
   } else if (S.phase === "heroes") {
     const hm = HERO_META[S.active];
     b.className = "banner";
@@ -344,8 +344,8 @@ function renderSide() {
     if ((S.turn.freeSteps || 0) > 0) extras.push(`+${S.turn.freeSteps} Free Step${S.turn.freeSteps === 1 ? "" : "s"}`);
     let what = esc_ ? (S.turn.allyLeft > 0 ? `Move ${allyMeta(esc_).label}: ${S.turn.allyLeft} square${S.turn.allyLeft===1?"":"s"} left. Click a gold square.` : `${allyMeta(esc_).label} has moved. End the turn.`) :
       (S.turn.freeSteps || 0) > 0 ? `Nimble Step: ${S.turn.freeSteps} free square${S.turn.freeSteps===1?"":"s"} left. Click a gold square.` :
-      S.turn.moveLeft > 0 ? `Moving: ${S.turn.moveLeft} square${S.turn.moveLeft===1?"":"s"} left · ${al} Action${al===1?"":"s"} left.` :
-      al > 0 ? `Actions ${pips} (${al} left)${extras.length ? " · " + extras.join(" · ") : ""}. Click a gold square to move, or choose an action.` :
+      S.turn.moveLeft > 0 ? `Moving: ${S.turn.moveLeft} square${S.turn.moveLeft===1?"":"s"} left · Click a gold square (opening a door is free).` :
+      al > 0 ? `Actions ${pips} (${al} left)${extras.length ? " · " + extras.join(" · ") : ""}. Choose Move or another action.` :
       extras.length ? `${extras.join(" · ")} remaining, or end the turn.` : "No Actions left. End the turn when ready.";
     const fresh = (S.round||1) > 1 && S.active === aliveOrder()[0] && al === 2 && !S.turn.moved;
     b.innerHTML = `${fresh ? `<div class="eyebrow">GM turn complete · Round ${S.round}</div>` : ""}<div class="who" style="color:${hm.color}">${esc(hm.label)}'s turn <span class="apips" title="${al} of 2 Actions remaining">${pips}</span></div><div class="what">${esc(what)}</div>`;
@@ -353,10 +353,10 @@ function renderSide() {
     b.className = "banner zargon";
     const n = (S.pending||[]).length;
     b.innerHTML = S.zargonDone
-      ? `<div class="eyebrow">Monsters have moved</div><div class="who">Zargon's turn: defend!</div><div class="what">Roll defense for the ${n === 1 ? "attack" : n + " attacks"} below. Zargon's turn ends after the last defense.</div>`
+      ? `<div class="eyebrow">Monsters have moved</div><div class="who">Malakor's turn: defend!</div><div class="what">Roll defense for the ${n === 1 ? "attack" : n + " attacks"} below. Malakor's turn ends after the last defense.</div>`
       : S.options && S.options.zargonPlays      // the server plays the monsters by itself in a moment (issue #105)
-      ? `<div class="eyebrow">His monsters stir</div><div class="who">Zargon's turn</div><div class="what">Zargon is moving his monsters.</div>`
-      : `<div class="eyebrow">Waiting for Claude</div><div class="who">Zargon's turn</div><div class="what">Zargon's turn. Type go in Claude. The board updates when the monsters move.</div>`;
+      ? `<div class="eyebrow">His monsters stir</div><div class="who">Malakor's turn</div><div class="what">Malakor is moving his monsters.</div>`
+      : `<div class="eyebrow">Waiting for Claude</div><div class="who">Malakor's turn</div><div class="what">Malakor's turn. Type go in Claude. The board updates when the monsters move.</div>`;
   } else if (S.phase === "armory") {
     b.className = "banner";
     b.innerHTML = `<div class="eyebrow">Between quests</div><div class="who">The armory is open</div><div class="what">Spend your gold in the armory, then start the next quest from the quest book (both in the Menu).</div>`;
@@ -380,11 +380,11 @@ function renderSide() {
   // "ruling"); searches themselves resolve at once. A question with its words is answered by the server when Zargon
   // has a voice (options.zargonAnswers), unless it already got no answer; the others wait for "go".
   const reqs = S.requests || [];
-  const REQ_LABEL = { treasure: "searches for treasure", secret: "searches for secret doors", traps: "searches for traps", spell: "wants to cast a spell", other: "asks Zargon something", ruling: "waits for Zargon's ruling on a search" };
+  const REQ_LABEL = { treasure: "searches for treasure", secret: "searches for secret doors", traps: "searches for traps", spell: "wants to cast a spell", other: "asks Malakor something", ruling: "waits for Malakor's ruling on a search" };
   $("requests").innerHTML = reqs.length ? `<div class="requests">
-      <div class="eyebrow">Waiting for Zargon</div>
+      <div class="eyebrow">Waiting for Malakor</div>
       ${reqs.map(r => `<div class="t">${esc((HERO_META[r.hero] || { label: r.hero }).label)} ${r.text ? `asks: ${esc(r.text)}` : `${esc(REQ_LABEL[r.kind] || r.kind)}.`}</div>`).join("")}
-      <div class="pnote">${S.options && S.options.zargonAnswers && reqs.every(r => r.text && !r.unanswered) ? "Zargon considers his answer…" : "Type go in Claude."}</div></div>` : "";
+      <div class="pnote">${S.options && S.options.zargonAnswers && reqs.every(r => r.text && !r.unanswered) ? "Malakor considers his answer…" : "Type go in Claude."}</div></div>` : "";
   // actions
   // In the 3D HUD the bar shows only what can be done now (a button disabled by the rules gets .na and is hidden),
   // and while an action is on its way (ui.busy) the bar keeps its buttons, greyed, instead of redrawing them all
@@ -432,7 +432,8 @@ function renderSide() {
     const al = t.actionsLeft ?? 2, fa = t.freeAttacks || 0, canAct = al > 0;
     const mv = hh.movement ?? 6;
     btn(t.moveLeft > 0 ? `Moving (${t.moveLeft} sq left)` : `Move (${mv} sq)`, startMove, t.moveLeft > 0 || !canAct || ui.busy, "brass", "roll");
-    btn("Take back move", undoMove, !t.moved || t.noUndo || ui.busy, "", "undo");
+    const canCancelMove = !t.moved && !!t.moveActionSpent && (t.moveLeft || 0) > 0;
+    btn(canCancelMove ? "Cancel move" : "Take back move", undoMove, (!t.moved && !canCancelMove) || t.noUndo || ui.busy, "", "undo");
     const target = (ui.selected && S.monsters[ui.selected]) || sel;
     const opts = target ? attackLabels(hh, target, (to.attacks || {})[target.id] || []) : [];
     if (!opts.length) btn(adj ? `Attack ${sel.name || MON_META[sel.t][0]}` : "Attack", () => attack(sel.id), true, "primary");
@@ -455,7 +456,7 @@ function renderSide() {
     };
     search("Search treasure", "treasure", "treasure");
     search("Search traps & doors", "traps_and_secrets", "traps");
-    btn("Ask Zargon", openAsk, ui.busy, "", "ask");
+    btn("Ask Malakor", openAsk, ui.busy, "", "ask");
     for (const vid of to.freeVines || [])
       btn(vid === S.active ? "Break free of the vines" : `Free ${theHero(vid)}`, () => send("free_hero", { hero: S.active, target: vid }), !canAct || ui.busy, "wide");
     // Quest 4: a chest the heroes may carry, right next to the active hero (picking up is not an action).

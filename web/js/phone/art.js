@@ -25,7 +25,7 @@ function monsterArt(mon) {
   return { src: `portraits/${own || portraitId(t)}.webp`, alt: own ? `portraits/${portraitId(t)}.webp` : "",
            color: MONSTER_COLOR, letter: (name || "?")[0].toUpperCase(), name };
 }
-const zargonArt = () => ({ src: "portraits/zargon.webp", color: ZARGON_COLOR, letter: "Z", name: "Zargon" });
+const zargonArt = () => ({ src: "portraits/zargon.webp", color: ZARGON_COLOR, letter: "M", name: "Malakor" });
 
 // A round portrait. ``ring``: the frame's color (brass by default, red for an enemy); ``glow``: a colored halo.
 function medal(art, size, { ring = "", glow = "", cls = "" } = {}) {
