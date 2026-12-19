@@ -48,11 +48,10 @@ from typing import Any
 from .. import cards, roster
 from ..board import cell_key, in_bounds, reg
 from . import effects as fx_
-from . import ending, equipment
-from .combat import FISTS, attack_dice, defend_dice, hero_weapons
+from . import ending, equipment, turns
+from .combat import FISTS, defend_dice
 from .figures import (
     ORTHOGONAL,
-    The,
     door_refusal,
     hero_at,
     hero_step_refusal,
@@ -105,17 +104,27 @@ def _bfs(state: GameState, x0: int, y0: int, left: int, passable: Any) -> tuple[
 
 
 def hero_reach(state: GameState, hid: str) -> dict[str, Any] | None:
-    """Where the active hero can end a move with what is left of their roll, and the path to each square.
-
-    Each step is one the step intent would take from what the heroes know (:func:`figures.hero_step_refusal`):
-    vines hold the hero in place, Pass Through Rock ignores walls and rock, Veil of Mist passes monsters, and
-    nobody steps into a pit another hero is down in. A move ends where :func:`figures.move_end_refusal` allows
-    (not on another hero but on the stairway, not on an ally), and never on a monster or in solid rock.
-    """
+    """Where the active hero can end a move now: uses ``freeSteps`` (Nimble Step) if available, else
+    ``moveLeft`` of an in-progress Move action, else previews a fresh fixed-Movement action if an Action remains."""
     h = state["heroes"][hid]
     turn = state.get("turn") or {}
-    left = 0 if fx_.has(h, "restrained") else int(turn.get("moveLeft") or 0)
-    if left <= 0:
+    if fx_.has(h, "restrained"):
+        return None
+    free_steps = int(turn.get("freeSteps") or 0)
+    move_left = int(turn.get("moveLeft") or 0)
+    will_spend = False
+    if free_steps > 0:
+        left = free_steps
+    elif move_left > 0:
+        left = move_left
+    elif turns.actions_left(state) > 0:
+        st = equipment.effective_stats(hid, h)
+        mult = max([int(e.get("mult", 1)) for e in fx_.get(h, "moveDice") + fx_.get(h, "moveMult")] or [1])
+        left = st["movement"] * mult
+        if h.get("carrying"):
+            left = max(1, left // 2)
+        will_spend = True
+    else:
         return None
     walls_off, veil = fx_.has(h, "passThroughRock"), fx_.has(h, "veilOfMist")
     rock = set((state.get("board") or {}).get("rock") or [])
@@ -126,9 +135,9 @@ def hero_reach(state: GameState, hid: str) -> dict[str, Any] | None:
 
     def passable(x: int, y: int, nx: int, ny: int, d: int) -> bool:
         if d > 0 and cell_key(x, y) in stops:
-            return False                       # a known trap: step onto it, never through it (guide only)
+            return False
         if known is not None and not walls_off and cell_key(nx, ny) not in known:
-            return False                       # fog: plan only through what the heroes have explored
+            return False
         return hero_step_refusal(state, hid, (x, y), (nx, ny), blocker, through_rock=walls_off) is None
 
     dist, prev = _bfs(state, h["x"], h["y"], left, passable)
@@ -139,7 +148,7 @@ def hero_reach(state: GameState, hid: str) -> dict[str, Any] | None:
         x, y = (int(v) for v in k.split(","))
         if move_end_refusal(state, hid, x, y) is None:
             ends.append(k)
-    return {"ends": ends, "prev": prev}
+    return {"ends": ends, "prev": prev, "steps": left, "willSpendAction": will_spend, "freeSteps": free_steps > 0}
 
 
 def ally_reach(state: GameState, aid: str) -> dict[str, Any] | None:
@@ -191,105 +200,121 @@ def _weapon_card(name: str) -> dict[str, Any]:
 
 
 def _public_sight(state: GameState, a: tuple[int, int], b: tuple[int, int]) -> bool:
-    """Line of sight from what the heroes know (walls, doors, revealed blocked squares, figures). The attack
-    itself checks against the full map, so a shot past a square nobody has seen yet may still be refused."""
-    blocked = {cell_key(o["x"], o["y"]) for o in (state.get("blocked") or {}).values()}   # sight: no rock, no furniture
-    figures = ({cell_key(h["x"], h["y"]) for h in state["heroes"].values() if h.get("alive")}
-               | monster_squares(state) | {cell_key(o["x"], o["y"]) for o in living_allies(state)})
-    return los(state.get("doors") or {}, blocked, a[0], a[1], b[0], b[1], figures)
+    """Line of sight from what the heroes know (GDD section 11.1: allies never block LoS; enemies block)."""
+    blocked = {cell_key(o["x"], o["y"]) for o in (state.get("blocked") or {}).values()}
+    return los(state.get("doors") or {}, blocked, a[0], a[1], b[0], b[1], monster_squares(state))
 
 
-def attacks(state: GameState, h: Hero, m: Monster) -> list[dict[str, Any]]:
-    """Every way the hero can attack monster ``m`` now: any weapon they carry next to it (long weapons
-    diagonally too), a crossbow from a distance (not the 8 squares around), a dagger or handaxe thrown at a
-    monster in sight, or bare hands when nothing else reaches next to it. The weapon in hand comes first."""
+def attacks(state: GameState, hid: str, h: Hero, m: Monster) -> list[dict[str, Any]]:
+    """Every way hero ``hid`` can attack monster ``m`` now with their equipped Main Hand weapon (or Fists)."""
     doors = state.get("doors") or {}
-    dx, dy = abs(m["x"] - h["x"]), abs(m["y"] - h["y"])
     beside = can_melee(doors, h["x"], h["y"], m["x"], m["y"])
-    weapons = hero_weapons(h)
-    out: list[dict[str, str]] = []
-    for w in weapons:
-        if fx_.immune(m, weapon=w):
-            continue                    # the Witch Lord ignores everything but the Spirit Blade (issue #6)
-        c = _weapon_card(w)
-        diagonal = bool(c.get("diagonal") or "diagonally" in c.get("text", ""))
+    main = equipment.hero_slots(h).get("mainHand")
+    thrown_away = list(h.get("thrownWeapons") or [])
+    st = equipment.effective_stats(hid, h)
+    out: list[dict[str, Any]] = []
+    if main and main not in thrown_away and not fx_.immune(m, weapon=main):
+        c = _weapon_card(main)
+        diagonal = bool(c.get("diagonal"))
+        base_opt = {"weapon": main, "accuracy": st["accuracy"], "power": st["power"], "dice": st["power"]}
         if c.get("ranged"):
-            if max(dx, dy) > 1 and _public_sight(state, (h["x"], h["y"]), (m["x"], m["y"])):
-                out.append({"weapon": w, "how": "shoot"})
+            if _public_sight(state, (h["x"], h["y"]), (m["x"], m["y"])):
+                out.append(base_opt | {"how": "shoot"})
         elif beside or (diagonal and can_melee_diagonal(doors, h["x"], h["y"], m["x"], m["y"])):
-            out.append({"weapon": w, "how": "melee"})
+            out.append(base_opt | {"how": "melee"})
         elif c.get("thrown") and _public_sight(state, (h["x"], h["y"]), (m["x"], m["y"])):
-            out.append({"weapon": w, "how": "throw"})
+            out.append(base_opt | {"how": "throw"})
     if beside and not any(o["how"] == "melee" for o in out) and not fx_.immune(m, weapon=FISTS):
-        out.append({"weapon": FISTS, "how": "fists"})
-    out.sort(key=lambda o: o["weapon"] != h.get("weapon"))
-    # How many dice each way rolls (the phone holds that many before the throw: web/js/phone/attack.js).
-    return [o | {"dice": attack_dice(state, h, m, o["weapon"])} for o in out]
+        base = roster.hero_base_stats(hid)
+        out.append({"weapon": FISTS, "how": "fists", "accuracy": base["accuracy"], "power": base["power"], "dice": base["power"]})
+    return out
 
 
 # ----- the cards each hero holds -----
 
 def spellbook(state: GameState, hid: str) -> list[dict[str, Any]]:
-    """The hero's spell cards (every school on their character card), with ``used`` once cast this quest."""
-    used = (state.get("spellsUsed") or {}).get(hid, [])
-    schools = roster.spell_schools(hid)
-    return [{"name": c["name"], "school": c["school"], "target": c.get("target"), "text": c.get("text", ""),
-             "used": c["name"] in used}
-            for school in schools for c in cards.all_cards().get("spells", [])
-            if c.get("school") == school and cards.in_play(c)]
+    """The hero's known elemental spells (from ``hero.spellSchools``) with cooldown tracking."""
+    h = (state.get("heroes") or {}).get(hid) or {}
+    cds = h.get("cooldowns") or {}
+    schools = list(h.get("spellSchools") or roster.spell_schools(hid))
+    out: list[dict[str, Any]] = []
+    for school in schools:
+        for c in cards.all_cards().get("spells", []):
+            if c.get("school") == school and cards.in_play(c):
+                cd_left = int(cds.get(c["name"]) or 0)
+                out.append({
+                    "name": c["name"],
+                    "school": c["school"],
+                    "target": c.get("target"),
+                    "text": c.get("text", ""),
+                    "cooldown": int(c.get("cooldown") or 1),
+                    "cooldownLeft": cd_left,
+                    "ready": cd_left == 0,
+                    "used": cd_left > 0,
+                })
+    return out
+
+
+def ability_options(state: GameState, hid: str) -> list[dict[str, Any]]:
+    """The hero's 2 starter abilities with cooldown & passive/triggered metadata (GDD section 13)."""
+    h = (state.get("heroes") or {}).get(hid) or {}
+    cds = h.get("cooldowns") or {}
+    out: list[dict[str, Any]] = []
+    for c in cards.abilities_for(hid):
+        cd_left = int(cds.get(c["name"]) or 0)
+        out.append({
+            "name": c["name"],
+            "cooldown": int(c.get("cooldown") or 0),
+            "cooldownLeft": cd_left,
+            "ready": cd_left == 0,
+            "passive": bool(c.get("passive")),
+            "trigger": c.get("trigger"),
+            "target": c.get("target"),
+            "actionCost": int(c.get("actionCost") or 0),
+            "text": c.get("text", ""),
+        })
+    return out
 
 
 def item_options(state: GameState, hid: str) -> list[dict[str, Any]]:
-    """What the hero carries, in order: ``use`` when the card can be drunk or invoked (hqgm.rules.items has a
-    handler and it is not a passive or worn card, or it is a quest item, game/state ``questItems``, issue #43), the kind
-    of ``target`` it asks for, and ``worn`` when it is an artifact that works by being carried (a ring, a
-    cloak, a talisman) and this hero may wear it: the board shows those with the equipment. ``wear`` when it is
-    armor this hero may put on now (hqgm.rules.equipment.put_on; the board offers it on their own turn). Nothing can be used
-    or worn while the hero's equipment is taken (Quest 6, hqgm.rules.equipment)."""
+    """Backpack items for hero ``hid``: whether each can be consumed (``use``) or equipped into an active slot."""
     out = []
     robbed = equipment.taken(state["heroes"][hid]) if hid in state["heroes"] else False
-    robbed = robbed or bool((state["heroes"].get(hid) or {}).get("escaped"))   # gone up the stairway
+    robbed = robbed or bool((state["heroes"].get(hid) or {}).get("escaped"))
     for it in (state.get("items") or {}).get(hid, []):
         handler = ITEMS.get(cards.norm(it))
-        worn = cards.flag(it, "passive") or (cards.find(it) or {}).get("slot") in WORN_SLOTS
-        card = cards.find(it, "artifacts") or {}
-        wears = bool(cards.flag(it, "passive")) and card.get("slot") == "misc" and hid not in (card.get("notFor") or [])
-        quest_thing = it in (state.get("questItems") or [])  # a quest item: usable, its effect unknown
-        out.append({"name": it, "use": (bool(handler) or quest_thing) and not worn and not robbed,
-                    "target": handler.target if handler else None, "worn": wears and not robbed,
-                    "wear": equipment.wear_refusal(state, hid, it) is None})
+        card = cards.find(it) or {}
+        slot = card.get("slot")
+        is_gear = slot in WORN_SLOTS
+        quest_thing = it in (state.get("questItems") or [])
+        can_equip = equipment.equip_refusal(state, hid, it) is None
+        out.append({
+            "name": it,
+            "slot": slot,
+            "actionCost": int(card.get("actionCost", 1 if is_gear else 1)),
+            "timing": card.get("timing"),
+            "use": (bool(handler) or quest_thing) and not is_gear and not robbed,
+            "target": handler.target if handler else None,
+            "equip": can_equip and not robbed,
+            "wear": can_equip and not robbed,
+            "worn": False,
+        })
     return out
 
 
 # ----- the moment of death -----
 
 def death_saves(state: GameState) -> list[dict[str, Any]]:
-    """For each hero at the moment of death (effects.dying), the ways to save them, as ready-made actions the
-    board sends when the players pick one (Dave, 3 Dec 2026: the Wizard fell and nobody was offered his own
-    Water of Healing). The ways, as the rules are (hqgm.rules.spells, items): an item of their own that works at
-    the moment of death (a Potion of Healing), their own healing spell not cast yet, or the Wizard's Water of
-    Healing on a fallen ally (he spends 1 Mind; only that spell reaches another hero). A hero with no way is
-    left out: there is nothing to ask. The board adds "Let them fall" (the ``let_fall`` action)."""
+    """For each hero at 0 HP (effects.dying), offer immediate Potion of Healing survival (GDD section 3.3)."""
     out = []
     heroes = state["heroes"]
     for hid in fx_.dying(state):
         choices: list[dict[str, Any]] = []
-        robbed = equipment.taken(heroes[hid])                 # Quest 6: no potions, no spells
+        robbed = equipment.taken(heroes[hid])
         for it in [] if robbed else (state.get("items") or {}).get(hid, []):
             handler = ITEMS.get(cards.norm(it))
             if handler and handler.fallen and not handler.target:
-                choices.append({"label": f"Drink the {it}", "action": "use_item", "args": {"hero": hid, "item": it}})
-        for c in [] if robbed else spellbook(state, hid):
-            if not c["used"] and cards.flag(c["name"], "atDeath", "spells"):
-                choices.append({"label": f"Cast {c['name']} on themself", "action": "cast_spell",
-                                "args": {"hero": hid, "spell": c["name"], "target": hid, "at_death": True}})
-        for oid, o in heroes.items():
-            if oid == hid or not o.get("alive") or o.get("mind", 0) < 1 or equipment.taken(o):
-                continue
-            if any(c["name"] == "Water of Healing" and not c["used"] for c in spellbook(state, oid)):
-                choices.append({"label": f"{The(oid, state)} casts Water of Healing (1 Mind)",
-                                "action": "cast_spell",
-                                "args": {"hero": oid, "spell": "Water of Healing", "target": hid, "at_death": True}})
+                choices.append({"label": f"Drink {it} (+4 HP)", "action": "use_item", "args": {"hero": hid, "item": it}})
         if choices:
             out.append({"hero": hid, "choices": choices})
     return out
@@ -298,16 +323,26 @@ def death_saves(state: GameState) -> list[dict[str, Any]]:
 # ----- everything together -----
 
 def turn_options(state: GameState) -> dict[str, Any] | None:
-    """The active hero's options, or None when it is not a hero's turn (or a defense roll waits)."""
+    """The active hero's 2-action legal options, or None when it is not a hero's turn."""
     hid = state.get("active")
     turn = state.get("turn")
     if state.get("phase") != "heroes" or not hid or not turn or hid not in state["heroes"] or state.get("pending"):
         return None
     h = state["heroes"][hid]
     escort = next((a["id"] for a in living_allies(state) if a.get("escort") == hid), None)
-    out: dict[str, Any] = {"hero": hid, "escort": escort}
+    actions_left = turns.actions_left(state)
+    free_attacks = int(turn.get("freeAttacks") or 0)
+    free_steps = int(turn.get("freeSteps") or 0)
+    out: dict[str, Any] = {
+        "hero": hid,
+        "escort": escort,
+        "actionsLeft": actions_left,
+        "freeAttacks": free_attacks,
+        "freeSteps": free_steps,
+        "movedThisTurn": bool(turn.get("movedThisTurn")),
+        "talismanMode": h.get("talismanMode", "accuracy"),
+    }
     if escort and turn.get("allyRoll") is not None:
-        # The escort's own turn is over (hqgm.rules.allies): only the ally moves now.
         out["ally"] = ally_reach(state, escort)
         return out
     doors = state.get("doors") or {}
@@ -315,51 +350,51 @@ def turn_options(state: GameState) -> dict[str, Any] | None:
     out["doors"] = [k for k in doors if door_refusal(state, hid, k) is None]
     out["jumps"] = jumps(state, hid)
     out["disarm"] = disarmable(state, hid)
-    out["attacks"] = {mid: opts for mid, m in (state.get("monsters") or {}).items() if (opts := attacks(state, h, m))}
-    if h.get("mineGold"):
-        out["attacks"] = {}                    # Quest 10: no attacking while carrying the mine's gold
-    # The second attack a weapon gives (Orc's Bane against an orc, hqgm.rules.combat): the action is taken, but
-    # the board still offers that weapon against monsters of that kind. "again" tells it so.
-    again = turn.get("again") if turn.get("actionDone") else None
-    out["again"] = again
-    if again:
-        mons = state.get("monsters") or {}
-        out["attacks"] = {mid: [o for o in opts if o["weapon"] == again["weapon"]]
-                          for mid, opts in out["attacks"].items() if roster.has_tag(mons[mid]["t"], again["vs"])}
-        out["attacks"] = {mid: opts for mid, opts in out["attacks"].items() if opts}
-    # Every monster the hero can attack now (a crossbow or a thrown dagger reaches past the sword in hand), so
-    # the board rings them all and picks the target when there is only one (Dave, 3 Dec 2026: the Dwarf's
-    # crossbow shot did not show, because only monsters next to him were marked).
+    if (actions_left > 0 or free_attacks > 0) and not h.get("mineGold"):
+        out["attacks"] = {mid: opts for mid, m in (state.get("monsters") or {}).items()
+                          if (opts := attacks(state, hid, h, m))}
+    else:
+        out["attacks"] = {}
     out["near"] = list(out["attacks"])
-    out["canCast"] = bool(roster.spell_schools(hid)) and not equipment.taken(h)
-    # Why each search is not allowed now (None: allowed), in the words the server would refuse with, so the
-    # board greys the button out and shows the reason (rulebook pp.15-16, hqgm.rules.figures.search_refusal).
-    out["searchWhy"] = {k: search_refusal(state, hid, k, lambda a, b: _public_sight(state, a, b))
-                        for k in ("treasure", "secret", "traps")}
+    out["canCast"] = actions_left > 0 and bool(h.get("spellSchools") or roster.spell_schools(hid)) and not equipment.taken(h)
+    out["abilities"] = [a for a in ability_options(state, hid) if not a["passive"] and not a["trigger"]]
+    out["searchWhy"] = {
+        k: ("You have no Actions left this turn." if actions_left <= 0
+            else search_refusal(state, hid, k, lambda a, b: _public_sight(state, a, b)))
+        for k in ("treasure", "secret", "traps", "traps_and_secrets")
+    }
     out["searchTreasure"] = out["searchWhy"]["treasure"] is None
-    out["freeVines"] = [vid for vid, v in state["heroes"].items() if v.get("alive") and fx_.has(v, "restrained")
-                        and (vid == hid or abs(v["x"] - h["x"]) + abs(v["y"] - h["y"]) == 1)]
+    out["freeVines"] = [vid for vid, v in state["heroes"].items() if actions_left > 0 and v.get("alive")
+                        and fx_.has(v, "restrained") and (vid == hid or abs(v["x"] - h["x"]) + abs(v["y"] - h["y"]) == 1)]
     out["pickUp"] = [fid for fid, f in (state.get("furniture") or {}).items()
                      if f.get("carry") and not h.get("carrying") and can_melee(doors, h["x"], h["y"], f["x"], f["y"])]
-    # Quest 10: the door the hero can go through (and teleport), and the mine's gold to take or put down.
     out["throughDoor"] = through_door_refusal(state, hid)[0]
     mine = state.get("mine")
     out["takeGold"] = bool(mine and reg(h["x"], h["y"]) == mine.get("room") and not h.get("mineGold"))
     out["dropGold"] = bool(h.get("mineGold"))
-    # Who this hero may hand an item or a weapon to now (hqgm.rules.items.give_item: another living hero; it does not
-    # use the action). A hero who has left by the stairs is not offered: they are off the board.
     out["giveTo"] = [vid for vid, v in state["heroes"].items() if vid != hid and v.get("alive") and not v.get("escaped")]
     return out
 
 
 def hero_options(state: GameState) -> dict[str, Any]:
-    """Everything the board offers: each hero's cards, and the active hero's turn options."""
-    return {"heroes": {hid: {"spells": spellbook(state, hid), "items": item_options(state, hid),
-                             "taken": equipment.taken(state["heroes"][hid])}
-                       for hid in state.get("order") or list(state.get("heroes") or {})
-                       if hid in (state.get("heroes") or {})},
-            "turn": turn_options(state), "dying": death_saves(state), "ending": ending.view(state),
-            # The dice each waiting attack's hero will roll to Defend, by pending id (the board's Defend button).
-            "defendDice": {p["id"]: defend_dice(state, state["heroes"][p["hero"]])
-                           for p in state.get("pending") or []
-                           if not p.get("ally") and p.get("hero") in (state.get("heroes") or {})}}
+    """Everything the board offers: each hero's spells, abilities, backpack items, and active turn options."""
+    return {
+        "heroes": {
+            hid: {
+                "spells": spellbook(state, hid),
+                "abilities": ability_options(state, hid),
+                "items": item_options(state, hid),
+                "taken": equipment.taken(state["heroes"][hid]),
+            }
+            for hid in state.get("order") or list(state.get("heroes") or {})
+            if hid in (state.get("heroes") or {})
+        },
+        "turn": turn_options(state),
+        "dying": death_saves(state),
+        "ending": ending.view(state),
+        "defendDice": {
+            p["id"]: defend_dice(state, state["heroes"][p["hero"]])
+            for p in state.get("pending") or []
+            if not p.get("ally") and p.get("hero") in (state.get("heroes") or {})
+        },
+    }

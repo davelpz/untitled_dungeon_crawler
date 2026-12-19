@@ -25,7 +25,21 @@ from typing import Any, cast
 from . import sets
 from .changes import Draft, campaign_of, change, quest_number, start_quest
 from .mind import MODELS
-from .rules import Illegal, allies, combat, ending, equipment, events, fx_rev, intents, items, search, spells, teleport, traps
+from .rules import (
+    Illegal,
+    abilities,
+    allies,
+    combat,
+    ending,
+    events,
+    fx_rev,
+    intents,
+    items,
+    search,
+    spells,
+    teleport,
+    traps,
+)
 from .rules import campaign as camp
 from .rules import effects as fx_
 from .rules.after_change import after_change
@@ -78,6 +92,10 @@ class Ctx:
 
 def _roll_move(c: Ctx) -> None:
     intents.roll_move(c.state, c.hero)
+
+
+def _start_move(c: Ctx) -> None:
+    intents.start_move(c.state, c.hero)
 
 
 def _step(c: Ctx) -> None:
@@ -161,9 +179,30 @@ def _use_item(c: Ctx) -> None:
         raise Illegal("Ask Zargon: " + res["needs_ruling"])
 
 
+def _use_ability(c: Ctx) -> None:
+    hid = _hero_turn(c.state, c.args, check_defense=True)
+    abilities.use_ability(
+        c.state, c.quest, hid, str(c.args.get("ability")), c.args.get("target"), c.fx, weapon=c.args.get("weapon"),
+    )
+
+
+def _equip_gear(c: Ctx) -> None:
+    hid = _hero_turn(c.state, c.args, check_defense=True)
+    intents.equip_gear(c.state, str(c.args.get("item")), hid)
+
+
+def _unequip_gear(c: Ctx) -> None:
+    hid = _hero_turn(c.state, c.args, check_defense=True)
+    intents.unequip_gear(c.state, str(c.args.get("slot")), hid)
+
+
+def _set_talisman_mode(c: Ctx) -> None:
+    intents.set_talisman_mode(c.state, str(c.args.get("mode")), c.hero)
+
+
 def _wear_armor(c: Ctx) -> None:
     hid = _hero_turn(c.state, c.args, check_defense=True)
-    equipment.put_on(c.state, hid, str(c.args.get("item")))
+    intents.equip_gear(c.state, str(c.args.get("item")), hid)
 
 
 def _give_item(c: Ctx) -> None:
@@ -260,19 +299,24 @@ class Action:
 REGISTRY: dict[str, Action] = {
     "new_game": Action("", None),
     "roll_move": Action("", _roll_move),
+    "start_move": Action("", _start_move),
     "step": Action('"to": [x, y], optional "last": true on the final square of a move', _step),
     "undo_move": Action("", _undo_move),
     "open_door": Action('"key", for example "H:3:18"', _open_door),
-    "attack": Action('"monster": a monster id; optional "weapon": any weapon the hero carries, or "fists"', _attack),
+    "attack": Action('"monster": a monster id; optional "weapon": equipped weapon or "fists"', _attack),
     "defend": Action('optional "pid": the first entry of game/state.pending', _defend),
-    "request": Action('"kind": treasure, secret, traps, spell or other (a question, its words in "text")', _request),
+    "request": Action('"kind": treasure, secret, traps, traps_and_secrets, spell or other', _request),
     "end_turn": Action("", _end_turn),
     "adjust_body": Action('"hero" and "delta": +1 or -1', _adjust_body),
-    "cast_spell": Action('"spell", "target" (hero or monster id), or "door" for Genie opening a door', _cast_spell),
-    "let_fall": Action('"hero": a hero at the moment of death (game/state.dying) who is not saved', _let_fall),
-    "use_item": Action('"item", optional "target" (Holy Water, Elixir of Life, Rod of Telekinesis)', _use_item),
-    "wear_armor": Action('"item": armor the hero carries (found or handed over), on their own turn; no action used',
-                         _wear_armor),
+    "adjust_hp": Action('"hero" and "delta": +1 or -1', _adjust_body),
+    "cast_spell": Action('"spell", "target" (hero or monster id)', _cast_spell),
+    "use_ability": Action('"ability", optional "target" (monster id)', _use_ability),
+    "equip_gear": Action('"item": gear in Backpack to equip into its active slot (1 Action)', _equip_gear),
+    "unequip_gear": Action('"slot": mainHand/offHand/body/accessory to unequip to Backpack (1 Action)', _unequip_gear),
+    "set_talisman_mode": Action('"mode": "accuracy" or "power", optional "hero"', _set_talisman_mode),
+    "let_fall": Action('"hero": a hero at 0 HP (game/state.dying) who is not saved', _let_fall),
+    "use_item": Action('"item", optional "target"', _use_item),
+    "wear_armor": Action('"item": equip gear from Backpack (1 Action)', _wear_armor),
     "give_item": Action('"item" and "to" (another hero), on the giver\'s turn', _give_item),
     "free_hero": Action('"target": the hero held by vines (yourself or a hero next to you)', _free_hero),
     "pick_up": Action('"furniture": the id of a piece the quest lets heroes carry (Quest 4\'s chests)', _pick_up),
@@ -295,8 +339,9 @@ REGISTRY: dict[str, Action] = {
                            _zargon_voice),
     "buy": Action('"hero" and "item" (an armory card), between quests', None),
     "start_quest": Action('"quest": the next quest of the book, or one the party lost, between quests', None),
-    "equip": Action('"hero" and "item" (a weapon they own, or armor they carry), between quests', None),
+    "equip": Action('"hero" and "item" (gear in Backpack), between quests', None),
     "rename_hero": Action('"hero" and "name" (up to 20 letters; empty for none), between quests', None),
+    "set_spell_schools": Action('"hero" and "schools": list of elemental schools (Wizard 3, Elf 1), between quests', None),
 }
 
 
@@ -356,7 +401,7 @@ async def act(store: DocStore, action: str, args: dict[str, Any], *, from_board:
             raise Illegal(why)
         doc, _, _, _ = await start_quest(store, cast(int, want), "server", force=False, clock=clock)
         return doc
-    if action in ("buy", "equip", "rename_hero"):
+    if action in ("buy", "equip", "rename_hero", "set_spell_schools"):
         new, _, _ = await change(store, "server", lambda d: _armory(d, action, args), clock=clock)
     else:
         def run(d: Draft) -> None:
@@ -381,6 +426,11 @@ def _armory(d: Draft, action: str, args: dict[str, Any]) -> None:
     campaign = cast(Campaign, d.read("campaign")) or camp.new_campaign()
     if action == "rename_hero":
         line = camp.rename(campaign, hero, args.get("name"))
+    elif action == "set_spell_schools":
+        schools = args.get("schools")
+        if not isinstance(schools, list):
+            raise Illegal('set_spell_schools needs "schools": ["Fire", ...].')
+        line = camp.set_spell_schools(campaign, hero, [str(s) for s in schools])
     else:
         item = str(args.get("item"))
         line = camp.buy(campaign, hero, item) if action == "buy" else camp.equip(campaign, hero, item)
