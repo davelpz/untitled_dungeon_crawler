@@ -168,6 +168,8 @@ def _area_event(state: GameState, spell: str, fx_name: str, src: dict[str, Any],
         hits.append(hit)
     ev: dict[str, Any] = {"type": "spell", "spell": spell, "fx": fx_name, "line": line,
                           "a": {k: src[k] for k in keep if k in src}, "hits": hits}
+    if "at" in result:
+        ev["at"] = result["at"]
     if "path" in result:
         known = explored(state)
         ev["path"] = list(takewhile(lambda sq: known is None or cell_key(*sq) in known, result["path"]))
@@ -391,10 +393,13 @@ def _spell_strike_monster(
                      f"vs Evasion {res['evasion']}).", True)
         return {**res, "damage": 0}
     raw_txt = dice.format_roll(res["d6"])
-    armor_txt = f" - {res['armor']} Armor" if res["armor"] else ""
+    crit_txt = " CRIT!" if res["crit"] else ""
+    t_arm = res.get("targetArmor", arm)
+    armor_txt = f" (ignores {t_arm} Armor)" if res["ignoresArmor"] else f" - {res['armor']} Armor"
     dmg = fx_.damage_monster(
         c.state, mid, int(res["damage"]),
-        f"{c.spell} ({res['d20']}+{res['accuracy']}={res['hitTotal']} vs Evasion {res['evasion']}, rolled {raw_txt}{armor_txt})",
+        f"{c.spell} ({res['d20']}+{res['accuracy']}={res['hitTotal']} vs Evasion {res['evasion']}{crit_txt}, "
+        f"rolled {raw_txt}{armor_txt} = {res['damage']} dmg)",
         by=c.caster, spell=c.spell,
     )
     return {**res, "damage": dmg}
@@ -469,8 +474,9 @@ def _fireball(c: HeroCast) -> None:
             res = combat.resolve_strike(acc, pwr, st["evasion"], st["armor"], ignores_armor=True)
             if res["hit"]:
                 raw_txt = dice.format_roll(res["d6"])
+                t_arm = res.get("targetArmor", st["armor"])
                 why = (f"Fireball blast ({res['d20']}+{res['accuracy']}={res['hitTotal']} "
-                       f"vs Evasion {res['evasion']}, rolled {raw_txt})")
+                       f"vs Evasion {res['evasion']}, rolled {raw_txt} (ignores {t_arm} Armor) = {res['damage']} dmg)")
                 dmg = fx_.damage_hero(c.state, hid, int(res["damage"]), why)
             else:
                 dmg = 0
@@ -478,7 +484,7 @@ def _fireball(c: HeroCast) -> None:
                              f"(rolls {res['d20']}+{res['accuracy']}={res['hitTotal']} vs Evasion {res['evasion']}).", True)
             victims.append({"hero": hid, **res, "damage": dmg})
     c.caption += f" at {the_monster(m)}"
-    c.result.update(target=mid, victims=victims)
+    c.result.update(target=mid, at=[tx, ty], victims=victims)
 
 
 @hero_spell("Frost Dart")
@@ -805,7 +811,9 @@ def _dread_ball_of_flame(c: DreadCast) -> None:
     }
     if res["hit"]:
         raw_txt = dice.format_roll(res["d6"])
-        why = f"Ball of Flame ({res['d20']}+{res['accuracy']}={res['hitTotal']} vs Evasion {res['evasion']}, rolled {raw_txt})"
+        t_arm = res.get("targetArmor", st["armor"])
+        why = (f"Ball of Flame ({res['d20']}+{res['accuracy']}={res['hitTotal']} "
+               f"vs Evasion {res['evasion']}, rolled {raw_txt} (ignores {t_arm} Armor) = {res['damage']} dmg)")
         dmg = fx_.damage_hero(c.state, tid, int(res["damage"]), why)
     else:
         dmg = 0

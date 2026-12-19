@@ -94,13 +94,13 @@ def test_hero_repeat_attacks_heroic_brew_and_cleave():
     items.use_item(state, q1, "barbarian", "Potion of Strength", None, 4, 4)
     assert state["turn"]["actionsLeft"] == 1 and state["turn"]["freeAttacks"] == 1
 
-    # Attack o1 (Orc: 7 HP, Eva 11, Arm 2) using Potion of Strength (+2d6 -> 5d6!)
-    prev = dice.set_rng(FixedRng([10, 1, 1, 1, 1, 1]))  # 5 raw - 2 armor = 3 dmg (4 HP left)
+    # Attack o1 (Orc: 7 HP, Eva 10, Arm 1) using Potion of Strength (+2d6 -> 5d6!)
+    prev = dice.set_rng(FixedRng([10, 1, 1, 1, 1, 1]))  # 5 raw - 1 armor = 4 dmg (3 HP left)
     try:
         r3 = combat.attack(state, "barbarian", "o1", {"id": "5", "ts": 5}, quest=q1)
     finally:
         dice.set_rng(prev)
-    assert len(r3["d6"]) == 5 and r3["damage"] == 3 and state["monsters"]["o1"]["hp"] == 4
+    assert len(r3["d6"]) == 5 and r3["damage"] == 4 and state["monsters"]["o1"]["hp"] == 3
     assert state["turn"]["freeAttacks"] == 0 and state["turn"]["actionsLeft"] == 1  # spent Heroic Brew freeAttack first
 
     # Action 2: attack o1 again (back to 3d6)

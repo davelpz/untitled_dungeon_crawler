@@ -302,9 +302,11 @@ const HERO_ROLL = 2300;                    // ms for one hero: the dice (as play
 async function playAreaSpell(e) {
   const rolls = e.hits.filter(h => h.d.k === "h" && h.resist), atOnce = e.hits.filter(h => !rolls.includes(h));
   const lasting = LASTING[e.fx];             // Cloud of Dread: no damage, a word over each hero it holds
-  await fx3d.look(e.a.x, e.a.y);
+  const targetAt = e.at || (e.hits[0] && e.hits[0].d ? [e.hits[0].d.x, e.hits[0].d.y] : [e.a.x, e.a.y]);
+  const at = e.at || e.fx === "fireball" ? targetAt : [e.a.x, e.a.y];
+  await fx3d.look(at[0], at[1]);
   if (lasting) sfx(...lasting.sound); else sfx(e.fx === "lightning" ? "shot" : "hit", { gap: 120 });
-  await fx3d.spell({ fx: e.fx, from: [e.a.x, e.a.y], at: [e.a.x, e.a.y], path: e.path, area: e.area, hold: T(HERO_ROLL) * rolls.length });
+  await fx3d.spell({ fx: e.fx, from: [e.a.x, e.a.y], at, path: e.path, area: e.area, hold: T(HERO_ROLL) * rolls.length });
   const firstD6 = atOnce.find(h => h.hit && h.d6 && h.d6.length);
   if (firstD6) {
     const landMs = throwDice(firstD6.d6, { flyMs: 900, holdMs: 1100 });
@@ -525,6 +527,15 @@ async function playFx(e) {
   } else { box.classList.remove("show"); return; }
   R.textContent = res; R.className = "res " + cls + " slam"; Sb.textContent = sub; Sb.classList.add("on");
   try { boardFx(); } catch (err) {}
+  if (e.staggered && e.d) setTimeout(() => fxFloat(e.d.x, e.d.y, "STAGGERED!", "#f0cf78"), T(520));
+  if (e.triggers && e.triggers.length && e.a) {
+    e.triggers.forEach((tr, i) => {
+      setTimeout(() => {
+        fxFloat(e.a.x, e.a.y, tr.name, "#ffcf5a");
+        toast(tr.name, tr.sub || "");
+      }, T(460 + i * 320));
+    });
+  }
   if ((e.type === "defend" || (e.type === "mattack" && e.d20 != null)) && e.d) releaseHero(e.d.id);
   if (e.kill || e.fell || e.crit || (e.type !== "mattack" && e.dmg >= 2) || (e.d20 != null && e.dmg >= 4)) setTimeout(() => fx3d.shake(e.kill || e.fell || e.crit ? 1.5 : 1), T(220));
   if (!e.resume) say(combatLine(e.type, e, e.type === "mattack" && e.d20 == null ? mHits : e, `${e.fxId}:${e.pid || ""}:${e.type}`));

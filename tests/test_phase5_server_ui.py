@@ -84,7 +84,7 @@ def test_server_http_endpoints_gdd_shapes(tmp_path: Path):
         barb = next(h for h in heroes if h["id"] == "barbarian")
         assert barb["hp"] == 14
         assert barb["movement"] == 6
-        assert barb["accuracy"] == 2
+        assert barb["accuracy"] == 3
         assert barb["power"] == 2
         assert barb["evasion"] == 10
         assert barb["armor"] == 0

@@ -87,9 +87,9 @@ def test_each_way_to_attack_says_accuracy_and_power(rig):
     h = s["heroes"]["barbarian"]
     h["slots"]["mainHand"] = "Broadsword"
     equipment.sync_stats("barbarian", h)
-    # Barbarian base acc 2 + Broadsword 1 = 3; base pwr 2 + Broadsword 2 = 4
+    # Barbarian base acc 3 + Broadsword 1 = 4; base pwr 2 + Broadsword 2 = 4
     w = op.turn_options(s)["attacks"]["or9"][0]
-    assert w["accuracy"] == 3 and w["power"] == 4
+    assert w["accuracy"] == 4 and w["power"] == 4
     effects.add(h, "powerBonus", "Potion of Strength", n=2)
     combat.attack(s, "barbarian", "or9", FX, weapon="Broadsword")
     assert len(s["dice"]["d6"]) == 6

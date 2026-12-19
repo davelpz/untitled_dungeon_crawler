@@ -123,10 +123,10 @@ All stats below represent base (unequipped) attributes before adding weapons, ar
 
 | Hero | HP | Movement | Accuracy | Power | Evasion | Armor | Role & Identity |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| **Barbarian** | 14 | 6 | +2 | 2d6 | 10 | 0 | **Heavy Brawler:** Highest health and raw innate power; hits hard with any weapon and takes a beating. |
-| **Dwarf** | 12 | 5 | +2 | 1d6 | 10 | 1 | **Sturdy Tank:** Slower on their feet, but naturally tough with innate 1 Armor even before putting on mail or a shield. |
-| **Elf** | 10 | 7 | +3 | 1d6 | 12 | 0 | **Agile Skirmisher:** Fastest movement, sharpest innate Accuracy (+3), and highest base Evasion (12)—plus access to light magic. |
-| **Wizard** | 8 | 6 | +1 | 1d6 | 11 | 0 | **Glass-Cannon Caster:** Fragile in a brawl, relying on spells, ranged attacks, and enchanted accessories rather than physical strength. |
+| **Barbarian** | 14 | 6 | +3 | 2d6 | 10 | 0 | **Heavy Brawler:** Highest health and raw innate power; hits hard with any weapon and takes a beating. |
+| **Dwarf** | 12 | 5 | +3 | 1d6 | 10 | 1 | **Sturdy Tank:** Slower on their feet, but naturally tough with innate 1 Armor even before putting on mail or a shield. |
+| **Elf** | 10 | 7 | +4 | 1d6 | 12 | 0 | **Agile Skirmisher:** Fastest movement, sharpest innate Accuracy (+4), and highest base Evasion (12)—plus access to light magic. |
+| **Wizard** | 8 | 6 | +2 | 1d6 | 11 | 0 | **Glass-Cannon Caster:** Fragile in a brawl, relying on spells, ranged attacks, and enchanted accessories rather than physical strength. |
 
 ---
 
@@ -134,14 +134,14 @@ All stats below represent base (unequipped) attributes before adding weapons, ar
 
 | Monster | HP | Movement | Accuracy | Power | Evasion | Armor | Combat Behavior & Feel |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| **Goblin** | 4 | 8 | +2 | 1d6 | 13 | 0 | **Fast Harasser:** Darting skirmisher; hard to hit and quick, but drops in one solid blow. |
-| **Skeleton** | 4 | 6 | +1 | 2d6 | 10 | 1 | **Fragile Striker:** Hits harder than a Goblin, and bare bones deflect glancing blows (1 Armor), but easy to shatter. |
-| **Zombie** | 6 | 4 | +0 | 2d6 | 8 | 1 | **Shambling Brute:** Very slow and easy to hit (8 Evasion), but soaks up more punishment before falling. |
-| **Orc** | 7 | 6 | +2 | 2d6 | 11 | 2 | **Frontline Soldier:** Well-rounded warrior with medium armor—takes a couple of real hits to bring down. |
-| **Abomination (Fimir)** | 9 | 6 | +3 | 3d6 | 11 | 2 | **Heavy Bruiser:** Accurate and dangerous (3d6 Power); threatens even well-armored heroes. |
-| **Mummy** | 9 | 4 | +2 | 3d6 | 9 | 2 | **Relentless Juggernaut:** Slow and easy to target, but hits like a truck (3d6) and resists light attacks. |
-| **Dread Warrior (Chaos)** | 11 | 6 | +3 | 3d6 | 11 | 3 | **Armored Elite:** Heavy plate (3 Armor) makes critical hits or heavy weapons essential to crack them open. |
-| **Gargoyle** | 15 | 6 | +4 | 4d6 | 10 | 4 | **Dungeon Boss:** Towering stone terror; requires coordinated flanking, spells, or natural 20s to bring down. |
+| **Goblin** | 4 | 8 | +1 | 1d6 | 11 | 0 | **Fast Harasser:** Nimble skirmisher; quick on its feet, but drops cleanly in one solid blow. |
+| **Skeleton** | 5 | 6 | +1 | 1d6 | 10 | 1 | **Bony Skirmisher:** Bare bones deflect glancing blows (1 Armor), but easy to shatter. |
+| **Zombie** | 6 | 4 | +0 | 2d6 | 8 | 0 | **Shambling Brute:** Very slow and easy to hit (8 Evasion), but hits hard if ignored. |
+| **Orc** | 7 | 6 | +2 | 2d6 | 10 | 1 | **Frontline Soldier:** Well-rounded warrior—takes a couple of real hits to bring down. |
+| **Abomination (Fimir)** | 9 | 6 | +2 | 2d6 | 10 | 2 | **Heavy Bruiser:** Tough armored trooper (2 Armor) that threatens frontliners in packs. |
+| **Mummy** | 10 | 4 | +2 | 2d6 | 9 | 2 | **Relentless Juggernaut:** Slow and easy to target, but soaks up heavy punishment. |
+| **Dread Warrior (Chaos)** | 11 | 6 | +3 | 3d6 | 11 | 2 | **Armored Elite:** Heavy plate (2 Armor) and 3d6 Power—demands focus-fire or stagger control. |
+| **Gargoyle** | 14 | 6 | +3 | 3d6 | 10 | 3 | **Dungeon Boss:** Towering stone terror (3 Armor, 3d6 Power); requires coordinated spells, flanking, or crits to bring down. |
 
 ---
 

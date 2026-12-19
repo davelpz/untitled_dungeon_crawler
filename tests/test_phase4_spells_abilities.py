@@ -57,7 +57,7 @@ def test_fire_spells_arcane_focus_talisman_and_fireball_aoe():
     finally:
         dice.set_rng(prev)
     assert r["hit"] is True and r["damage"] == 8 and r["cooldown"] == 1
-    assert state["monsters"]["ga1"]["hp"] == 7
+    assert state["monsters"]["ga1"]["hp"] == 6
     assert state["heroes"]["wizard"]["cooldowns"]["Firebolt"] == 1
     assert state["turn"]["actionsLeft"] == 1
 
@@ -113,15 +113,15 @@ def test_water_air_and_earth_spells():
     with pytest.raises(Illegal, match="maximum range of 2"):
         spells.cast_hero_spell(state, q1, "wizard", "Stone Fist", "o1", {"id": "3", "ts": 3})
 
-    # Move o1 to (3, 14) (distance 2) -> Stone Fist (+2 Acc, 2d6 physical -> mitigated by Orc's 2 Armor!)
+    # Move o1 to (3, 14) (distance 2) -> Stone Fist (+2 Acc, 2d6 physical -> mitigated by Orc's 1 Armor!)
     state["monsters"]["o1"]["x"] = 3
     state["monsters"]["o1"]["hp"] = 7
-    prev = dice.set_rng(FixedRng([7, 2, 2]))  # Wizard Acc 2 + Arcane Focus 1 + Stone Fist 2 = +5 -> 12 >= 11; 4 - 2 Arm = 2 dmg
+    prev = dice.set_rng(FixedRng([7, 2, 2]))  # Wizard Acc 3 + Arcane Focus 1 + Stone Fist 2 = +6 -> 13 >= 10; 4 - 1 Arm = 3 dmg
     try:
         rs = spells.cast_hero_spell(state, q1, "wizard", "Stone Fist", "o1", {"id": "4", "ts": 4})
     finally:
         dice.set_rng(prev)
-    assert rs["hit"] is True and rs["armor"] == 2 and rs["damage"] == 2 and state["monsters"]["o1"]["hp"] == 5
+    assert rs["hit"] is True and rs["armor"] == 1 and rs["damage"] == 3 and state["monsters"]["o1"]["hp"] == 4
 
     # Tempest (CD 4): no hit roll required, target loses 1 Action next turn
     spells.cast_hero_spell(state, q1, "wizard", "Tempest", "o1", {"id": "5", "ts": 5})
@@ -146,24 +146,24 @@ def test_active_hero_abilities_and_arcane_surge():
     state["monsters"]["ga1"] = roster.new_monster("gargoyle", "ga1", 3, 14)  # 15 HP, Eva 10, Armor 4
 
     # 1. Barbarian Reckless Strike (CD 3): +2 Acc, +1d6 Power (4d6), -2 Evasion until next turn
-    prev = dice.set_rng(FixedRng([10, 3, 3, 3, 3]))  # 12 raw - 4 Armor = 8 dmg
+    prev = dice.set_rng(FixedRng([10, 3, 3, 3, 3]))  # 12 raw - 3 Armor = 9 dmg
     try:
         rb = abilities.use_ability(state, q1, "barbarian", "Reckless Strike", "ga1", {"id": "1", "ts": 1})
     finally:
         dice.set_rng(prev)
-    assert rb["damage"] == 8 and len(rb["d6"]) == 4
+    assert rb["damage"] == 9 and len(rb["d6"]) == 4
     assert state["heroes"]["barbarian"]["evasion"] == 8  # 10 - 2
     assert state["heroes"]["barbarian"]["cooldowns"]["Reckless Strike"] == 3
 
     # 2. Dwarf Shield Bash (CD 3, no shield needed): melee hit staggers Gargoyle (-1 Action)
     state["active"] = "dwarf"
     turns.fresh_turn(state, "dwarf")
-    prev = dice.set_rng(FixedRng([10, 3, 3]))  # 6 raw - 4 Armor = 2 dmg + stagger!
+    prev = dice.set_rng(FixedRng([10, 3, 3]))  # 6 raw - 3 Armor = 3 dmg + stagger!
     try:
         rd = abilities.use_ability(state, q1, "dwarf", "Shield Bash", "ga1", {"id": "2", "ts": 2})
     finally:
         dice.set_rng(prev)
-    assert rd["hit"] is True and rd["damage"] == 2
+    assert rd["hit"] is True and rd["damage"] == 3
     assert state["monsters"]["ga1"]["actionsPenalty"] == 1
     assert state["heroes"]["dwarf"]["cooldowns"]["Shield Bash"] == 3
 

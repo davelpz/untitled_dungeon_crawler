@@ -38,15 +38,15 @@ def test_labels_schools_and_abilities_come_from_the_hero_cards():
 
 
 def test_monster_cards_names_and_tags():
-    assert roster.monster_stats("orc") == {"hp": 7, "movement": 6, "accuracy": 2, "power": 2, "evasion": 11, "armor": 2}
+    assert roster.monster_stats("orc") == {"hp": 7, "movement": 6, "accuracy": 2, "power": 2, "evasion": 10, "armor": 1}
     assert roster.monster_name({"t": "dread_warrior"}) == "Dread Warrior"
     assert roster.monster_name({"t": "gargoyle", "name": "Verag"}) == "Verag"
     assert roster.monster_stats("dread_sorcerer") == {
-        "hp": 12, "movement": 6, "accuracy": 3, "power": 2, "evasion": 11, "armor": 2}
+        "hp": 11, "movement": 6, "accuracy": 3, "power": 2, "evasion": 11, "armor": 1}
     assert {t for t in roster.monster_types() if roster.has_tag(t, "undead")} == {"skeleton", "zombie", "mummy"}
     m = roster.new_monster("mummy", "wm1", 3, 4)
-    assert m == {"id": "wm1", "t": "mummy", "x": 3, "y": 4, "name": None, "hp": 9, "maxHp": 9,
-                 "movement": 4, "accuracy": 2, "power": 3, "evasion": 9, "armor": 2}
+    assert m == {"id": "wm1", "t": "mummy", "x": 3, "y": 4, "name": None, "hp": 10, "maxHp": 10,
+                 "movement": 4, "accuracy": 2, "power": 2, "evasion": 9, "armor": 2}
 
 
 def test_every_quest_monster_is_a_known_type():

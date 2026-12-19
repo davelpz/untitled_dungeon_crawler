@@ -29,9 +29,9 @@ def test_new_game_stats_and_two_action_fixed_movement():
     q1 = _q1()
     state = intents.new_game(q1)
     b = state["heroes"]["barbarian"]
-    # Barbarian base (14 HP, Move 6, Acc +2, Power 2d6, Eva 10, Armor 0) + Shortsword (+1 Acc, +1d6 Power)
+    # Barbarian base (14 HP, Move 6, Acc +3, Power 2d6, Eva 10, Armor 0) + Shortsword (+1 Acc, +1d6 Power)
     assert (b["hp"], b["maxHp"], b["movement"]) == (14, 14, 6)
-    assert (b["accuracy"], b["power"], b["evasion"], b["armor"]) == (3, 3, 10, 0)
+    assert (b["accuracy"], b["power"], b["evasion"], b["armor"]) == (4, 3, 10, 0)
     assert state["turn"]["actionsLeft"] == 2
 
     # Move action 1: fixed 6 squares (no dice roll)
@@ -72,8 +72,8 @@ def test_four_slot_additive_gear_and_two_handed_swaps():
     q1 = _q1()
     state = intents.new_game(q1)
     d = state["heroes"]["dwarf"]
-    # Dwarf base (12 HP, Move 5, Acc +2, Power 1d6, Eva 10, Armor 1) + Shortsword (+1 Acc, +1d6 Power)
-    assert (d["movement"], d["accuracy"], d["power"], d["evasion"], d["armor"]) == (5, 3, 2, 10, 1)
+    # Dwarf base (12 HP, Move 5, Acc +3, Power 1d6, Eva 10, Armor 1) + Shortsword (+1 Acc, +1d6 Power)
+    assert (d["movement"], d["accuracy"], d["power"], d["evasion"], d["armor"]) == (5, 4, 2, 10, 1)
 
     state["active"] = "dwarf"
     turns.fresh_turn(state, "dwarf")
@@ -93,7 +93,7 @@ def test_four_slot_additive_gear_and_two_handed_swaps():
     assert "Shortsword" in equipment.backpack_of(state, "dwarf")
     assert "Tower Shield" in equipment.backpack_of(state, "dwarf")
     # Dwarf base + Greataxe (+0 Acc, +3d6 Power)
-    assert (d["movement"], d["accuracy"], d["power"], d["evasion"], d["armor"]) == (5, 2, 4, 10, 1)
+    assert (d["movement"], d["accuracy"], d["power"], d["evasion"], d["armor"]) == (5, 3, 4, 10, 1)
 
     # Next turn: Equip Plate Mail (-1 Eva, +3 Armor, -1 Move)
     turns.fresh_turn(state, "dwarf")

@@ -50,9 +50,9 @@ def test_armor_accessories_and_two_handed_weapons():
         "backpack": [], "items": [], "gold": 0,
     }
     st = camp.hero_stats("barbarian", ch)
-    # Barbarian base: hp 14, move 6, acc 2, pwr 2, eva 10, arm 0
+    # Barbarian base: hp 14, move 6, acc 3, pwr 2, eva 10, arm 0
     # Broadsword: +1 acc, +2 pwr; Tower Shield: +2 eva, +1 arm, -1 move; Plate Mail: -1 eva, +3 arm, -1 move; Ring: +1 eva
-    assert st["accuracy"] == 3 and st["power"] == 4
+    assert st["accuracy"] == 4 and st["power"] == 4
     assert st["evasion"] == 12 and st["armor"] == 4 and st["movement"] == 4
     ch["slots"]["mainHand"] = "Staff"
     ch["slots"]["offHand"] = None

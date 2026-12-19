@@ -100,7 +100,7 @@ def test_the_new_campaign_screen_is_offered_what_the_server_accepts():
     base = opts["heroSets"][0]
     assert base["id"] == "base" and [h["id"] for h in base["heroes"]] == ["barbarian", "dwarf", "elf", "wizard"]
     assert base["heroes"][0] == {"id": "barbarian", "label": "Barbarian", "role": "Heavy Brawler",
-                                 "hp": 14, "movement": 6, "accuracy": 2, "power": 2, "evasion": 10, "armor": 0}
+                                 "hp": 14, "movement": 6, "accuracy": 3, "power": 2, "evasion": 10, "armor": 0}
     assert opts["party"] == {"min": 1, "max": 4}
     d = opts["default"]
     assert camp.party_refusal(d["questBook"], d["heroSets"], d["party"]) is None

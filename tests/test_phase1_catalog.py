@@ -24,10 +24,10 @@ def test_polyhedral_dice_and_set_rng():
 
 def test_hero_archetypes_match_gdd():
     expected = {
-        "barbarian": {"hp": 14, "movement": 6, "accuracy": 2, "power": 2, "evasion": 10, "armor": 0},
-        "dwarf": {"hp": 12, "movement": 5, "accuracy": 2, "power": 1, "evasion": 10, "armor": 1},
-        "elf": {"hp": 10, "movement": 7, "accuracy": 3, "power": 1, "evasion": 12, "armor": 0},
-        "wizard": {"hp": 8, "movement": 6, "accuracy": 1, "power": 1, "evasion": 11, "armor": 0},
+        "barbarian": {"hp": 14, "movement": 6, "accuracy": 3, "power": 2, "evasion": 10, "armor": 0},
+        "dwarf": {"hp": 12, "movement": 5, "accuracy": 3, "power": 1, "evasion": 10, "armor": 1},
+        "elf": {"hp": 10, "movement": 7, "accuracy": 4, "power": 1, "evasion": 12, "armor": 0},
+        "wizard": {"hp": 8, "movement": 6, "accuracy": 2, "power": 1, "evasion": 11, "armor": 0},
     }
     assert roster.default_party() == ["barbarian", "dwarf", "elf", "wizard"]
     for hid, stats in expected.items():
@@ -44,14 +44,14 @@ def test_hero_archetypes_match_gdd():
 
 def test_monsters_match_gdd():
     expected = {
-        "goblin": {"hp": 4, "movement": 8, "accuracy": 2, "power": 1, "evasion": 13, "armor": 0},
-        "skeleton": {"hp": 4, "movement": 6, "accuracy": 1, "power": 2, "evasion": 10, "armor": 1},
-        "zombie": {"hp": 6, "movement": 4, "accuracy": 0, "power": 2, "evasion": 8, "armor": 1},
-        "orc": {"hp": 7, "movement": 6, "accuracy": 2, "power": 2, "evasion": 11, "armor": 2},
-        "abomination": {"hp": 9, "movement": 6, "accuracy": 3, "power": 3, "evasion": 11, "armor": 2},
-        "mummy": {"hp": 9, "movement": 4, "accuracy": 2, "power": 3, "evasion": 9, "armor": 2},
-        "dread_warrior": {"hp": 11, "movement": 6, "accuracy": 3, "power": 3, "evasion": 11, "armor": 3},
-        "gargoyle": {"hp": 15, "movement": 6, "accuracy": 4, "power": 4, "evasion": 10, "armor": 4},
+        "goblin": {"hp": 4, "movement": 8, "accuracy": 1, "power": 1, "evasion": 11, "armor": 0},
+        "skeleton": {"hp": 5, "movement": 6, "accuracy": 1, "power": 1, "evasion": 10, "armor": 1},
+        "zombie": {"hp": 6, "movement": 4, "accuracy": 0, "power": 2, "evasion": 8, "armor": 0},
+        "orc": {"hp": 7, "movement": 6, "accuracy": 2, "power": 2, "evasion": 10, "armor": 1},
+        "abomination": {"hp": 9, "movement": 6, "accuracy": 2, "power": 2, "evasion": 10, "armor": 2},
+        "mummy": {"hp": 10, "movement": 4, "accuracy": 2, "power": 2, "evasion": 9, "armor": 2},
+        "dread_warrior": {"hp": 11, "movement": 6, "accuracy": 3, "power": 3, "evasion": 11, "armor": 2},
+        "gargoyle": {"hp": 14, "movement": 6, "accuracy": 3, "power": 3, "evasion": 10, "armor": 3},
     }
     for kind, stats in expected.items():
         assert roster.monster_stats(kind) == stats
@@ -116,7 +116,7 @@ def test_all_14_quests_validate_and_reveal_gdd_monsters():
     verag = next(m for m in q1["monsters"] if m["id"] == "ga1")
     reveal.add_monster(state, tomb_guardian)
     reveal.add_monster(state, verag)
-    assert state["monsters"]["mu1"]["hp"] == 9
-    assert state["monsters"]["mu1"]["power"] == 4  # boss override (+1 over base Mummy 3)
-    assert state["monsters"]["ga1"]["hp"] == 15
-    assert state["monsters"]["ga1"]["armor"] == 4
+    assert state["monsters"]["mu1"]["hp"] == 10
+    assert state["monsters"]["mu1"]["power"] == 4  # boss override
+    assert state["monsters"]["ga1"]["hp"] == 14
+    assert state["monsters"]["ga1"]["armor"] == 3

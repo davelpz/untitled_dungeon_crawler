@@ -1,14 +1,14 @@
 {
   "_comment": "Monster stat cards (docs/GDD.md v1.4 section 8). Quest maps reference monster type by id and inherit these stats unless a named boss specifies explicit overrides. dread_sorcerer carries provisional stats on the GDD scale for boss encounters in adapted quests (e.g. Balur, Witch Lord).",
   "monsters": [
-    {"id": "goblin",         "name": "Goblin",         "abbr": "Go", "hp": 4,  "movement": 8, "accuracy": 2, "power": 1, "evasion": 13, "armor": 0, "tags": []},
-    {"id": "skeleton",       "name": "Skeleton",       "abbr": "Sk", "hp": 4,  "movement": 6, "accuracy": 1, "power": 2, "evasion": 10, "armor": 1, "tags": ["undead"]},
-    {"id": "zombie",         "name": "Zombie",         "abbr": "Zo", "hp": 6,  "movement": 4, "accuracy": 0, "power": 2, "evasion": 8,  "armor": 1, "tags": ["undead"]},
-    {"id": "orc",            "name": "Orc",            "abbr": "Or", "hp": 7,  "movement": 6, "accuracy": 2, "power": 2, "evasion": 11, "armor": 2, "tags": ["orc"]},
-    {"id": "abomination",    "name": "Abomination",    "abbr": "Ab", "hp": 9,  "movement": 6, "accuracy": 3, "power": 3, "evasion": 11, "armor": 2, "tags": []},
-    {"id": "mummy",          "name": "Mummy",          "abbr": "Mu", "hp": 9,  "movement": 4, "accuracy": 2, "power": 3, "evasion": 9,  "armor": 2, "tags": ["undead"]},
-    {"id": "dread_warrior",  "name": "Dread Warrior",  "abbr": "DW", "hp": 11, "movement": 6, "accuracy": 3, "power": 3, "evasion": 11, "armor": 3, "tags": []},
-    {"id": "gargoyle",       "name": "Gargoyle",       "abbr": "Ga", "hp": 15, "movement": 6, "accuracy": 4, "power": 4, "evasion": 10, "armor": 4, "tags": []},
-    {"id": "dread_sorcerer", "name": "Dread Sorcerer", "abbr": "DS", "hp": 12, "movement": 6, "accuracy": 3, "power": 2, "evasion": 11, "armor": 2, "tags": []}
+    {"id": "goblin",         "name": "Goblin",         "abbr": "Go", "hp": 4,  "movement": 8, "accuracy": 1, "power": 1, "evasion": 11, "armor": 0, "tags": []},
+    {"id": "skeleton",       "name": "Skeleton",       "abbr": "Sk", "hp": 5,  "movement": 6, "accuracy": 1, "power": 1, "evasion": 10, "armor": 1, "tags": ["undead"]},
+    {"id": "zombie",         "name": "Zombie",         "abbr": "Zo", "hp": 6,  "movement": 4, "accuracy": 0, "power": 2, "evasion": 8,  "armor": 0, "tags": ["undead"]},
+    {"id": "orc",            "name": "Orc",            "abbr": "Or", "hp": 7,  "movement": 6, "accuracy": 2, "power": 2, "evasion": 10, "armor": 1, "tags": ["orc"]},
+    {"id": "abomination",    "name": "Abomination",    "abbr": "Ab", "hp": 9,  "movement": 6, "accuracy": 2, "power": 2, "evasion": 10, "armor": 2, "tags": []},
+    {"id": "mummy",          "name": "Mummy",          "abbr": "Mu", "hp": 10, "movement": 4, "accuracy": 2, "power": 2, "evasion": 9,  "armor": 2, "tags": ["undead"]},
+    {"id": "dread_warrior",  "name": "Dread Warrior",  "abbr": "DW", "hp": 11, "movement": 6, "accuracy": 3, "power": 3, "evasion": 11, "armor": 2, "tags": []},
+    {"id": "gargoyle",       "name": "Gargoyle",       "abbr": "Ga", "hp": 14, "movement": 6, "accuracy": 3, "power": 3, "evasion": 10, "armor": 3, "tags": []},
+    {"id": "dread_sorcerer", "name": "Dread Sorcerer", "abbr": "DS", "hp": 11, "movement": 6, "accuracy": 3, "power": 2, "evasion": 11, "armor": 1, "tags": []}
   ]
 }

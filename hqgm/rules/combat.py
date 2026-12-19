@@ -91,6 +91,7 @@ def resolve_strike(
         "power": dice_n,
         "rawDamage": raw,
         "armor": mitigated,
+        "targetArmor": max(0, armor),
         "ignoresArmor": bypass,
         "damage": dmg,
     }
@@ -299,8 +300,9 @@ def attack(
                    f"vs Evasion {res['evasion']} — Miss!")
     else:
         _set_monster_hp(m, after_hp)
-        crit_txt = " CRITICAL HIT! (ignores Armor)" if res["crit"] else ""
-        armor_txt = f" - {res['armor']} Armor" if res["armor"] else ""
+        crit_txt = " CRITICAL HIT!" if res["crit"] else ""
+        t_arm = res.get("targetArmor", res["armor"])
+        armor_txt = f" (ignores {t_arm} Armor)" if res["ignoresArmor"] else f" - {res['armor']} Armor"
         raw_txt = dice.format_roll(res["d6"])
         msg = (f"{who} attacks {name}{tag}: rolls {res['d20']}+{res['accuracy']}={res['hitTotal']} "
                f"vs Evasion {res['evasion']}{crit_txt} — Hit for {raw_txt}{armor_txt} = {dmg} dmg.")
@@ -313,10 +315,13 @@ def attack(
             msg += f" ({after_hp} HP left)."
             if on_hit_stagger:
                 m["actionsPenalty"] = int(m.get("actionsPenalty") or 0) + 1
+                ev["staggered"] = True
                 msg += f" {name} is staggered (-1 Action next turn)!"
         log(state, msg)
 
-    _apply_post_attack_triggers(state, hid, mid, m, used, ranged, killed)
+    triggers = _apply_post_attack_triggers(state, hid, mid, m, used, ranged, killed)
+    if triggers:
+        ev["triggers"] = triggers
     return {**res, "damage": dmg, "killed": killed, "weapon": used, "ranged": ranged}
 
 
@@ -328,25 +333,31 @@ def _apply_post_attack_triggers(
     used: str,
     ranged: bool,
     killed: bool,
-) -> None:
-    """Apply 0-turn triggered hero abilities (Cleave, Nimble Step) and Orc's Bane bonus attack."""
+) -> list[dict[str, str]]:
+    """Apply 0-turn triggered hero abilities (Cleave, Nimble Step) and Orc's Bane bonus attack.
+    Returns UI trigger callouts ``[{"name": "CLEAVE!", "sub": "..."}]`` for floating text & toast."""
     turn = state["turn"]
     who = label(hid, state)
     triggered = turn.setdefault("usedTriggered", [])
+    out: list[dict[str, str]] = []
     if killed and not ranged and has_ability(hid, "Cleave") and "Cleave" not in triggered:
         if _has_adjacent_monster(state, hid, exclude=mid):
             triggered.append("Cleave")
             turn["freeAttacks"] = int(turn.get("freeAttacks") or 0) + 1
+            out.append({"name": "CLEAVE!", "sub": f"{who} gains 1 free melee attack!"})
             log(state, f"Cleave! {who} gains 1 free melee attack against another adjacent enemy.", True)
     if has_ability(hid, "Nimble Step") and "Nimble Step" not in triggered:
         triggered.append("Nimble Step")
         turn["freeSteps"] = int(turn.get("freeSteps") or 0) + 2
+        out.append({"name": "NIMBLE STEP!", "sub": f"{who} may move up to 2 squares free!"})
         log(state, f"Nimble Step: {who} may move up to 2 squares for free.", True)
     vs = _weapon_card(used).get("twiceVs")
     if vs and has_tag(m["t"], vs) and not turn.get("twiceUsed"):
         turn["twiceUsed"] = True
         turn["freeAttacks"] = int(turn.get("freeAttacks") or 0) + 1
+        out.append({"name": f"{used.upper()}!", "sub": f"{who} gains 1 free bonus attack!"})
         log(state, f"{used}: {who} gains 1 free bonus attack!", True)
+    return out
 
 
 def resolve_monster_attack(
@@ -409,7 +420,8 @@ def resolve_monster_attack(
                 f"vs Evasion {res['evasion']} — Miss!")
     else:
         crit_txt = " CRITICAL HIT!" if res["crit"] else ""
-        armor_txt = f" - {res['armor']} Armor" if res["armor"] else ""
+        t_arm = res.get("targetArmor", res["armor"])
+        armor_txt = f" (ignores {t_arm} Armor)" if res["ignoresArmor"] else f" - {res['armor']} Armor"
         raw_txt = dice.format_roll(res["d6"])
         line = (f"{m_name} attacks {target_label}: rolls {res['d20']}+{res['accuracy']}={res['hitTotal']} "
                 f"vs Evasion {res['evasion']}{crit_txt} — Hit for {raw_txt}{armor_txt} = {dmg} dmg ({left} HP left).")
