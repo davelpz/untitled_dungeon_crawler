@@ -21,7 +21,7 @@ from typing import Any
 
 from . import cards
 from .board import ROOMS, H, W, cell_key, door_cells, in_bounds, is_wall_edge, parse_edge, reg
-from .roster import is_monster_type, monster_types
+from .roster import STAT_KEYS, is_monster_type, monster_types
 from .rules.events import EFFECTS
 
 REQUIRED = ("id", "name", "goal", "stairs", "rock", "doors", "blocked", "furniture", "monsters", "letters",
@@ -148,8 +148,8 @@ def _check_monsters(c: _Check) -> None:
         where = f"monster {m['id']} ({m.get('t')})"
         if not is_monster_type(m.get("t")):
             c.out.append(f"{where}: unknown type (known: {', '.join(monster_types())})")
-        c.out += [f"{where}: {k} must be a number" for k in ("move", "attack", "defend", "body", "mind")
-                  if not isinstance(m.get(k), int)]
+        c.out += [f"{where}: {k} must be a number" for k in (*STAT_KEYS, "maxHp")
+                  if k in m and not isinstance(m.get(k), int)]
         if c.square(where, m["x"], m["y"]):
             c.occupy(where, m["x"], m["y"])
 

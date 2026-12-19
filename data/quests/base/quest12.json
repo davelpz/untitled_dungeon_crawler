@@ -450,144 +450,79 @@
    "id": "mu1",
    "t": "mummy",
    "x": 3,
-   "y": 2,
-   "move": 4,
-   "attack": 3,
-   "defend": 4,
-   "body": 2,
-   "mind": 0
+   "y": 2
   },
   {
    "id": "zo1",
    "t": "zombie",
    "x": 5,
-   "y": 2,
-   "move": 5,
-   "attack": 2,
-   "defend": 3,
-   "body": 1,
-   "mind": 0
+   "y": 2
   },
   {
    "id": "zo2",
    "t": "zombie",
    "x": 7,
-   "y": 2,
-   "move": 5,
-   "attack": 2,
-   "defend": 3,
-   "body": 1,
-   "mind": 0
+   "y": 2
   },
   {
    "id": "sk1",
    "t": "skeleton",
    "x": 8,
-   "y": 2,
-   "move": 6,
-   "attack": 2,
-   "defend": 2,
-   "body": 1,
-   "mind": 0
+   "y": 2
   },
   {
    "id": "sk2",
    "t": "skeleton",
    "x": 7,
-   "y": 3,
-   "move": 6,
-   "attack": 2,
-   "defend": 2,
-   "body": 1,
-   "mind": 0
+   "y": 3
   },
   {
    "id": "zo3",
    "t": "zombie",
    "x": 11,
-   "y": 9,
-   "move": 5,
-   "attack": 2,
-   "defend": 3,
-   "body": 1,
-   "mind": 0
+   "y": 9
   },
   {
    "id": "zo4",
    "t": "zombie",
    "x": 3,
-   "y": 10,
-   "move": 5,
-   "attack": 2,
-   "defend": 3,
-   "body": 1,
-   "mind": 0
+   "y": 10
   },
   {
    "id": "zo5",
    "t": "zombie",
    "x": 3,
-   "y": 13,
-   "move": 5,
-   "attack": 2,
-   "defend": 3,
-   "body": 1,
-   "mind": 0
+   "y": 13
   },
   {
    "id": "sk3",
    "t": "skeleton",
    "x": 8,
-   "y": 10,
-   "move": 6,
-   "attack": 2,
-   "defend": 2,
-   "body": 1,
-   "mind": 0
+   "y": 10
   },
   {
    "id": "sk4",
    "t": "skeleton",
    "x": 8,
-   "y": 11,
-   "move": 6,
-   "attack": 2,
-   "defend": 2,
-   "body": 1,
-   "mind": 0
+   "y": 11
   },
   {
    "id": "sk5",
    "t": "skeleton",
    "x": 5,
-   "y": 12,
-   "move": 6,
-   "attack": 2,
-   "defend": 2,
-   "body": 1,
-   "mind": 0
+   "y": 12
   },
   {
    "id": "mu2",
    "t": "mummy",
    "x": 7,
-   "y": 15,
-   "move": 4,
-   "attack": 3,
-   "defend": 4,
-   "body": 2,
-   "mind": 0
+   "y": 15
   },
   {
    "id": "ga1",
    "t": "gargoyle",
    "x": 12,
-   "y": 15,
-   "move": 6,
-   "attack": 4,
-   "defend": 5,
-   "body": 3,
-   "mind": 4
+   "y": 15
   }
  ],
  "letters": {
@@ -659,18 +594,19 @@
       "y": 10,
       "name": "Witch Lord",
       "titled": true,
-      "move": 1,
-      "attack": 2,
-      "defend": 6,
-      "body": 4,
-      "mind": 6,
       "harmedOnlyBy": "Spirit Blade",
       "spells": {
        "Summon Undead": 1,
        "Fear": 1,
        "Command": 1,
        "Ball of Flame": 1
-      }
+      },
+      "hp": 20,
+      "movement": 1,
+      "accuracy": 4,
+      "power": 3,
+      "evasion": 12,
+      "armor": 4
      }
     },
     {

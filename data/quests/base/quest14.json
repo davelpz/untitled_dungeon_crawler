@@ -434,11 +434,6 @@
    "y": 3,
    "name": "Witch Lord",
    "titled": true,
-   "move": 10,
-   "attack": 5,
-   "defend": 6,
-   "body": 4,
-   "mind": 6,
    "harmedOnlyBy": "Spirit Blade",
    "spells": {
     "Summon Undead": 1,
@@ -446,249 +441,145 @@
     "Ball of Flame": 1,
     "Command": 1,
     "Tempest": 1
-   }
+   },
+   "hp": 20,
+   "movement": 7,
+   "accuracy": 4,
+   "power": 4,
+   "evasion": 12,
+   "armor": 4
   },
   {
    "id": "sk1",
    "t": "skeleton",
    "x": 1,
-   "y": 2,
-   "move": 6,
-   "attack": 2,
-   "defend": 2,
-   "body": 1,
-   "mind": 0
+   "y": 2
   },
   {
    "id": "mu1",
    "t": "mummy",
    "x": 3,
-   "y": 2,
-   "move": 4,
-   "attack": 3,
-   "defend": 4,
-   "body": 2,
-   "mind": 0
+   "y": 2
   },
   {
    "id": "sk2",
    "t": "skeleton",
    "x": 0,
-   "y": 3,
-   "move": 6,
-   "attack": 2,
-   "defend": 2,
-   "body": 1,
-   "mind": 0
+   "y": 3
   },
   {
    "id": "zo1",
    "t": "zombie",
    "x": 10,
-   "y": 2,
-   "move": 5,
-   "attack": 2,
-   "defend": 3,
-   "body": 1,
-   "mind": 0
+   "y": 2
   },
   {
    "id": "sk3",
    "t": "skeleton",
    "x": 10,
-   "y": 3,
-   "move": 6,
-   "attack": 2,
-   "defend": 2,
-   "body": 1,
-   "mind": 0
+   "y": 3
   },
   {
    "id": "zo2",
    "t": "zombie",
    "x": 10,
-   "y": 4,
-   "move": 5,
-   "attack": 2,
-   "defend": 3,
-   "body": 1,
-   "mind": 0
+   "y": 4
   },
   {
    "id": "sk4",
    "t": "skeleton",
    "x": 12,
-   "y": 1,
-   "move": 6,
-   "attack": 2,
-   "defend": 2,
-   "body": 1,
-   "mind": 0
+   "y": 1
   },
   {
    "id": "sk5",
    "t": "skeleton",
    "x": 13,
-   "y": 1,
-   "move": 6,
-   "attack": 2,
-   "defend": 2,
-   "body": 1,
-   "mind": 0
+   "y": 1
   },
   {
    "id": "sk6",
    "t": "skeleton",
    "x": 18,
-   "y": 2,
-   "move": 6,
-   "attack": 2,
-   "defend": 2,
-   "body": 1,
-   "mind": 0
+   "y": 2
   },
   {
    "id": "sk7",
    "t": "skeleton",
    "x": 19,
-   "y": 2,
-   "move": 6,
-   "attack": 2,
-   "defend": 2,
-   "body": 1,
-   "mind": 0
+   "y": 2
   },
   {
    "id": "zo3",
    "t": "zombie",
    "x": 19,
-   "y": 3,
-   "move": 5,
-   "attack": 2,
-   "defend": 3,
-   "body": 1,
-   "mind": 0
+   "y": 3
   },
   {
    "id": "mu2",
    "t": "mummy",
    "x": 23,
-   "y": 2,
-   "move": 4,
-   "attack": 3,
-   "defend": 4,
-   "body": 2,
-   "mind": 0
+   "y": 2
   },
   {
    "id": "zo4",
    "t": "zombie",
    "x": 22,
-   "y": 3,
-   "move": 5,
-   "attack": 2,
-   "defend": 3,
-   "body": 1,
-   "mind": 0
+   "y": 3
   },
   {
    "id": "mu3",
    "t": "mummy",
    "x": 21,
-   "y": 4,
-   "move": 4,
-   "attack": 3,
-   "defend": 4,
-   "body": 2,
-   "mind": 0
+   "y": 4
   },
   {
    "id": "sk8",
    "t": "skeleton",
    "x": 25,
-   "y": 7,
-   "move": 6,
-   "attack": 2,
-   "defend": 2,
-   "body": 1,
-   "mind": 0
+   "y": 7
   },
   {
    "id": "mu4",
    "t": "mummy",
    "x": 11,
-   "y": 8,
-   "move": 4,
-   "attack": 3,
-   "defend": 4,
-   "body": 2,
-   "mind": 0
+   "y": 8
   },
   {
    "id": "zo5",
    "t": "zombie",
    "x": 12,
-   "y": 9,
-   "move": 5,
-   "attack": 2,
-   "defend": 3,
-   "body": 1,
-   "mind": 0
+   "y": 9
   },
   {
    "id": "sk9",
    "t": "skeleton",
    "x": 1,
-   "y": 9,
-   "move": 6,
-   "attack": 2,
-   "defend": 2,
-   "body": 1,
-   "mind": 0
+   "y": 9
   },
   {
    "id": "sk10",
    "t": "skeleton",
    "x": 5,
-   "y": 11,
-   "move": 6,
-   "attack": 2,
-   "defend": 2,
-   "body": 1,
-   "mind": 0
+   "y": 11
   },
   {
    "id": "sk11",
    "t": "skeleton",
    "x": 7,
-   "y": 11,
-   "move": 6,
-   "attack": 2,
-   "defend": 2,
-   "body": 1,
-   "mind": 0
+   "y": 11
   },
   {
    "id": "sk12",
    "t": "skeleton",
    "x": 8,
-   "y": 11,
-   "move": 6,
-   "attack": 2,
-   "defend": 2,
-   "body": 1,
-   "mind": 0
+   "y": 11
   },
   {
    "id": "sk13",
    "t": "skeleton",
    "x": 0,
-   "y": 15,
-   "move": 6,
-   "attack": 2,
-   "defend": 2,
-   "body": 1,
-   "mind": 0
+   "y": 15
   }
  ],
  "letters": {

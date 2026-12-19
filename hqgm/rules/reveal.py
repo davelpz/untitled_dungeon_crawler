@@ -25,7 +25,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any, cast
 
 from ..board import H, W, cell_key, door_cells, in_bounds, reg
-from ..roster import monster_name
+from ..roster import monster_name, new_monster
 from .geometry import los
 from .schema import Door, GameState, Monster, Quest, QuestMonster
 
@@ -117,13 +117,9 @@ QUEST_MONSTER_FIELDS = ("statue", "immune", "harmedOnlyBy", "spells", "titled")
 
 
 def add_monster(state: GameState, m: QuestMonster) -> None:
-    """Put a quest monster on the board (same fields the board created, plus its quest fields)."""
+    """Put a quest monster on the board, inheriting defaults from data/monsters.json plus any overrides."""
     state.setdefault("seenM", []).append(m["id"])
-    rec: dict[str, Any] = {
-        "id": m["id"], "t": m["t"], "x": m["x"], "y": m["y"], "name": m.get("name"),
-        "body": m["body"], "maxBody": m.get("maxBody", m["body"]), "attack": m["attack"], "defend": m["defend"],
-        "move": m["move"], "mind": m["mind"],
-    }
+    rec: dict[str, Any] = dict(new_monster(m["t"], m["id"], m["x"], m["y"], m.get("name"), overrides=m))
     for k, v in m.items():
         if k in QUEST_MONSTER_FIELDS and v is not None:
             rec[k] = v

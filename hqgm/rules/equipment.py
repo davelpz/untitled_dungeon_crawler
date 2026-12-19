@@ -237,7 +237,8 @@ def armor_pieces(h: Hero) -> list[str]:
     text, which leaves out a shield that does not count with the weapon in hand; good enough there."""
     if h.get("armorPieces") is not None:
         return list(h["armorPieces"])
-    return [a for a in (h.get("armor") or "").split(", ") if a]
+    raw = h.get("armor")
+    return [a for a in raw.split(", ") if a] if isinstance(raw, str) else []
 
 
 def _set_pieces(h: dict[str, Any], pieces: list[str]) -> None:

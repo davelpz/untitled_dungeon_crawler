@@ -460,221 +460,121 @@
    "id": "or1",
    "t": "orc",
    "x": 3,
-   "y": 5,
-   "move": 8,
-   "attack": 3,
-   "defend": 2,
-   "body": 1,
-   "mind": 2
+   "y": 5
   },
   {
    "id": "or2",
    "t": "orc",
    "x": 2,
-   "y": 6,
-   "move": 8,
-   "attack": 3,
-   "defend": 2,
-   "body": 1,
-   "mind": 2
+   "y": 6
   },
   {
    "id": "or3",
    "t": "orc",
    "x": 22,
-   "y": 1,
-   "move": 8,
-   "attack": 3,
-   "defend": 2,
-   "body": 1,
-   "mind": 2
+   "y": 1
   },
   {
    "id": "or4",
    "t": "orc",
    "x": 21,
-   "y": 2,
-   "move": 8,
-   "attack": 3,
-   "defend": 2,
-   "body": 1,
-   "mind": 2
+   "y": 2
   },
   {
    "id": "or5",
    "t": "orc",
    "x": 24,
-   "y": 3,
-   "move": 8,
-   "attack": 3,
-   "defend": 2,
-   "body": 1,
-   "mind": 2
+   "y": 3
   },
   {
    "id": "go1",
    "t": "goblin",
    "x": 13,
-   "y": 8,
-   "move": 10,
-   "attack": 2,
-   "defend": 1,
-   "body": 1,
-   "mind": 1
+   "y": 8
   },
   {
    "id": "go2",
    "t": "goblin",
    "x": 12,
-   "y": 9,
-   "move": 10,
-   "attack": 2,
-   "defend": 1,
-   "body": 1,
-   "mind": 1
+   "y": 9
   },
   {
    "id": "go3",
    "t": "goblin",
    "x": 11,
-   "y": 10,
-   "move": 10,
-   "attack": 2,
-   "defend": 1,
-   "body": 1,
-   "mind": 1
+   "y": 10
   },
   {
    "id": "go4",
    "t": "goblin",
    "x": 13,
-   "y": 11,
-   "move": 10,
-   "attack": 2,
-   "defend": 1,
-   "body": 1,
-   "mind": 1
+   "y": 11
   },
   {
    "id": "sk1",
    "t": "skeleton",
    "x": 10,
-   "y": 1,
-   "move": 6,
-   "attack": 2,
-   "defend": 2,
-   "body": 1,
-   "mind": 0
+   "y": 1
   },
   {
    "id": "sk2",
    "t": "skeleton",
    "x": 15,
-   "y": 15,
-   "move": 6,
-   "attack": 2,
-   "defend": 2,
-   "body": 1,
-   "mind": 0
+   "y": 15
   },
   {
    "id": "sk3",
    "t": "skeleton",
    "x": 14,
-   "y": 16,
-   "move": 6,
-   "attack": 2,
-   "defend": 2,
-   "body": 1,
-   "mind": 0
+   "y": 16
   },
   {
    "id": "sk4",
    "t": "skeleton",
    "x": 16,
-   "y": 17,
-   "move": 6,
-   "attack": 2,
-   "defend": 2,
-   "body": 1,
-   "mind": 0
+   "y": 17
   },
   {
    "id": "zo1",
    "t": "zombie",
    "x": 10,
-   "y": 3,
-   "move": 5,
-   "attack": 2,
-   "defend": 3,
-   "body": 1,
-   "mind": 0
+   "y": 3
   },
   {
    "id": "zo2",
    "t": "zombie",
    "x": 9,
-   "y": 4,
-   "move": 5,
-   "attack": 2,
-   "defend": 3,
-   "body": 1,
-   "mind": 0
+   "y": 4
   },
   {
    "id": "mu1",
    "t": "mummy",
    "x": 10,
-   "y": 16,
-   "move": 4,
-   "attack": 3,
-   "defend": 4,
-   "body": 2,
-   "mind": 0
+   "y": 16
   },
   {
    "id": "mu2",
    "t": "mummy",
    "x": 16,
-   "y": 13,
-   "move": 4,
-   "attack": 3,
-   "defend": 4,
-   "body": 2,
-   "mind": 0
+   "y": 13
   },
   {
    "id": "dw1",
    "t": "dread_warrior",
    "x": 5,
-   "y": 10,
-   "move": 7,
-   "attack": 4,
-   "defend": 4,
-   "body": 3,
-   "mind": 3
+   "y": 10
   },
   {
    "id": "dw2",
    "t": "dread_warrior",
    "x": 22,
-   "y": 11,
-   "move": 7,
-   "attack": 4,
-   "defend": 4,
-   "body": 3,
-   "mind": 3
+   "y": 11
   },
   {
    "id": "dw3",
    "t": "dread_warrior",
    "x": 24,
-   "y": 12,
-   "move": 7,
-   "attack": 4,
-   "defend": 4,
-   "body": 3,
-   "mind": 3
+   "y": 12
   }
  ],
  "letters": {

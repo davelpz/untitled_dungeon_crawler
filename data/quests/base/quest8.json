@@ -405,11 +405,6 @@
    "x": 2,
    "y": 3,
    "name": "Balur",
-   "move": 8,
-   "attack": 2,
-   "defend": 5,
-   "body": 3,
-   "mind": 7,
    "immune": [
     "Fire"
    ],
@@ -426,265 +421,145 @@
    "id": "zo1",
    "t": "zombie",
    "x": 0,
-   "y": 0,
-   "move": 5,
-   "attack": 2,
-   "defend": 3,
-   "body": 1,
-   "mind": 0
+   "y": 0
   },
   {
    "id": "zo2",
    "t": "zombie",
    "x": 24,
-   "y": 0,
-   "move": 5,
-   "attack": 2,
-   "defend": 3,
-   "body": 1,
-   "mind": 0
+   "y": 0
   },
   {
    "id": "zo3",
    "t": "zombie",
    "x": 3,
-   "y": 6,
-   "move": 5,
-   "attack": 2,
-   "defend": 3,
-   "body": 1,
-   "mind": 0
+   "y": 6
   },
   {
    "id": "zo4",
    "t": "zombie",
    "x": 15,
-   "y": 8,
-   "move": 5,
-   "attack": 2,
-   "defend": 3,
-   "body": 1,
-   "mind": 0
+   "y": 8
   },
   {
    "id": "zo5",
    "t": "zombie",
    "x": 15,
-   "y": 10,
-   "move": 5,
-   "attack": 2,
-   "defend": 3,
-   "body": 1,
-   "mind": 0
+   "y": 10
   },
   {
    "id": "mu1",
    "t": "mummy",
    "x": 12,
-   "y": 8,
-   "move": 4,
-   "attack": 3,
-   "defend": 4,
-   "body": 2,
-   "mind": 0
+   "y": 8
   },
   {
    "id": "mu2",
    "t": "mummy",
    "x": 12,
-   "y": 10,
-   "move": 4,
-   "attack": 3,
-   "defend": 4,
-   "body": 2,
-   "mind": 0
+   "y": 10
   },
   {
    "id": "sk1",
    "t": "skeleton",
    "x": 1,
-   "y": 2,
-   "move": 6,
-   "attack": 2,
-   "defend": 2,
-   "body": 1,
-   "mind": 0
+   "y": 2
   },
   {
    "id": "sk2",
    "t": "skeleton",
    "x": 2,
-   "y": 2,
-   "move": 6,
-   "attack": 2,
-   "defend": 2,
-   "body": 1,
-   "mind": 0
+   "y": 2
   },
   {
    "id": "sk3",
    "t": "skeleton",
    "x": 3,
-   "y": 2,
-   "move": 6,
-   "attack": 2,
-   "defend": 2,
-   "body": 1,
-   "mind": 0
+   "y": 2
   },
   {
    "id": "sk4",
    "t": "skeleton",
    "x": 4,
-   "y": 2,
-   "move": 6,
-   "attack": 2,
-   "defend": 2,
-   "body": 1,
-   "mind": 0
+   "y": 2
   },
   {
    "id": "sk5",
    "t": "skeleton",
    "x": 4,
-   "y": 10,
-   "move": 6,
-   "attack": 2,
-   "defend": 2,
-   "body": 1,
-   "mind": 0
+   "y": 10
   },
   {
    "id": "sk6",
    "t": "skeleton",
    "x": 16,
-   "y": 12,
-   "move": 6,
-   "attack": 2,
-   "defend": 2,
-   "body": 1,
-   "mind": 0
+   "y": 12
   },
   {
    "id": "sk7",
    "t": "skeleton",
    "x": 3,
-   "y": 13,
-   "move": 6,
-   "attack": 2,
-   "defend": 2,
-   "body": 1,
-   "mind": 0
+   "y": 13
   },
   {
    "id": "sk8",
    "t": "skeleton",
    "x": 3,
-   "y": 14,
-   "move": 6,
-   "attack": 2,
-   "defend": 2,
-   "body": 1,
-   "mind": 0
+   "y": 14
   },
   {
    "id": "sk9",
    "t": "skeleton",
    "x": 6,
-   "y": 16,
-   "move": 6,
-   "attack": 2,
-   "defend": 2,
-   "body": 1,
-   "mind": 0
+   "y": 16
   },
   {
    "id": "sk10",
    "t": "skeleton",
    "x": 2,
-   "y": 17,
-   "move": 6,
-   "attack": 2,
-   "defend": 2,
-   "body": 1,
-   "mind": 0
+   "y": 17
   },
   {
    "id": "sk11",
    "t": "skeleton",
    "x": 5,
-   "y": 18,
-   "move": 6,
-   "attack": 2,
-   "defend": 2,
-   "body": 1,
-   "mind": 0
+   "y": 18
   },
   {
    "id": "or1",
    "t": "orc",
    "x": 22,
-   "y": 11,
-   "move": 8,
-   "attack": 3,
-   "defend": 2,
-   "body": 1,
-   "mind": 2
+   "y": 11
   },
   {
    "id": "or2",
    "t": "orc",
    "x": 23,
-   "y": 12,
-   "move": 8,
-   "attack": 3,
-   "defend": 2,
-   "body": 1,
-   "mind": 2
+   "y": 12
   },
   {
    "id": "or3",
    "t": "orc",
    "x": 15,
-   "y": 13,
-   "move": 8,
-   "attack": 3,
-   "defend": 2,
-   "body": 1,
-   "mind": 2
+   "y": 13
   },
   {
    "id": "or4",
    "t": "orc",
    "x": 16,
-   "y": 16,
-   "move": 8,
-   "attack": 3,
-   "defend": 2,
-   "body": 1,
-   "mind": 2
+   "y": 16
   },
   {
    "id": "or5",
    "t": "orc",
    "x": 19,
-   "y": 15,
-   "move": 8,
-   "attack": 3,
-   "defend": 2,
-   "body": 1,
-   "mind": 2
+   "y": 15
   },
   {
    "id": "or6",
    "t": "orc",
    "x": 20,
-   "y": 16,
-   "move": 8,
-   "attack": 3,
-   "defend": 2,
-   "body": 1,
-   "mind": 2
+   "y": 16
   }
  ],
  "letters": {

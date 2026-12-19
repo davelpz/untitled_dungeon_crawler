@@ -1,183 +1,336 @@
 {
-  "edition": "HeroQuest 2021",
+  "edition": "Untitled Dungeon Crawler v1.4",
   "treasure": [
-    {"name": "Gold!", "count": 4, "type": "gold", "returnsToDeck": false, "gold": 25, "year": 2021,
-     "text": "You find a loose stone and tear it from the wall. Behind it you discover a small leather pouch wrapped in an old rag. Peering inside, you find 25 gold coins. Record the money on your character sheet. Do not return this card to the deck."},
-    {"name": "Jewels!", "count": 2, "type": "gold", "returnsToDeck": false, "gold": 50, "year": 2021,
-     "text": "You find a small wooden box. It is simple looking and very old. Within you discover that it is lined with velvet and contains very small jewels worth 50 gold coins. Record the money on your character sheet. Do not return this card to the deck."},
-    {"name": "Gem!", "count": 2, "type": "gold", "returnsToDeck": false, "gold": 35, "year": 2021,
-     "text": "Tucked into the toe of an old boot you find a small gem worth 35 gold coins. Record the money on your character sheet. Do not return this card to the deck."},
-    {"name": "Potion of Healing", "count": 3, "type": "potion", "returnsToDeck": false, "heal": "1 red die", "year": 2021,
-     "text": "In a bundle of rags, you find a small bottle of bluish liquid. You can drink this healing potion at any time, restoring the number of Body Points equal to a roll of 1 red die. You cannot, however, exceed your starting number of Body Points. This may only be used once. Do not return this card to the deck."},
-    {"name": "Potion of Strength", "count": 1, "type": "potion", "returnsToDeck": false, "year": 2021,
-     "text": "You find a small purple flask. You can drink this strange smelling liquid at any time, enabling you to roll 2 extra combat dice the next time you attack. This may only be used once. Do not return this card to the deck."},
-    {"name": "Potion of Defense", "count": 1, "type": "potion", "returnsToDeck": false, "year": 2021,
-     "text": "Amidst a collection of old bottles, you find a small vial containing a clear liquid. You can drink this potion at any time, giving you 2 extra combat dice the next time you defend. This may only be used once. Do not return this card to the deck."},
-    {"name": "Heroic Brew", "count": 1, "type": "potion", "returnsToDeck": false, "year": 2021,
-     "text": "You are surprised to find a leather bag hanging on the wall. If you drink its contents before you attack, you can make two attacks instead of one. This may only be used once. Do not return this card to the deck."},
-    {"name": "Hazard!", "variant": "pit", "count": 2, "type": "hazard", "returnsToDeck": true, "year": 2021,
-     "text": "Suddenly, the stone beneath your feet gives way. You fall into a shallow hole, losing 1 Body Point and ending your turn. You may climb out and move normally on your next turn. Return this card to the bottom of the deck."},
-    {"name": "Hazard!", "variant": "arrow", "count": 2, "type": "hazard", "returnsToDeck": true, "year": 2021,
-     "text": "While you are searching, a hidden arrow shoots from the wall and strikes you. You lose 1 Body Point and your turn is over. Return this card to the bottom of the deck."},
-    {"name": "Wandering Monster", "count": 6, "type": "wandering_monster", "returnsToDeck": true, "year": 2021,
-     "text": "As you are searching, a monster stalks you and attacks! Zargon places the wandering monster (listed in the Quest Book) on any square next to you. The monster attacks immediately! Return this card to the bottom of the deck."}
+    {
+      "name": "Gold Coins", "variant": "15", "count": 2, "type": "gold", "returnsToDeck": false, "gold": 15, "year": 2021,
+      "text": "You discover a small pouch containing 15 Gold Coins. Add directly to your Backpack."
+    },
+    {
+      "name": "Gold Coins", "variant": "25", "count": 2, "type": "gold", "returnsToDeck": false, "gold": 25, "year": 2021,
+      "text": "You discover a leather purse containing 25 Gold Coins. Add directly to your Backpack."
+    },
+    {
+      "name": "Gem", "count": 2, "type": "gold", "returnsToDeck": false, "gold": 50, "year": 2021,
+      "text": "You uncover a sparkling gemstone worth 50 Gold Coins. Add directly to your Backpack."
+    },
+    {
+      "name": "Jewels", "count": 2, "type": "gold", "returnsToDeck": false, "gold": 50, "year": 2021,
+      "text": "You uncover a velvet-lined box of fine jewels worth 50 Gold Coins. Add directly to your Backpack."
+    },
+    {
+      "name": "Potion of Healing", "count": 3, "type": "potion", "returnsToDeck": false, "heal": 4, "actionCost": 1, "atDeath": true, "year": 2021,
+      "text": "Consumable (1 Action): Restores 4 HP (cannot exceed max HP). May also be drunk immediately when reduced to 0 HP to survive."
+    },
+    {
+      "name": "Heroic Brew", "count": 1, "type": "potion", "returnsToDeck": false, "actionCost": 0, "timing": "before_attack", "extraAttack": 1, "year": 2021,
+      "text": "Consumable (Free when used before attacking): Gain +1 free Attack Action this turn (allowing up to 3 attacks, or Move + 2 Attacks)."
+    },
+    {
+      "name": "Potion of Strength", "count": 1, "type": "potion", "returnsToDeck": false, "actionCost": 0, "timing": "before_attack", "powerBonus": 2, "year": 2021,
+      "text": "Consumable (Free when used before attacking): Gain +2d6 Power on your next attack."
+    },
+    {
+      "name": "Potion of Defense", "count": 1, "type": "potion", "returnsToDeck": false, "actionCost": 0, "timing": "hero_turn", "evasionBonus": 2, "armorBonus": 1, "year": 2021,
+      "text": "Consumable (Free on your turn): Gain +2 Evasion and +1 Armor against all attacks until the start of your next turn."
+    },
+    {
+      "name": "Wandering Monster", "count": 6, "type": "wandering_monster", "returnsToDeck": true, "year": 2021,
+      "text": "Immediate Hazard: GM places the quest's Wandering Monster adjacent to the searcher; it immediately makes 1 free Attack (no movement), then acts normally on future GM turns. Reshuffle into the Treasure Deck."
+    },
+    {
+      "name": "Hazard!", "variant": "arrow", "count": 2, "type": "hazard", "returnsToDeck": true, "damage": 1, "ignoresArmor": true, "year": 2021,
+      "text": "Immediate Hazard: A hidden arrow strikes you for 1 damage (ignores Armor) and ends your turn immediately. Reshuffle into the Treasure Deck."
+    },
+    {
+      "name": "Hazard!", "variant": "pit", "count": 2, "type": "hazard", "returnsToDeck": true, "damage": 1, "ignoresArmor": true, "year": 2021,
+      "text": "Immediate Hazard: The stone gives way into a shallow pit! Take 1 damage (ignores Armor) and end your turn immediately. Reshuffle into the Treasure Deck."
+    }
   ],
   "spells": [
-    {"name": "Genie", "fx": "genie", "school": "Air", "target": "any", "lineOfSight": true, "year": 2021,
-     "text": "This spell conjures up a genie who does one of the following: opens any door on the board (revealing what lies beyond) or uses 5 combat dice to attack any monster within your line of sight.",
-     "notes": "Door option does not require line of sight."},
-    {"name": "Tempest", "fx": "tempest", "school": "Air", "target": "monster", "lineOfSight": true, "year": 2021,
-     "text": "This spell creates a small whirlwind that envelops one monster of your choice. That monster then misses its next turn."},
-    {"name": "Swift Wind", "fx": "swiftWind", "school": "Air", "target": "hero", "lineOfSight": true, "year": 2021,
-     "text": "This spell may be cast on any one hero, including yourself. Its powerful burst of energy enables that hero to roll twice as many red dice as normal the next time they move."},
-    {"name": "Pass Through Rock", "fx": "rockWalk", "school": "Earth", "target": "hero", "lineOfSight": true, "year": 2021,
-     "text": "This spell may be cast on any one hero, including yourself. That hero may then move through walls on their next move. They may move through as many walls as their dice roll allows. Caution! There are shaded areas on each quest map that indicate solid rock. If a hero ends their move in one of these areas, they are trapped forever!"},
-    {"name": "Rock Skin", "fx": "rockSkin", "school": "Earth", "target": "hero", "lineOfSight": true, "year": 2021,
-     "text": "This spell may be cast on any one hero, including yourself. That hero may throw 1 extra combat die when defending. The spell is broken when the hero suffers 1 Body Point of damage."},
-    {"name": "Heal Body", "fx": "heal", "atDeath": true, "school": "Earth", "target": "hero", "lineOfSight": true, "year": 2021,
-     "text": "This spell may be cast on any one hero, including yourself. Its magical power immediately restores up to 4 lost Body Points, but does not give a hero more than their starting number."},
-    {"name": "Courage", "fx": "courage", "school": "Fire", "target": "hero", "lineOfSight": true, "year": 2021,
-     "text": "This spell may be cast on any one hero, including yourself. The next time that hero attacks, they may roll 2 extra combat dice. The spell is broken the moment a monster is no longer in the hero’s line of sight."},
-    {"name": "Ball of Flame", "fx": "fireball", "school": "Fire", "target": "monster", "lineOfSight": true, "year": 2021,
-     "text": "This spell may be cast on any one monster, enveloping it in a ball of fire. It inflicts 2 Body Points of damage. The monster then rolls 2 red dice. For each 5 or 6 rolled, the damage is reduced by 1 point."},
-    {"name": "Fire of Wrath", "fx": "fireWrath", "school": "Fire", "target": "monster", "lineOfSight": true, "year": 2021,
-     "text": "This spell may be cast on any one monster, blasting it with flames. It inflicts 1 Body Point of damage, unless the monster can immediately roll a 5 or 6 using 1 red die."},
-    {"name": "Water of Healing", "fx": "heal", "atDeath": true, "school": "Water", "target": "hero", "lineOfSight": true, "year": 2021,
-     "text": "This spell may be cast on any one hero, including yourself. Contact with this revitalizing water restores up to 4 lost Body Points but does not give a hero more than their starting number."},
-    {"name": "Sleep", "fx": "sleep", "school": "Water", "target": "monster", "lineOfSight": true, "year": 2021,
-     "text": "This spell puts a monster into a deep sleep so it cannot move, attack, or defend itself. The spell can be broken at once or on a future turn by a monster rolling 1 red die for each of its Mind Points. If a 6 is rolled, the spell is broken. May not be used against mummies, zombies, or skeletons."},
-    {"name": "Veil of Mist", "fx": "veil", "school": "Water", "target": "hero", "lineOfSight": true, "year": 2021,
-     "text": "This spell may be cast on any one hero, including yourself. On the hero’s next move, they may move unseen through spaces that are occupied by monsters."}
+    {
+      "name": "Firebolt", "fx": "fireWrath", "school": "Fire", "cooldown": 1, "target": "monster", "lineOfSight": true,
+      "offensive": true, "power": 2, "ignoresArmor": true, "year": 2021,
+      "text": "Ranged attack (1d20 + Accuracy vs. Evasion) dealing 2d6 fire damage (ignores Armor)."
+    },
+    {
+      "name": "Courage", "fx": "courage", "school": "Fire", "cooldown": 3, "target": "hero", "lineOfSight": true,
+      "accuracyBonus": 1, "powerBonus": 1, "year": 2021,
+      "text": "Target hero in LoS gains +1 Accuracy and +1d6 Power on melee attacks until no monsters are in LoS."
+    },
+    {
+      "name": "Fireball", "fx": "fireball", "school": "Fire", "cooldown": 4, "target": "monster", "lineOfSight": true,
+      "offensive": true, "power": 3, "ignoresArmor": true, "aoe": "orthogonal", "year": 2021,
+      "text": "Ranged attack against a target and all orthogonally adjacent figures, dealing 3d6 fire damage (ignores Armor)."
+    },
+    {
+      "name": "Frost Dart", "fx": "tempest", "school": "Water", "cooldown": 1, "target": "monster", "lineOfSight": true,
+      "offensive": true, "power": 1, "ignoresArmor": true, "movePenalty": 2, "year": 2021,
+      "text": "Ranged attack dealing 1d6 cold damage (ignores Armor) and reducing the target's Movement by 2 on its next turn."
+    },
+    {
+      "name": "Veil of Mist", "fx": "veil", "school": "Water", "cooldown": 3, "target": "hero", "lineOfSight": true,
+      "year": 2021,
+      "text": "Target hero in LoS may move through enemy-occupied squares this turn without being blocked."
+    },
+    {
+      "name": "Water of Healing", "fx": "heal", "school": "Water", "cooldown": 4, "target": "hero", "lineOfSight": true,
+      "heal": 4, "year": 2021,
+      "text": "Restore 4 HP to yourself or any hero within Line of Sight."
+    },
+    {
+      "name": "Stone Fist", "fx": "rockSkin", "school": "Earth", "cooldown": 2, "target": "monster", "lineOfSight": true,
+      "offensive": true, "maxRange": 2, "accuracyBonus": 2, "power": 2, "ignoresArmor": false, "year": 2021,
+      "text": "Melee or short-range (2 squares) strike dealing 2d6 physical damage with +2 Accuracy."
+    },
+    {
+      "name": "Rock Skin", "fx": "rockSkin", "school": "Earth", "cooldown": 3, "target": "hero", "lineOfSight": true,
+      "armorBonus": 2, "year": 2021,
+      "text": "Target hero in LoS gains +2 Armor until the next time they take damage."
+    },
+    {
+      "name": "Pass Through Rock", "fx": "rockWalk", "school": "Earth", "cooldown": 4, "target": "hero", "lineOfSight": true,
+      "year": 2021,
+      "text": "Target hero in LoS may move through walls on their next Move action (cannot end movement inside a wall)."
+    },
+    {
+      "name": "Wind Blast", "fx": "tempest", "school": "Air", "cooldown": 2, "target": "monster", "lineOfSight": true,
+      "offensive": true, "power": 1, "ignoresArmor": true, "push": 2, "year": 2021,
+      "text": "Ranged attack dealing 1d6 damage (ignores Armor) and pushing the target 2 squares directly away."
+    },
+    {
+      "name": "Swift Wind", "fx": "swiftWind", "school": "Air", "cooldown": 3, "target": "hero", "lineOfSight": true,
+      "year": 2021,
+      "text": "Target hero in LoS doubles their Movement for their next Move action."
+    },
+    {
+      "name": "Tempest", "fx": "tempest", "school": "Air", "cooldown": 4, "target": "monster", "lineOfSight": true,
+      "noHitRoll": true, "actionsPenalty": 1, "year": 2021,
+      "text": "Target monster in LoS loses 1 Action on its next turn (no hit roll required)."
+    }
+  ],
+  "abilities": [
+    {
+      "name": "Cleave", "hero": "barbarian", "cooldown": 0, "actionCost": 0, "trigger": "on_melee_kill", "year": 2021,
+      "text": "Once per turn, when you reduce an enemy to 0 HP with a melee attack, immediately make one free melee attack against another adjacent enemy."
+    },
+    {
+      "name": "Reckless Strike", "hero": "barbarian", "cooldown": 3, "actionCost": 1, "target": "monster",
+      "accuracyBonus": 2, "powerBonus": 1, "evasionPenalty": 2, "year": 2021,
+      "text": "(1 Action) Make a melee attack with +2 Accuracy and +1d6 Power, but your Evasion is reduced by 2 until your next turn."
+    },
+    {
+      "name": "Dungeon Delver", "hero": "dwarf", "cooldown": 0, "actionCost": 0, "passive": true, "disarmMin": 2, "year": 2021,
+      "text": "Disarm adjacent revealed traps on a 2–6 (instead of 4–6) without needing a Toolkit."
+    },
+    {
+      "name": "Shield Bash", "hero": "dwarf", "cooldown": 3, "actionCost": 1, "target": "monster",
+      "actionsPenalty": 1, "year": 2021,
+      "text": "(1 Action) Make a melee attack (no Off-Hand shield required); on a hit, the target is staggered and loses 1 Action on its next turn."
+    },
+    {
+      "name": "Nimble Step", "hero": "elf", "cooldown": 0, "actionCost": 0, "trigger": "after_attack", "freeSteps": 2, "year": 2021,
+      "text": "Once per turn, immediately after making a melee or ranged attack, you may move up to 2 squares for free."
+    },
+    {
+      "name": "Piercing Shot", "hero": "elf", "cooldown": 3, "actionCost": 1, "target": "monster",
+      "ignoresArmor": true, "year": 2021,
+      "text": "(1 Action) Make a single weapon attack that ignores the target's Armor completely."
+    },
+    {
+      "name": "Arcane Focus", "hero": "wizard", "cooldown": 0, "actionCost": 0, "passive": true, "spellAccuracyBonus": 1, "year": 2021,
+      "text": "If you have not moved during your turn, your offensive spells gain +1 Accuracy."
+    },
+    {
+      "name": "Arcane Surge", "hero": "wizard", "cooldown": 4, "actionCost": 1, "target": "self",
+      "cooldownReduction": 2, "year": 2021,
+      "text": "(1 Action) Immediately reduce the active cooldown on all of your other spells by 2 turns."
+    }
+  ],
+  "armory": [
+    {
+      "name": "Dagger", "slot": "mainHand", "category": "weapon", "cost": 25, "twoHanded": false,
+      "diagonal": false, "ranged": false, "thrown": true,
+      "accuracy": 2, "power": 0, "evasion": 0, "armor": 0, "movement": 0,
+      "notFor": [], "year": 2021,
+      "text": "1-Hand Weapon (Melee / Thrown): +2 Accuracy, +0d6 Power. Can be thrown at range (auto-recovered once no monsters are in LoS)."
+    },
+    {
+      "name": "Staff", "slot": "mainHand", "category": "weapon", "cost": 50, "twoHanded": true,
+      "diagonal": true, "ranged": false, "thrown": false,
+      "accuracy": 1, "power": 1, "evasion": 0, "armor": 0, "movement": 0,
+      "notFor": [], "year": 2021,
+      "text": "2-Hand Weapon (Melee, Diagonal): +1 Accuracy, +1d6 Power. Can attack diagonally (reaching over a tank in a doorway)."
+    },
+    {
+      "name": "Shortsword", "slot": "mainHand", "category": "weapon", "cost": 150, "twoHanded": false,
+      "diagonal": false, "ranged": false, "thrown": false, "rusts": true,
+      "accuracy": 1, "power": 1, "evasion": 0, "armor": 0, "movement": 0,
+      "notFor": ["wizard"], "year": 2021,
+      "text": "1-Hand Weapon (Melee): +1 Accuracy, +1d6 Power. Reliable starter blade; leaves Off-Hand open for a shield or focus. Non-Wizard."
+    },
+    {
+      "name": "Spear", "slot": "mainHand", "category": "weapon", "cost": 150, "twoHanded": true,
+      "diagonal": true, "ranged": false, "thrown": false,
+      "accuracy": 1, "power": 1, "evasion": 0, "armor": 0, "movement": 0,
+      "notFor": ["wizard"], "year": 2021,
+      "text": "2-Hand Weapon (Melee, Diagonal): +1 Accuracy, +1d6 Power. Can attack diagonally (reaching over a tank in a doorway). Non-Wizard."
+    },
+    {
+      "name": "Shortbow", "slot": "mainHand", "category": "weapon", "cost": 200, "twoHanded": true,
+      "diagonal": false, "ranged": true, "thrown": false,
+      "accuracy": 1, "power": 1, "evasion": 0, "armor": 0, "movement": 0,
+      "notFor": ["wizard"], "year": 2021,
+      "text": "2-Hand Weapon (Ranged): +1 Accuracy, +1d6 Power. Affordable starter ranged weapon; requires clear line of sight. Non-Wizard."
+    },
+    {
+      "name": "Broadsword", "slot": "mainHand", "category": "weapon", "cost": 250, "twoHanded": false,
+      "diagonal": false, "ranged": false, "thrown": false, "rusts": true,
+      "accuracy": 1, "power": 2, "evasion": 0, "armor": 0, "movement": 0,
+      "notFor": ["wizard"], "year": 2021,
+      "text": "1-Hand Weapon (Melee): +1 Accuracy, +2d6 Power. Premier one-handed melee upgrade. Non-Wizard."
+    },
+    {
+      "name": "Crossbow", "slot": "mainHand", "category": "weapon", "cost": 350, "twoHanded": true,
+      "diagonal": false, "ranged": true, "thrown": false,
+      "accuracy": 2, "power": 2, "evasion": 0, "armor": 0, "movement": 0,
+      "notFor": ["wizard"], "year": 2021,
+      "text": "2-Hand Weapon (Ranged): +2 Accuracy, +2d6 Power. Superior ranged upgrade; requires clear line of sight. Non-Wizard."
+    },
+    {
+      "name": "Greataxe", "slot": "mainHand", "category": "weapon", "cost": 400, "twoHanded": true,
+      "diagonal": false, "ranged": false, "thrown": false,
+      "accuracy": 0, "power": 3, "evasion": 0, "armor": 0, "movement": 0,
+      "notFor": ["wizard"], "year": 2021,
+      "text": "2-Hand Weapon (Melee): +0 Accuracy, +3d6 Power. Heavy two-hander with massive damage ceiling. Non-Wizard."
+    },
+    {
+      "name": "Padded Robes", "slot": "body", "category": "armor", "cost": 75,
+      "accuracy": 0, "power": 0, "evasion": 1, "armor": 0, "movement": 0,
+      "notFor": [], "year": 2021,
+      "text": "Body Armor: +1 Evasion. Light caster attire that helps dodge blows without slowing you down."
+    },
+    {
+      "name": "Buckler", "slot": "offHand", "category": "shield", "cost": 100,
+      "accuracy": 0, "power": 0, "evasion": 1, "armor": 0, "movement": 0,
+      "notFor": ["wizard"], "year": 2021,
+      "text": "Off-Hand Shield (Buckler / Small Shield): +1 Evasion. Light parrying shield for agile fighters. Non-Wizard."
+    },
+    {
+      "name": "Leather Armor", "slot": "body", "category": "armor", "cost": 150,
+      "accuracy": 0, "power": 0, "evasion": 1, "armor": 1, "movement": 0,
+      "notFor": ["wizard"], "year": 2021,
+      "text": "Body Armor: +1 Evasion, +1 Armor. Agile all-rounder boosting both dodging and light mitigation. Non-Wizard."
+    },
+    {
+      "name": "Tower Shield", "slot": "offHand", "category": "shield", "cost": 250,
+      "accuracy": 0, "power": 0, "evasion": 2, "armor": 1, "movement": -1,
+      "notFor": ["wizard"], "year": 2021,
+      "text": "Off-Hand Shield: +2 Evasion, +1 Armor, -1 Movement. Heavy wall of defense for doorway tanks. Non-Wizard."
+    },
+    {
+      "name": "Chainmail", "slot": "body", "category": "armor", "cost": 400,
+      "accuracy": 0, "power": 0, "evasion": 0, "armor": 2, "movement": 0,
+      "notFor": ["wizard"], "year": 2021,
+      "text": "Body Armor: +2 Armor. Reliable frontline protection with no movement penalty. Non-Wizard."
+    },
+    {
+      "name": "Ring of Protection", "slot": "accessory", "category": "accessory", "cost": 450,
+      "accuracy": 0, "power": 0, "evasion": 1, "armor": 0, "movement": 0,
+      "notFor": [], "year": 2021,
+      "text": "Accessory: +1 Evasion. Universal defensive trinket usable by any hero."
+    },
+    {
+      "name": "Arcane Talisman", "slot": "accessory", "category": "accessory", "cost": 500,
+      "accuracy": 0, "power": 0, "evasion": 0, "armor": 0, "movement": 0,
+      "spellBonusToggle": true, "notFor": ["barbarian", "dwarf"], "year": 2021,
+      "text": "Accessory (Wizard / Elf): Focuses magical energy. Toggle mode on hero card when equipping between +1 Accuracy or +1d6 Power on spells."
+    },
+    {
+      "name": "Plate Mail", "slot": "body", "category": "armor", "cost": 750,
+      "accuracy": 0, "power": 0, "evasion": -1, "armor": 3, "movement": -1,
+      "notFor": ["wizard"], "year": 2021,
+      "text": "Body Armor: -1 Evasion, +3 Armor, -1 Movement. Endgame heavy tank armor. Non-Wizard."
+    },
+    {
+      "name": "Toolkit", "slot": "gear", "category": "gear", "cost": 150,
+      "notFor": ["dwarf"], "disarmMin": 4, "year": 2021,
+      "text": "Dungeon Gear (Non-Dwarf): Allows disarming adjacent revealed traps on a 4–6 on 1d6 (Dwarf succeeds on 2–6 natively)."
+    },
+    {
+      "name": "Potion of Healing", "slot": "consumable", "category": "consumable", "cost": 150,
+      "actionCost": 1, "heal": 4, "atDeath": true, "notFor": [], "year": 2021,
+      "text": "Consumable (1 Action): Restores 4 HP (cannot exceed max HP). May also be drunk immediately at 0 HP to survive."
+    },
+    {
+      "name": "Potion of Strength", "slot": "consumable", "category": "consumable", "cost": 200,
+      "actionCost": 0, "timing": "before_attack", "powerBonus": 2, "notFor": [], "year": 2021,
+      "text": "Consumable (Free before attacking): Gain +2d6 Power on your next attack."
+    },
+    {
+      "name": "Potion of Defense", "slot": "consumable", "category": "consumable", "cost": 200,
+      "actionCost": 0, "timing": "hero_turn", "evasionBonus": 2, "armorBonus": 1, "notFor": [], "year": 2021,
+      "text": "Consumable (Free on your turn): Gain +2 Evasion and +1 Armor until the start of your next turn."
+    },
+    {
+      "name": "Heroic Brew", "slot": "consumable", "category": "consumable", "cost": 250,
+      "actionCost": 0, "timing": "before_attack", "extraAttack": 1, "notFor": [], "year": 2021,
+      "text": "Consumable (Free before attacking): Gain +1 free Attack Action this turn."
+    }
   ],
   "dreadSpells": [
     {"name": "Fear", "fx": "fear", "target": "hero", "lineOfSight": true, "year": 2021,
-     "text": "This spell causes any one hero to become so fearful that they may only use 1 Attack die. The spell can be broken by the hero on a future turn by rolling 1 red die for each of their Mind Points. If a 6 is rolled, the spell is broken."},
+     "text": "This spell causes any one hero to suffer -2 Accuracy and -1d6 Power on attacks until shaken off."},
     {"name": "Escape", "fx": "escape", "target": "self", "flees": true, "lineOfSight": false, "year": 2021,
-     "text": "This spell allows the spellcaster to disappear and instantly teleport to a secret destination known only to Zargon. This safe place is marked on the quest map."},
-    {"name": "Channel Dread", "fx": "channel", "count": 2, "target": "hero", "lineOfSight": true, "year": 2024,
-     "text": "This spell may be cast on any one hero to exhaust their lifeforce. Roll 1 red die. For each monster adjacent to the caster that can cast this spell, add 1 point to the die total.\nOn 1, 2, or 3 = The hero resists the spell.\nOn 4 or 5 = The hero loses 1 Body Point.\nOn 6+ = The hero loses 2 Body Points."},
-    {"name": "Dreadlights", "fx": "dreadlights", "target": "hero", "lineOfSight": true, "year": 2023,
-     "text": "This spell surrounds any one hero in the spellcaster’s line of sight with eerie tongues of ghostly light. All monsters roll one additional Attack die when attacking the affected hero.\nThe spell can be broken at once or at the start of the hero’s future turns by the affected hero rolling 1 red die. On a roll of 5 or 6, the spell is broken."},
-    {"name": "Summon Specters", "fx": "summonUndead", "target": "self", "lineOfSight": false, "year": 2023,
-     "text": "This spell conjures up a group of undead to surround and protect the spellcaster. Roll 1 red die to determine how many Specters appear.\nOn 1 or 2 = 1 Specter\nOn 3, 4, or 5 = 2 Specters\nOn 6 = 3 Specters"},
+     "text": "This spell allows the spellcaster to disappear and instantly teleport to a secret destination known only to the GM."},
     {"name": "Firestorm", "fx": "firestorm", "target": "room", "hitsMonsters": true, "lineOfSight": false, "year": 2021,
-     "text": "This spell creates a roomful of fire that inflicts 3 Body Points of damage on all heroes and monsters in the same room with the spellcaster. The spellcaster is unaffected. All victims immediately roll 2 red dice. For each 5 or 6 rolled, the damage is reduced by 1 point. Not used in corridors."},
+     "text": "A roomful of fire strikes every figure in the room (except the caster) for 3d6 fire damage (ignores Armor)."},
     {"name": "Summon Undead", "fx": "summonUndead", "target": "self", "lineOfSight": false, "year": 2021,
-     "text": "This spell conjures up a group of undead to surround and protect the spellcaster. Roll 1 red die:\nOn 1 or 2 = 4 skeletons.\nOn 3 or 4 = 3 skeletons, 2 zombies.\nOn 5 or 6 = 2 zombies, 2 mummies."},
+     "text": "Conjures undead allies around the spellcaster (1d6: 1-2 = 4 skeletons, 3-4 = 3 skeletons & 2 zombies, 5-6 = 2 zombies & 2 mummies)."},
     {"name": "Summon Orcs", "fx": "summon", "target": "self", "lineOfSight": false, "year": 2021,
-     "text": "This spell conjures up a group of orcs to surround and protect the spellcaster. Roll 1 red die:\nOn 1, 2 or 3 = 4 orcs.\nOn 4 or 5 = 5 orcs.\nOn 6 = 6 orcs."},
-    {"name": "Tempest", "fx": "tempest", "target": "hero", "lineOfSight": true, "year": 2021,
-     "text": "This spell creates a small whirlwind that envelops one hero of your choice. That hero then misses their next turn."},
+     "text": "Conjures orc warriors around the spellcaster (1d6: 1-3 = 4 orcs, 4-5 = 5 orcs, 6 = 6 orcs)."},
+    {"name": "Tempest", "fx": "tempest", "target": "hero", "lineOfSight": true, "actionsPenalty": 1, "year": 2021,
+     "text": "A small whirlwind envelops one hero in LoS, causing them to lose 1 Action on their next turn."},
     {"name": "Sleep", "fx": "sleep", "target": "hero", "lineOfSight": true, "year": 2021,
-     "text": "This spell puts any one hero into a deep sleep. A sleeping hero is unable to move, attack, or defend themself. The spell can be broken immediately or on a future turn by the hero rolling 1 red die for each of their Mind Points. If a 6 is rolled, the spell is broken."},
-    {"name": "Ball of Flame", "fx": "fireball", "target": "hero", "lineOfSight": true, "year": 2021,
-     "text": "This spell may be cast on any one hero, enveloping them in a ball of fire. It inflicts 2 Body Points of damage. The hero then rolls 2 red dice. For each 5 or 6 rolled, the damage is reduced by 1 point."},
+     "text": "Puts one hero into a deep sleep until shaken off on a 6 on 1d6 at the start of their turn."},
+    {"name": "Ball of Flame", "fx": "fireball", "target": "hero", "lineOfSight": true, "power": 2, "ignoresArmor": true, "year": 2021,
+     "text": "Ranged spell attack against one hero in LoS dealing 2d6 fire damage (ignores Armor)."},
     {"name": "Rust", "fx": "rust", "target": "hero", "lineOfSight": true, "year": 2021,
-     "text": "This spell causes any one metal sword or helmet to become so thin, brittle, and useless that it can never be used again. Not effective against artifacts.",
-     "affectsItem": ["sword", "helmet"]},
-    {"name": "Creeping Grasp", "fx": "grasp", "target": "hero", "lineOfSight": true, "year": 2024,
-     "text": "This spell may be cast on any one hero to ensnare them with vines. Place a grasping vines tile under the targeted hero. They must roll 1 combat die. If they roll a skull, they suffer 1 Body Point of damage and are restrained by the vines, unable to move from that square. The targeted hero or another adjacent hero can spend an action to destroy the vines, freeing the ensnared hero."},
+     "text": "Corrodes one non-artifact metal sword, destroying it.", "affectsItem": ["sword"]},
     {"name": "Cloud of Dread", "fx": "cloudOfDread", "target": "room", "lineOfSight": false, "year": 2021,
-     "text": "This spell paralyzes all heroes located in the same room or corridor. A paralyzed hero is unable to move, attack, or defend themself. The spell can be broken at once or on a future turn by each victim rolling 1 red die for each of their Mind Points. By rolling a 6, the hero frees themself.",
-     "notes": "Affects all heroes in the caster's room or corridor."},
+     "text": "Paralyzes all heroes in the same room or corridor until shaken off on a 6 on 1d6."},
     {"name": "Command", "fx": "command", "target": "hero", "lineOfSight": true, "year": 2021,
-     "text": "This spell puts any one hero under Zargon’s control. The spell can be broken immediately or on a future turn by the hero rolling 1 red die for each of their Mind Points. If a 6 is rolled, the spell is broken. However, until the spell is broken, Zargon, on their turn, can move the hero as a monster and attack other heroes."},
-    {"name": "Lightning Bolt", "fx": "lightning", "target": "direction", "lineOfSight": false, "year": 2021,
-     "text": "This spell may be cast in a horizontal, vertical, or diagonal direction. The bolt will travel in a straight line until it strikes a wall or closed door. It inflicts 2 Body Points of damage on all heroes or monsters that stand in its path.",
-     "notes": "Travels in a straight line from the caster; follow the card text for what stops it."}
-  ],
-  "armory": [
-    {"name": "Crossbow", "count": 2, "slot": "weapon", "cost": 350, "attack": 3, "diagonal": false, "ranged": true, "thrown": false, "twoHanded": false, "notWith": [], "notFor": ["wizard"], "year": 2021,
-     "text": "Weapon—This long-range weapon gives you the attack strength of 3 combat dice. You may fire at any monster that you can see. However, you cannot fire at a monster that is adjacent to you. You have an unlimited supply of arrows. May not be used by the wizard."},
-    {"name": "Battle Axe", "count": 2, "slot": "weapon", "cost": 450, "attack": 4, "diagonal": false, "ranged": false, "thrown": false, "twoHanded": false, "notWith": ["Shield"], "notFor": ["wizard"], "year": 2021,
-     "text": "Weapon—This heavy, double-edged axe gives you the attack strength of 4 combat dice. You may not use a shield when using this weapon. May not be used by the wizard."},
-    {"name": "Shield", "count": 3, "slot": "shield", "cost": 150, "defendBonus": 1, "diagonal": false, "ranged": false, "thrown": false, "twoHanded": false, "notWith": ["Battle Axe", "Staff"], "notFor": ["wizard"], "year": 2021,
-     "text": "Armor—This hand-held armor gives you 1 extra Defend die. May not be used with the battle axe or the staff. May not be used by the wizard."},
-    {"name": "Helmet", "count": 3, "slot": "helmet", "cost": 125, "defendBonus": 1, "diagonal": false, "ranged": false, "thrown": false, "twoHanded": false, "notWith": [], "notFor": ["wizard"], "year": 2021,
-     "text": "Armor—This protective metal headpiece gives you 1 extra Defend die. May not be worn by the wizard."},
-    {"name": "Helmet", "count": 1, "slot": "helmet", "cost": 125, "defendBonus": 1, "diagonal": false, "ranged": false, "thrown": false, "twoHanded": false, "notWith": [], "notFor": ["wizard"], "year": 2023,
-     "text": "Armor—This protective metal headpiece grants you 1 additional Defend die. May not be worn by the Wizard."},
-    {"name": "Longsword", "rusts": true, "count": 2, "slot": "weapon", "cost": 350, "attack": 3, "diagonal": true, "ranged": false, "thrown": false, "twoHanded": false, "notWith": [], "notFor": ["wizard"], "year": 2021,
-     "text": "Weapon—This long blade gives you the attack strength of 3 combat dice. Because of its length, the longsword enables you to attack diagonally. May not be used by the wizard."},
-    {"name": "Tool Kit", "count": 1, "slot": "misc", "cost": 250, "diagonal": false, "ranged": false, "thrown": false, "twoHanded": false, "notWith": [], "notFor": [], "year": 2021,
-     "text": "Disarm Traps—This tool kit gives you a 50 percent chance to disarm any searched-for-and-found (but unsprung) trap. (See “Action 6: Disarm a Trap” in the rulebook.)"},
-    {"name": "Staff", "count": 1, "slot": "weapon", "cost": 100, "attack": 1, "diagonal": true, "ranged": false, "thrown": false, "twoHanded": false, "notWith": ["Shield"], "notFor": [], "year": 2021,
-     "text": "Weapon—This long, sturdy, wooden staff gives you the attack strength of 1 combat die. Because of its length, the staff enables you to attack diagonally. You may not use a shield when using this weapon."},
-    {"name": "Handaxe", "count": 1, "slot": "weapon", "cost": 200, "attack": 2, "diagonal": false, "ranged": false, "thrown": true, "twoHanded": false, "notWith": [], "notFor": ["wizard"], "year": 2021,
-     "text": "Weapon—This handaxe allows you to roll 2 Attack dice. It can also be thrown at any monster in your line of sight but is lost once it is thrown. May not be used by the wizard."},
-    {"name": "Handaxe", "count": 1, "slot": "weapon", "cost": 200, "attack": 2, "diagonal": false, "ranged": false, "thrown": true, "twoHanded": false, "notWith": [], "notFor": ["wizard"], "year": 2023,
-     "text": "Weapon—When using this weapon, roll 2 Attack dice. It can also be thrown at any monster in your line of sight but is lost once it is thrown. May not be used by the Wizard."},
-    {"name": "Dagger", "count": 1, "slot": "weapon", "cost": 25, "attack": 1, "diagonal": false, "ranged": false, "thrown": true, "twoHanded": false, "notWith": [], "notFor": [], "year": 2021,
-     "text": "Weapon—This sharp knife gives you the attack strength of 1 combat die. A dagger can also be thrown at any monster you can see but is lost once it is thrown."},
-    {"name": "Dagger", "count": 2, "slot": "weapon", "cost": 25, "attack": 1, "diagonal": false, "ranged": false, "thrown": true, "twoHanded": false, "notWith": [], "notFor": [], "year": 2022,
-     "text": "Weapon—This sharp knife gives you the attack strength of 1 combat die. A dagger can also be thrown at any monster you can see but is lost once it is thrown."},
-    {"name": "Broadsword", "rusts": true, "count": 1, "slot": "weapon", "cost": 250, "attack": 3, "diagonal": false, "ranged": false, "thrown": false, "twoHanded": false, "notWith": [], "notFor": ["wizard"], "year": 2021,
-     "text": "Weapon—This wide blade gives you the attack strength of 3 combat dice. May not be used by the wizard."},
-    {"name": "Shortsword", "rusts": true, "count": 1, "slot": "weapon", "cost": 150, "attack": 2, "diagonal": false, "ranged": false, "thrown": false, "twoHanded": false, "notWith": [], "notFor": ["wizard"], "year": 2021,
-     "text": "Weapon—This short sword gives you the attack strength of 2 combat dice. May not be used by the wizard."},
-    {"name": "Plate Mail", "count": 1, "slot": "armor", "cost": 850, "defendBonus": 2, "diagonal": false, "ranged": false, "thrown": false, "twoHanded": false, "notWith": [], "notFor": ["wizard"], "year": 2021,
-     "text": "Armor—This heavy metal armor gives you 2 extra Defend dice. However, because it is so heavy, you may only roll 1 red die for movement while wearing it. May be combined with the helmet and/or shield. May not be worn by the wizard."},
-    {"name": "Chain Mail", "count": 1, "slot": "armor", "cost": 500, "defendBonus": 1, "diagonal": false, "ranged": false, "thrown": false, "twoHanded": false, "notWith": [], "notFor": ["wizard"], "year": 2021,
-     "text": "Armor—This light metal armor gives you 1 extra Defend die. May be combined with the helmet and/or shield. May not be worn by the wizard."},
-    {"name": "Bracers", "count": 1, "slot": "bracers", "cost": 550, "defendBonus": 1, "diagonal": false, "ranged": false, "thrown": false, "twoHanded": false, "notWith": [], "notFor": [], "year": 2021,
-     "text": "Armor—These hardened leather bracers give you 1 extra Defend die. May be combined with the helmet and/or shield."},
-    {"name": "Potion of Battle", "count": 1, "slot": "misc", "cost": 200, "diagonal": false, "ranged": false, "thrown": false, "twoHanded": false, "notWith": [], "notFor": [], "year": 2021,
-     "text": "If you have a really weak roll of the Attack dice, you may drink this blood-red potion. It allows you 1 reroll of your Attack dice."},
-    {"name": "Potion of Battle", "count": 1, "slot": "misc", "cost": 200, "diagonal": false, "ranged": false, "thrown": false, "twoHanded": false, "notWith": [], "notFor": [], "year": 2022,
-     "text": "If you have a really weak roll of the attack dice, you may drink this blood-red potion. It allows you 1 reroll of your Attack dice."},
-    {"name": "Holy Water", "count": 1, "slot": "misc", "cost": 400, "diagonal": false, "ranged": false, "thrown": false, "twoHanded": false, "notWith": [], "notFor": [], "year": 2021,
-     "text": "You may use the holy water instead of attacking. It kills any undead creature (skeleton, zombie, or mummy). The card is then discarded after use."},
-    {"name": "Potion of Dexterity", "count": 1, "slot": "misc", "cost": 100, "diagonal": false, "ranged": false, "thrown": false, "twoHanded": false, "notWith": [], "notFor": [], "year": 2021,
-     "text": "This sparkling liquid adds 5 movement squares to your next dice roll or guarantees one successful pit jump. If you purchase more than one of these potions, you may use only one potion per turn."},
-    {"name": "Potion of Dexterity", "count": 1, "slot": "misc", "cost": 100, "diagonal": false, "ranged": false, "thrown": false, "twoHanded": false, "notWith": [], "notFor": [], "year": 2022,
-     "text": "This sparkling liquid adds 5 movement squares to your next die roll or guarantees one successful pit jump. If you purchase more than one of these potions, you may use only one potion per turn."},
-    {"name": "Potion of Restoration", "count": 1, "slot": "misc", "cost": 500, "diagonal": false, "ranged": false, "thrown": false, "twoHanded": false, "notWith": [], "notFor": [], "year": 2021,
-     "text": "Drink this brown, frothy liquid to restore 1 lost Body Point and 1 lost Mind Point. It’s refreshing after a tough battle!"},
-    {"name": "Potion of Restoration", "count": 1, "slot": "misc", "cost": 500, "diagonal": false, "ranged": false, "thrown": false, "twoHanded": false, "notWith": [], "notFor": [], "year": 2022,
-     "text": "Drink this brown, frothy liquid to restore 1 lost Body Point and 1 lost Mind Point. It’s refreshing after a tough battle!"},
-    {"name": "Potion of Speed", "count": 1, "slot": "misc", "cost": 200, "diagonal": false, "ranged": false, "thrown": false, "twoHanded": false, "notWith": [], "notFor": [], "year": 2021,
-     "text": "You may drink the potion at any time. It allows you to roll twice as many dice as usual the next time you move. The card is then discarded."},
-    {"name": "Venom Antidote", "count": 1, "slot": "misc", "cost": 300, "diagonal": false, "ranged": false, "thrown": false, "twoHanded": false, "notWith": [], "notFor": [], "year": 2021,
-     "text": "This bubbling brew tastes foul but heals up to 2 Body Points of damage caused by poison needles or poison darts only."},
-    {"name": "Venom Antidote", "count": 1, "slot": "misc", "cost": 300, "diagonal": false, "ranged": false, "thrown": false, "twoHanded": false, "notWith": [], "notFor": [], "year": 2022,
-     "text": "This bubbling brew tastes foul but heals up to 2 Body Points of damage caused by poison needles or poison darts only."},
-    {"name": "Bandolier", "count": 2, "slot": "misc", "cost": 300, "diagonal": false, "ranged": false, "thrown": false, "twoHanded": false, "notWith": [], "notFor": ["barbarian", "dwarf", "elf", "wizard"], "year": 2022,
-     "text": "Counts as a Tool Kit for disarming traps and you are always considered to be armed with a dagger. It can only be used by the Rogue."},
-    {"name": "Reagent Kit", "count": 1, "slot": "misc", "cost": 400, "diagonal": false, "ranged": false, "thrown": false, "twoHanded": false, "notWith": [], "notFor": [], "year": 2023,
-     "text": "A clean, well-crafted set containing scrawling formulas and alchemical tools.\nUse this item as an action to transform one reagent into potion(s) listed on that reagent’s card. You must be standing adjacent to an Alchemist’s Bench to use this item.\nAfter the Reagent Kit has been used 5 times, it is lost."},
-    {"name": "Caltrops", "count": 1, "slot": "misc", "cost": 100, "diagonal": false, "ranged": false, "thrown": false, "twoHanded": false, "notWith": [], "notFor": [], "year": 2023,
-     "text": "Use anytime on your turn, no action required. Place a caltrops tile on any one square you move through. If a creature moves onto a caltrops tile, they roll one combat die. If it lands on a white shield, they may continue their movement. On any other roll result, their movement ends. Remove the tile from the board if a creature ends their turn on it. Once used, the caltrops are lost."},
-    {"name": "Smoke Bomb", "count": 1, "slot": "misc", "cost": 100, "diagonal": false, "ranged": false, "thrown": false, "twoHanded": false, "notWith": [], "notFor": [], "year": 2023,
-     "text": "Use this item anytime during your movement. A thick cloud of colored smoke envelops any one monster adjacent to you. Until that monster’s next turn, all heroes move unseen through the monster’s space.\nOnce used, the smoke bomb is lost."}
+     "text": "Places one hero briefly under the GM's control until shaken off on a 6 on 1d6."},
+    {"name": "Lightning Bolt", "fx": "lightning", "target": "direction", "lineOfSight": false, "power": 2, "ignoresArmor": true, "year": 2021,
+     "text": "A bolt travels in a straight line until hitting a wall or closed door, dealing 2d6 damage (ignores Armor) to every figure in its path."}
   ],
   "artifacts": [
-    {"name": "Borin’s Armor", "slot": "armor", "defendBonus": 2, "notFor": ["wizard"], "questOnly": false, "year": 2021,
-     "text": "Armor—This magical suit of plate mail gives you 2 extra Defend dice. Unlike normal plate mail, this mysterious, ultralight metal armor does not slow down its wearer. May be combined with the helmet and/or shield. May not be used by the wizard."},
-    {"name": "Spirit Blade", "slot": "weapon", "attack": 3, "attackVs": {"undead": 4}, "notFor": ["wizard"], "questOnly": false, "year": 2021,
-     "text": "Weapon—This magical broadsword has an eerie handle of carved bone. When using it, roll 3 Attack dice, or roll 4 if attacking an undead monster (skeleton, zombie, or mummy). May not be used by the wizard."},
-    {"name": "Orc’s Bane", "slot": "weapon", "attack": 2, "twiceVs": "orc", "notFor": ["wizard"], "questOnly": false, "year": 2021,
-     "text": "Weapon—When using this magical shortsword, you roll 2 Attack die. You may attack twice if attacking an orc. May not be used by the wizard."},
-    {"name": "Ring of Return", "slot": "misc", "notFor": [], "questOnly": false, "year": 2021,
-     "text": "When invoked, this magical ring returns all heroes that the ring wearer can see to the starting point of the quest. It can only be used once."},
-    {"name": "Wizard’s Cloak", "slot": "misc", "passive": true, "defendBonus": 1, "notFor": ["barbarian", "dwarf", "elf", "rogue"], "questOnly": false, "year": 2021,
-     "text": "This magical cloak made of shimmery fabric is covered with mystical runes. It can be worn only by the wizard, giving them 1 extra Defend die."},
-    {"name": "Rod of Telekinesis", "slot": "misc", "notFor": [], "questOnly": false, "year": 2021,
-     "text": "Once per quest, you may use this rod to trap a monster within magical force. A trapped monster misses its next turn. The spell can be resisted immediately by the monster rolling 1 red die for each of their Mind Points. If a 6 is rolled, it resists the spell."},
-    {"name": "Wizard’s Staff", "slot": "weapon", "attack": 2, "notFor": ["barbarian", "dwarf", "elf", "rogue"], "questOnly": false, "year": 2021,
-     "text": "This long ancient staff glows with a soft blue light. It can be used only by the wizard, giving them 2 Attack dice and the ability to strike diagonally."},
-    {"name": "Talisman of Lore", "slot": "misc", "passive": true, "notFor": [], "questOnly": false, "year": 2021,
-     "text": "This magical medallion increases your Mind Points by 1 for as long as it is worn."},
-    {"name": "Phantom Blade", "slot": "weapon", "attack": 1, "notFor": [], "questOnly": false, "year": 2021,
-     "text": "Weapon—This ornate dagger gives you 1 Attack die. Once per quest, when you attack with the dagger your target may not defend themself as the weapon passes through their armor."},
-    {"name": "Elixir of Life", "slot": "misc", "notFor": [], "questOnly": false, "year": 2021,
-     "text": "This small bottle of pearly liquid brings a dead hero back to life, restoring all of their Body and Mind Points. This potion can only be used once."},
-    {"name": "Fortune’s Longsword", "slot": "weapon", "attack": 3, "notFor": ["wizard"], "questOnly": false, "year": 2021,
-     "text": "Weapon—This long blade enables you to attack diagonally and gives you 3 Attack dice. Once per quest, the hero may use its power to reroll 1 Attack die. May not be used by the wizard."},
-    {"name": "Wand of Magic", "slot": "misc", "passive": true, "notFor": [], "questOnly": false, "year": 2021,
-     "text": "This magical wand allows a hero to cast two separate and different spells on their turn instead of one single spell."},
-    {"name": "Spell Ring", "slot": "misc", "passive": true, "notFor": [], "questOnly": false, "year": 2021,
-     "text": "This ring enables a hero to cast one spell two times (not simultaneously). At the beginning of a quest, the wearer of this ring must declare which of their spells are stored in the ring."},
-    {"name": "Ring of Fortitude", "slot": "misc", "passive": true, "notFor": [], "questOnly": false, "year": 2021,
-     "text": "This magical ring raises a hero’s Body Points by 1."}
+    {"name": "Borin’s Armor", "slot": "body", "category": "armor", "evasion": 0, "armor": 3, "movement": 0, "notFor": ["wizard"], "questOnly": false, "year": 2021,
+     "text": "Body Armor (Artifact): +3 Armor with no Evasion or Movement penalty. Non-Wizard."},
+    {"name": "Spirit Blade", "slot": "mainHand", "category": "weapon", "twoHanded": false, "accuracy": 2, "power": 2, "powerVs": {"undead": 3}, "notFor": ["wizard"], "questOnly": false, "year": 2021,
+     "text": "1-Hand Weapon (Artifact): +2 Accuracy, +2d6 Power (+3d6 Power against undead). Non-Wizard."},
+    {"name": "Orc’s Bane", "slot": "mainHand", "category": "weapon", "twoHanded": false, "accuracy": 1, "power": 2, "twiceVs": "orc", "notFor": ["wizard"], "questOnly": false, "year": 2021,
+     "text": "1-Hand Weapon (Artifact): +1 Accuracy, +2d6 Power; grants 1 free bonus attack when attacking an Orc. Non-Wizard."},
+    {"name": "Ring of Return", "slot": "consumable", "notFor": [], "questOnly": false, "year": 2021,
+     "text": "Relic (One-time use): Returns all heroes in LoS to the quest stairway."},
+    {"name": "Wizard’s Cloak", "slot": "body", "category": "armor", "evasion": 1, "armor": 1, "movement": 0, "notFor": ["barbarian", "dwarf", "elf"], "questOnly": false, "year": 2021,
+     "text": "Body Armor (Artifact, Wizard only): +1 Evasion, +1 Armor."},
+    {"name": "Rod of Telekinesis", "slot": "consumable", "notFor": [], "questOnly": false, "year": 2021,
+     "text": "Relic (Once per quest): Staggers a monster in LoS, removing 1 Action on its next turn."},
+    {"name": "Wizard’s Staff", "slot": "mainHand", "category": "weapon", "twoHanded": true, "diagonal": true, "accuracy": 2, "power": 2, "notFor": ["barbarian", "dwarf", "elf"], "questOnly": false, "year": 2021,
+     "text": "2-Hand Weapon (Artifact, Wizard only, Diagonal): +2 Accuracy, +2d6 Power."},
+    {"name": "Talisman of Lore", "slot": "accessory", "category": "accessory", "accuracy": 0, "power": 0, "evasion": 1, "armor": 0, "movement": 0, "spellAccuracyBonus": 1, "notFor": [], "questOnly": false, "year": 2021,
+     "text": "Accessory (Artifact): +1 Evasion and +1 Accuracy to spells."},
+    {"name": "Phantom Blade", "slot": "mainHand", "category": "weapon", "twoHanded": false, "accuracy": 2, "power": 1, "notFor": [], "questOnly": false, "year": 2021,
+     "text": "1-Hand Weapon (Artifact): +2 Accuracy, +1d6 Power; once per quest ignores Armor."},
+    {"name": "Elixir of Life", "slot": "consumable", "notFor": [], "questOnly": false, "year": 2021,
+     "text": "Relic (One-time use): Revives a fallen hero at full HP."},
+    {"name": "Fortune’s Longsword", "slot": "mainHand", "category": "weapon", "twoHanded": false, "diagonal": true, "accuracy": 2, "power": 2, "notFor": ["wizard"], "questOnly": false, "year": 2021,
+     "text": "1-Hand Weapon (Artifact, Diagonal): +2 Accuracy, +2d6 Power. Non-Wizard."},
+    {"name": "Wand of Magic", "slot": "accessory", "category": "accessory", "notFor": [], "questOnly": false, "year": 2021,
+     "text": "Accessory (Artifact): Allows casting two different spells in a single turn."},
+    {"name": "Spell Ring", "slot": "accessory", "category": "accessory", "notFor": [], "questOnly": false, "year": 2021,
+     "text": "Accessory (Artifact): Reduces all spell cooldowns by 1 (min 1)."},
+    {"name": "Ring of Fortitude", "slot": "accessory", "category": "accessory", "hpBonus": 2, "notFor": [], "questOnly": false, "year": 2021,
+     "text": "Accessory (Artifact): Grants +2 max HP while equipped."}
   ]
 }

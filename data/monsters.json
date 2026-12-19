@@ -1,14 +1,14 @@
 {
-  "_comment": "Monster stat cards (2021 base game, from Dave's cards; docs/reference/heroquest-gm-reference.md section 7). One entry per monster type: id is the type used in quest maps and game/state (monsters[].t), abbr is the two letters the board draws on the token. tags: rules ask for these instead of fixed lists of ids (undead: Spirit Blade, Holy Water, Water of Healing on undead and similar). Used for monsters that are not in the quest map (wandering monsters, summons) and to check quest files. dread_sorcerer has no card in the base game: the Quest Book uses the Dread sorcerer figure for named characters with their own stats (Balur, Quest 8), and Dave chose Balur's stats as its defaults (10 Dec 2026).",
+  "_comment": "Monster stat cards (docs/GDD.md v1.4 section 8). Quest maps reference monster type by id and inherit these stats unless a named boss specifies explicit overrides. dread_sorcerer carries provisional stats on the GDD scale for boss encounters in adapted quests (e.g. Balur, Witch Lord).",
   "monsters": [
-    {"id": "goblin",        "name": "Goblin",        "abbr": "Go", "move": 10, "attack": 2, "defend": 1, "body": 1, "mind": 1, "tags": []},
-    {"id": "skeleton",      "name": "Skeleton",      "abbr": "Sk", "move": 6,  "attack": 2, "defend": 2, "body": 1, "mind": 0, "tags": ["undead"]},
-    {"id": "zombie",        "name": "Zombie",        "abbr": "Zo", "move": 5,  "attack": 2, "defend": 3, "body": 1, "mind": 0, "tags": ["undead"]},
-    {"id": "orc",           "name": "Orc",           "abbr": "Or", "move": 8,  "attack": 3, "defend": 2, "body": 1, "mind": 2, "tags": ["orc"]},
-    {"id": "abomination",   "name": "Abomination",   "abbr": "Ab", "move": 6,  "attack": 3, "defend": 3, "body": 2, "mind": 3, "tags": []},
-    {"id": "mummy",         "name": "Mummy",         "abbr": "Mu", "move": 4,  "attack": 3, "defend": 4, "body": 2, "mind": 0, "tags": ["undead"]},
-    {"id": "dread_warrior", "name": "Dread Warrior", "abbr": "DW", "move": 7,  "attack": 4, "defend": 4, "body": 3, "mind": 3, "tags": []},
-    {"id": "gargoyle",      "name": "Gargoyle",      "abbr": "Ga", "move": 6,  "attack": 4, "defend": 5, "body": 3, "mind": 4, "tags": []},
-    {"id": "dread_sorcerer", "name": "Dread Sorcerer", "abbr": "DS", "move": 8, "attack": 2, "defend": 5, "body": 3, "mind": 7, "tags": []}
+    {"id": "goblin",         "name": "Goblin",         "abbr": "Go", "hp": 4,  "movement": 8, "accuracy": 2, "power": 1, "evasion": 13, "armor": 0, "tags": []},
+    {"id": "skeleton",       "name": "Skeleton",       "abbr": "Sk", "hp": 4,  "movement": 6, "accuracy": 1, "power": 2, "evasion": 10, "armor": 1, "tags": ["undead"]},
+    {"id": "zombie",         "name": "Zombie",         "abbr": "Zo", "hp": 6,  "movement": 4, "accuracy": 0, "power": 2, "evasion": 8,  "armor": 1, "tags": ["undead"]},
+    {"id": "orc",            "name": "Orc",            "abbr": "Or", "hp": 7,  "movement": 6, "accuracy": 2, "power": 2, "evasion": 11, "armor": 2, "tags": ["orc"]},
+    {"id": "abomination",    "name": "Abomination",    "abbr": "Ab", "hp": 9,  "movement": 6, "accuracy": 3, "power": 3, "evasion": 11, "armor": 2, "tags": []},
+    {"id": "mummy",          "name": "Mummy",          "abbr": "Mu", "hp": 9,  "movement": 4, "accuracy": 2, "power": 3, "evasion": 9,  "armor": 2, "tags": ["undead"]},
+    {"id": "dread_warrior",  "name": "Dread Warrior",  "abbr": "DW", "hp": 11, "movement": 6, "accuracy": 3, "power": 3, "evasion": 11, "armor": 3, "tags": []},
+    {"id": "gargoyle",       "name": "Gargoyle",       "abbr": "Ga", "hp": 15, "movement": 6, "accuracy": 4, "power": 4, "evasion": 10, "armor": 4, "tags": []},
+    {"id": "dread_sorcerer", "name": "Dread Sorcerer", "abbr": "DS", "hp": 12, "movement": 6, "accuracy": 3, "power": 2, "evasion": 11, "armor": 2, "tags": []}
   ]
 }

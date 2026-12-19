@@ -25,9 +25,33 @@ from typing import Any, TypedDict
 Effect = dict[str, Any]
 
 
+class EquipmentSlots(TypedDict, total=False):
+    """The 4 active equipment slots (GDD section 5). 2-Hand mainHand occupies offHand."""
+    mainHand: str | None
+    offHand: str | None
+    body: str | None
+    accessory: str | None
+
+
 class Hero(TypedDict, total=False):
     x: int
     y: int
+    # GDD v1.4 core attributes & state:
+    hp: int
+    maxHp: int
+    movement: int
+    accuracy: int
+    power: int
+    evasion: int
+    armor: int | str | None          # int in GDD v1.4 (mitigation); str | None only in legacy Phase 1-2 callers
+    slots: EquipmentSlots
+    backpack: list[str]
+    cooldowns: dict[str, int]        # spell or ability name -> turns remaining
+    spellSchools: list[str]          # chosen elemental schools for this quest
+    abilities: list[str]             # hero ability names
+    talismanMode: str                # "accuracy" | "power" when Arcane Talisman is equipped
+    thrownWeapons: list[str]         # thrown weapons awaiting out-of-LoS auto-recovery
+    # Legacy HeroQuest fields (retained temporarily during Phases 1-4 migration):
     body: int
     maxBody: int
     mind: int
@@ -39,7 +63,6 @@ class Hero(TypedDict, total=False):
     name: str | None          # the players' name for the hero (issue #98), from the campaign; absent: the type
     weapon: str | None        # the weapon in use
     weapons: list[str]        # every weapon carried
-    armor: str | None         # worn armor, for display ("Helmet, Shield")
     armorPieces: list[str]    # every armor piece worn, as in the campaign (hqgm.rules.equipment.put_on)
     moveDice: int             # plate mail: 1 red die
     diagonal: bool            # a long weapon attacks diagonally
@@ -62,6 +85,17 @@ class Monster(TypedDict, total=False):
     x: int
     y: int
     name: str | None          # a named monster (Verag)
+    # GDD v1.4 core attributes & state:
+    hp: int
+    maxHp: int
+    movement: int
+    accuracy: int
+    power: int
+    evasion: int
+    armor: int | str | None          # int in GDD v1.4 (mitigation); str | None only in legacy Phase 1-2 callers
+    actionsPenalty: int       # reduced actions next GM turn (Tempest, Shield Bash)
+    movePenalty: int          # reduced movement next GM turn (Frost Dart)
+    # Legacy HeroQuest fields (retained temporarily during Phases 1-4 migration):
     body: int
     maxBody: int
     attack: int
@@ -100,6 +134,13 @@ class Ally(TypedDict, total=False):
 class Turn(TypedDict, total=False):
     """The active hero's turn (hqgm.rules.turns.fresh_turn)."""
     hero: str
+    # GDD v1.4 2-action economy:
+    actionsLeft: int          # starts at 2 each turn
+    freeAttacks: int          # bonus free attacks (Heroic Brew, Cleave)
+    freeSteps: int            # free movement squares remaining (Nimble Step)
+    movedThisTurn: bool       # False until hero moves (used by Wizard Arcane Focus)
+    usedTriggered: list[str]  # 0-turn triggered abilities already used this turn ("Cleave", "Nimble Step")
+    # Shared & legacy turn fields:
     moveRoll: int | None
     moveLeft: int
     moved: bool
@@ -221,6 +262,12 @@ class ZargonMemory(TypedDict, total=False):
 class CampaignHero(TypedDict, total=False):
     name: str | None          # the players' name for the hero (issue #98; rules.campaign.name_refusal), or None
     gold: int
+    # GDD v1.4 inventory & loadouts:
+    slots: EquipmentSlots
+    backpack: list[str]
+    talismanMode: str         # "accuracy" | "power"
+    spellSchools: list[str]
+    # Legacy HeroQuest fields (retained temporarily during Phases 1-2 migration):
     items: list[str]
     weapons: list[str]
     weapon: str | None
@@ -276,12 +323,21 @@ class Blocked(TypedDict, total=False):
 
 
 class QuestMonster(TypedDict, total=False):
-    """A monster as the quest places it: the monster type's stats, unless the quest gives its own."""
+    """A monster as the quest places it: inherits data/monsters.json defaults unless overridden here."""
     id: str
     t: str                    # monster type (data/monsters.json)
     x: int
     y: int
     name: str                 # a named character (Verag, Sir Ragnar's jailer)
+    # Optional GDD v1.4 stat overrides (absent = inherit from data/monsters.json):
+    hp: int
+    maxHp: int
+    movement: int
+    accuracy: int
+    power: int
+    evasion: int
+    armor: int | str | None          # int in GDD v1.4 (mitigation); str | None only in legacy Phase 1-2 callers
+    # Legacy HeroQuest stat overrides (if present on old saves):
     body: int
     maxBody: int              # only for a wounded monster that cast Escape: its full Body (body is what is left)
     attack: int

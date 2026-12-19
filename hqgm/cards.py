@@ -23,7 +23,7 @@ from typing import Any
 from . import sets
 
 CARDS_FILE = Path(__file__).resolve().parent.parent / "data" / "cards.json"
-DECKS = ("treasure", "spells", "dreadSpells", "armory", "artifacts")
+DECKS = ("treasure", "spells", "abilities", "dreadSpells", "armory", "artifacts")
 
 
 def in_play(card: dict[str, Any], set_ids: Iterable[str] | None = None) -> bool:
@@ -53,11 +53,16 @@ def norm(name: str) -> str:
 
 
 def find(name: str, deck: str | None = None) -> dict[str, Any] | None:
-    """First card with this name (in ``deck`` if given), apostrophes either way."""
+    """First card with this name (in ``deck`` if given), apostrophes either way.
+    Also matches variant deck names like ``"Gold Coins (15)"`` or ``"Hazard! (pit)"``."""
     key = norm(name)
     for d in ([deck] if deck else DECKS):
         for c in all_cards().get(d, []):
-            if norm(c.get("name", "")) == key:
+            cname = norm(c.get("name", ""))
+            variant = c.get("variant")
+            if variant and norm(f"{cname} ({variant})") == key:
+                return dict(c, deck=d)
+            if cname == key:
                 return dict(c, deck=d)
     return None
 
@@ -77,11 +82,16 @@ def names(deck: str) -> list[str]:
 
 
 def treasure_type(card_name: str) -> str | None:
-    """gold, potion, hazard or wandering_monster. Accepts the deck's "Hazard! (pit)" style names."""
-    c = find(card_name.split(" (")[0], "treasure")
+    """gold, potion, hazard or wandering_monster. Accepts variant deck names like "Hazard! (pit)"."""
+    c = find(card_name, "treasure") or find(card_name.split(" (")[0], "treasure")
     return c.get("type") if c else None
 
 
 def treasure_gold(card_name: str) -> int:
-    c = find(card_name, "treasure")
+    c = find(card_name, "treasure") or find(card_name.split(" (")[0], "treasure")
     return int((c or {}).get("gold") or 0)
+
+
+def abilities_for(hid: str) -> list[dict[str, Any]]:
+    """All starter ability cards belonging to hero ``hid``."""
+    return [dict(c, deck="abilities") for c in all_cards().get("abilities", []) if c.get("hero") == hid]

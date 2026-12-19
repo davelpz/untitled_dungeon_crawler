@@ -450,189 +450,104 @@
    "id": "or1",
    "t": "orc",
    "x": 5,
-   "y": 4,
-   "move": 8,
-   "attack": 3,
-   "defend": 2,
-   "body": 1,
-   "mind": 2
+   "y": 4
   },
   {
    "id": "or2",
    "t": "orc",
    "x": 7,
-   "y": 4,
-   "move": 8,
-   "attack": 3,
-   "defend": 2,
-   "body": 1,
-   "mind": 2
+   "y": 4
   },
   {
    "id": "or3",
    "t": "orc",
    "x": 6,
-   "y": 5,
-   "move": 8,
-   "attack": 3,
-   "defend": 2,
-   "body": 1,
-   "mind": 2
+   "y": 5
   },
   {
    "id": "zo1",
    "t": "zombie",
    "x": 11,
-   "y": 7,
-   "move": 5,
-   "attack": 2,
-   "defend": 3,
-   "body": 1,
-   "mind": 0
+   "y": 7
   },
   {
    "id": "sk1",
    "t": "skeleton",
    "x": 14,
-   "y": 7,
-   "move": 6,
-   "attack": 2,
-   "defend": 2,
-   "body": 1,
-   "mind": 0
+   "y": 7
   },
   {
    "id": "sk2",
    "t": "skeleton",
    "x": 15,
-   "y": 8,
-   "move": 6,
-   "attack": 2,
-   "defend": 2,
-   "body": 1,
-   "mind": 0
+   "y": 8
   },
   {
    "id": "zo2",
    "t": "zombie",
    "x": 15,
-   "y": 9,
-   "move": 5,
-   "attack": 2,
-   "defend": 3,
-   "body": 1,
-   "mind": 0
+   "y": 9
   },
   {
    "id": "mu1",
    "t": "mummy",
    "x": 11,
-   "y": 10,
-   "move": 4,
-   "attack": 3,
-   "defend": 4,
-   "body": 2,
-   "mind": 0
+   "y": 10
   },
   {
    "id": "mu2",
    "t": "mummy",
    "x": 23,
-   "y": 0,
-   "move": 4,
-   "attack": 3,
-   "defend": 4,
-   "body": 2,
-   "mind": 0
+   "y": 0
   },
   {
    "id": "mu3",
    "t": "mummy",
    "x": 20,
-   "y": 9,
-   "move": 4,
-   "attack": 3,
-   "defend": 4,
-   "body": 2,
-   "mind": 0
+   "y": 9
   },
   {
    "id": "ga1",
    "t": "gargoyle",
    "x": 4,
    "y": 12,
-   "move": 6,
-   "attack": 4,
-   "defend": 5,
-   "body": 3,
-   "mind": 4,
    "statue": "asleep"
   },
   {
    "id": "zo3",
    "t": "zombie",
    "x": 7,
-   "y": 12,
-   "move": 5,
-   "attack": 2,
-   "defend": 3,
-   "body": 1,
-   "mind": 0
+   "y": 12
   },
   {
    "id": "sk3",
    "t": "skeleton",
    "x": 9,
-   "y": 12,
-   "move": 6,
-   "attack": 2,
-   "defend": 2,
-   "body": 1,
-   "mind": 0
+   "y": 12
   },
   {
    "id": "sk4",
    "t": "skeleton",
    "x": 4,
-   "y": 15,
-   "move": 6,
-   "attack": 2,
-   "defend": 2,
-   "body": 1,
-   "mind": 0
+   "y": 15
   },
   {
    "id": "sk5",
    "t": "skeleton",
    "x": 1,
-   "y": 16,
-   "move": 6,
-   "attack": 2,
-   "defend": 2,
-   "body": 1,
-   "mind": 0
+   "y": 16
   },
   {
    "id": "sk6",
    "t": "skeleton",
    "x": 2,
-   "y": 17,
-   "move": 6,
-   "attack": 2,
-   "defend": 2,
-   "body": 1,
-   "mind": 0
+   "y": 17
   },
   {
    "id": "zo4",
    "t": "zombie",
    "x": 8,
-   "y": 18,
-   "move": 5,
-   "attack": 2,
-   "defend": 3,
-   "body": 1,
-   "mind": 0
+   "y": 18
   }
  ],
  "letters": {
@@ -709,7 +624,16 @@
     {
      "do": "moveFurniture",
      "furniture": "f1",
-     "to": [[4, 8], [4, 6]]
+     "to": [
+      [
+       4,
+       8
+      ],
+      [
+       4,
+       6
+      ]
+     ]
     },
     {
      "do": "revealSecretDoor",

@@ -449,255 +449,140 @@
    "id": "dw1",
    "t": "dread_warrior",
    "x": 14,
-   "y": 9,
-   "move": 7,
-   "attack": 4,
-   "defend": 4,
-   "body": 3,
-   "mind": 3
+   "y": 9
   },
   {
    "id": "dw2",
    "t": "dread_warrior",
    "x": 2,
-   "y": 11,
-   "move": 7,
-   "attack": 4,
-   "defend": 4,
-   "body": 3,
-   "mind": 3
+   "y": 11
   },
   {
    "id": "dw3",
    "t": "dread_warrior",
    "x": 18,
-   "y": 11,
-   "move": 7,
-   "attack": 4,
-   "defend": 4,
-   "body": 3,
-   "mind": 3
+   "y": 11
   },
   {
    "id": "dw4",
    "t": "dread_warrior",
    "x": 19,
-   "y": 15,
-   "move": 7,
-   "attack": 4,
-   "defend": 4,
-   "body": 3,
-   "mind": 3
+   "y": 15
   },
   {
    "id": "ga1",
    "t": "gargoyle",
    "x": 5,
    "y": 12,
-   "move": 6,
-   "attack": 4,
-   "defend": 5,
-   "body": 3,
-   "mind": 4,
    "statue": "asleep"
   },
   {
    "id": "ab1",
    "t": "abomination",
    "x": 3,
-   "y": 7,
-   "move": 6,
-   "attack": 3,
-   "defend": 3,
-   "body": 2,
-   "mind": 3
+   "y": 7
   },
   {
    "id": "ab2",
    "t": "abomination",
    "x": 7,
-   "y": 6,
-   "move": 6,
-   "attack": 3,
-   "defend": 3,
-   "body": 2,
-   "mind": 3
+   "y": 6
   },
   {
    "id": "or1",
    "t": "orc",
    "x": 10,
-   "y": 3,
-   "move": 8,
-   "attack": 3,
-   "defend": 2,
-   "body": 1,
-   "mind": 2
+   "y": 3
   },
   {
    "id": "or2",
    "t": "orc",
    "x": 14,
-   "y": 8,
-   "move": 8,
-   "attack": 3,
-   "defend": 2,
-   "body": 1,
-   "mind": 2
+   "y": 8
   },
   {
    "id": "or3",
    "t": "orc",
    "x": 14,
-   "y": 10,
-   "move": 8,
-   "attack": 3,
-   "defend": 2,
-   "body": 1,
-   "mind": 2
+   "y": 10
   },
   {
    "id": "or4",
    "t": "orc",
    "x": 11,
-   "y": 16,
-   "move": 8,
-   "attack": 3,
-   "defend": 2,
-   "body": 1,
-   "mind": 2
+   "y": 16
   },
   {
    "id": "or5",
    "t": "orc",
    "x": 20,
-   "y": 16,
-   "move": 8,
-   "attack": 3,
-   "defend": 2,
-   "body": 1,
-   "mind": 2
+   "y": 16
   },
   {
    "id": "or6",
    "t": "orc",
    "x": 22,
-   "y": 15,
-   "move": 8,
-   "attack": 3,
-   "defend": 2,
-   "body": 1,
-   "mind": 2
+   "y": 15
   },
   {
    "id": "or7",
    "t": "orc",
    "x": 23,
-   "y": 16,
-   "move": 8,
-   "attack": 3,
-   "defend": 2,
-   "body": 1,
-   "mind": 2
+   "y": 16
   },
   {
    "id": "go1",
    "t": "goblin",
    "x": 13,
-   "y": 7,
-   "move": 10,
-   "attack": 2,
-   "defend": 1,
-   "body": 1,
-   "mind": 1
+   "y": 7
   },
   {
    "id": "go2",
    "t": "goblin",
    "x": 14,
-   "y": 11,
-   "move": 10,
-   "attack": 2,
-   "defend": 1,
-   "body": 1,
-   "mind": 1
+   "y": 11
   },
   {
    "id": "go3",
    "t": "goblin",
    "x": 6,
-   "y": 15,
-   "move": 10,
-   "attack": 2,
-   "defend": 1,
-   "body": 1,
-   "mind": 1
+   "y": 15
   },
   {
    "id": "go4",
    "t": "goblin",
    "x": 7,
-   "y": 15,
-   "move": 10,
-   "attack": 2,
-   "defend": 1,
-   "body": 1,
-   "mind": 1
+   "y": 15
   },
   {
    "id": "go5",
    "t": "goblin",
    "x": 10,
-   "y": 15,
-   "move": 10,
-   "attack": 2,
-   "defend": 1,
-   "body": 1,
-   "mind": 1
+   "y": 15
   },
   {
    "id": "go6",
    "t": "goblin",
    "x": 10,
-   "y": 16,
-   "move": 10,
-   "attack": 2,
-   "defend": 1,
-   "body": 1,
-   "mind": 1
+   "y": 16
   },
   {
    "id": "go7",
    "t": "goblin",
    "x": 10,
-   "y": 17,
-   "move": 10,
-   "attack": 2,
-   "defend": 1,
-   "body": 1,
-   "mind": 1
+   "y": 17
   },
   {
    "id": "go8",
    "t": "goblin",
    "x": 12,
-   "y": 17,
-   "move": 10,
-   "attack": 2,
-   "defend": 1,
-   "body": 1,
-   "mind": 1
+   "y": 17
   },
   {
    "id": "go9",
    "t": "goblin",
    "x": 13,
-   "y": 17,
-   "move": 10,
-   "attack": 2,
-   "defend": 1,
-   "body": 1,
-   "mind": 1
+   "y": 17
   }
  ],
  "letters": {
@@ -720,7 +605,7 @@
    "once": true,
    "gold": 0,
    "items": [
-    "Shield"
+    "Buckler"
    ],
    "text": "This is the armory. Among the racks you find a shield exactly like the one sold in the armory. All the other weapons here are unusable."
   },
