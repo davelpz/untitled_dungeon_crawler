@@ -33,11 +33,11 @@ from . import effects as fx_
 from .brief import Wish
 from .figures import ORTHOGONAL, ally_squares, blocked_squares, can_see, hero_squares, living_allies
 from .geometry import can_melee, step_edge_blocks
-from .movement import attack_options, monster_reach
+from .movement import attack_options, monster_move_speed, monster_reach
 from .reveal import explored
 from .schema import GameState, Monster, Quest
 from .spells import cast_dread_spell
-from .zargon import TurnInPlay, begin_turn, spells_left
+from .zargon import TurnInPlay, begin_turn, monster_action_budget, spells_left
 
 FAR = 10_000        # farther than any walk on the board: a monster that cannot get to a hero
 
@@ -69,10 +69,12 @@ def play_turn(state: GameState, quest: Quest, fx: dict[str, Any], favour: str | 
 
 def decide(state: GameState, quest: Quest, mid: str, favour: str | None = None,
            blockers: set[str] | None = None, wish: Wish | None = None) -> dict[str, Any] | None:
-    """What monster ``mid`` does now, as one zargon_turn action, or None to stay where it is. ``wish``: a spell
-    wished for this monster."""
+    """What monster ``mid`` does on its GM turn (GDD section 3.2: 2 Actions, max 1 Attack; 1 Action if staggered)."""
     m = state["monsters"][mid]
-    has_cast = m.get("castRound") == state.get("round")      # a spell takes the place of the attack
+    budget = monster_action_budget(state, m)
+    if budget <= 0:
+        return None
+    has_cast = m.get("castRound") == state.get("round")
     waiting = spells_left(state, mid)
     if waiting and not has_cast:
         spell = None
@@ -81,15 +83,25 @@ def decide(state: GameState, quest: Quest, mid: str, favour: str | None = None,
         spell = spell or _pick_spell(state, quest, mid, m, waiting, favour)
         if spell:
             return {"monster": mid, "cast": spell}
-    reach = monster_reach(state, quest, mid, blockers)
+
+    speed = monster_move_speed(m)
+    reach = monster_reach(state, quest, mid, blockers, max_steps=speed)
     if not has_cast:
         options = [o for o in attack_options(state, quest, mid, reach) if not fx_.stone_block(state, o["hero"])]
-        if options:                                          # weakest first (movement.attack_options)
+        if budget == 1:
+            # Staggered (1 Action): may only Attack if already adjacent (0 steps).
+            options = [o for o in options if o["steps"] == 0]
+        if options:
             pick = next((o for o in options if o["hero"] == favour), options[0])
-            return {"monster": mid, "to": pick["from"], "attack": pick["hero"]}
+            action: dict[str, Any] = {"monster": mid, "attack": pick["hero"]}
+            if pick["steps"] > 0:
+                action["to"] = pick["from"]
+            return action
     if waiting:
-        return None                                          # a spellcaster lets the heroes come to it
-    to = _advance(state, quest, m, reach, favour, blockers)
+        return None
+    # No hero in attack range: advance (2 Move actions if not staggered, 1 Move action if staggered).
+    advance_reach = monster_reach(state, quest, mid, blockers, max_steps=speed * budget)
+    to = _advance(state, quest, m, advance_reach, favour, blockers)
     return {"monster": mid, "to": to} if to else None
 
 
@@ -176,7 +188,9 @@ def _flee(turn: TurnInPlay, mid: str, m: Monster) -> list[Any] | None:
     doors = state.get("doors") or {}
     cornered = any(h.get("alive", True) and can_melee(doors, m["x"], m["y"], h["x"], h["y"])
                    for h in state["heroes"].values())
-    if m["body"] >= m.get("maxBody", m["body"]) and not cornered:
+    cur_hp = int(m["hp"]) if "hp" in m else int(m.get("body") or 0)
+    max_hp = int(m["maxHp"]) if "maxHp" in m else int(m.get("maxBody") or cur_hp)
+    if cur_hp >= max_hp and not cornered:
         return None
     out = cast_dread_spell(state, quest, mid, spell, None, turn.fx, in_turn=True, set_ids=turn.set_ids)
     moved: list[Any] | None = out.pop("questMonsters", None)     # None: no free square to flee to, nothing changed
@@ -193,8 +207,8 @@ def _pick_spell(state: GameState, quest: Quest, mid: str, m: Monster, names: lis
     """The first spell in ``names`` (the order the quest lists them) worth casting now, as zargon_turn's ``cast``."""
     seen = [hid for hid, h in state["heroes"].items()
             if h.get("alive", True) and not fx_.stone_block(state, hid)
-            and can_see(state, quest, (m["x"], m["y"]), (h["x"], h["y"]))]
-    seen.sort(key=lambda hid: (hid != favour, state["heroes"][hid]["body"], hid))      # the grudge, then the weakest
+            and can_see(state, quest, (m["x"], m["y"]), (h["x"], h["y"]), viewer_side="monster")]
+    seen.sort(key=lambda hid: (hid != favour, int(state["heroes"][hid].get("hp") or 0), hid))
     for name in names:
         card = cards.find(name, "dreadSpells") or {}
         if card.get("flees"):

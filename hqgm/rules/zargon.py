@@ -22,10 +22,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, cast
 
-from .. import dice
 from ..board import cell_key, in_bounds, reg
 from ..roster import is_monster_type, monster_name, monster_types, new_monster
-from . import Illegal, events
+from . import Illegal, combat, events
 from . import effects as fx_
 from .allies import summary_lines
 from .allies import target as ally_target
@@ -33,18 +32,25 @@ from .ask import answers_questions, waiting_question
 from .ending import ends_alone
 from .figures import The, blocked_squares, full_label, hero_name, label, mref, occupied, the
 from .geometry import can_melee
-from .movement import attack_options, doorway_squares, monster_reach, monster_route
+from .movement import attack_options, doorway_squares, monster_move_speed, monster_reach, monster_route
 from .options import death_saves
 from .reveal import explored, find_secret_door, log, speak
 from .schema import GameState, Monster, Quest
 from .spells import cast_dread_spell
-from .traps import in_pit, monster_dice
+from .traps import in_pit
 from .turns import settle
 
 
 def _skips(state: GameState, m: Monster) -> bool:
-    """Tempest and the like: ``skipRound`` equal to the current round means the monster does nothing."""
+    """``skipRound`` equal to the current round means the monster does nothing."""
     return m.get("skipRound") is not None and m.get("skipRound") == state.get("round")
+
+
+def monster_action_budget(state: GameState, m: Monster) -> int:
+    """How many Actions monster ``m`` has this GM turn (GDD section 3.2: 2 normally, -1 per stagger)."""
+    if _skips(state, m) or m.get("statue") == "asleep":
+        return 0
+    return max(0, 2 - int(m.get("actionsPenalty") or 0))
 
 
 # ----- looking -----
@@ -83,13 +89,21 @@ def monster_options(state: GameState, quest: Quest, mid: str) -> dict[str, Any]:
     if not m:
         on_board = ", ".join(state.get("monsters") or {}) or "none"
         raise Illegal(f"No monster {mid!r} on the board. Monsters on the board: {on_board}.")
+    speed = monster_move_speed(m)
+    budget = monster_action_budget(state, m)
     reach = monster_reach(state, quest, mid)
     squares = sorted(([int(k.split(',')[0]), int(k.split(',')[1]), d] for k, d in reach.items()),
                      key=lambda t: (t[2], t[0], t[1]))
+    attacks = attack_options(state, quest, mid, reach)
+    if budget == 1:
+        attacks = [o for o in attacks if o["steps"] == 0]
+    elif budget == 0:
+        attacks = []
     return {
-        "monster": mid, "name": monster_name(m), "at": [m["x"], m["y"]], "move": m["move"],
-        "skipsThisTurn": _skips(state, m),
-        "attacks": attack_options(state, quest, mid, reach),
+        "monster": mid, "name": monster_name(m), "at": [m["x"], m["y"]],
+        "movement": speed, "move": speed, "actions": budget,
+        "skipsThisTurn": budget == 0,
+        "attacks": attacks,
         "doorways": doorway_squares(state, reach),
         "reachable": [[x, y, d] for x, y, d in squares],
     }
@@ -122,27 +136,28 @@ def situation(state: GameState, quest: Quest) -> dict[str, Any]:
     }
 
 
-# What situation copies from a hero when it is set: rolls and powers Claude rules on.
-_HERO_EXTRAS = ("bonusAttack", "rockSkin", "armor", "effects", "spellRing", "carrying", "mineGold")
+_HERO_EXTRAS = ("slots", "cooldowns", "effects", "carrying", "mineGold")
 
 
 def _hero_view(state: GameState, hid: str) -> dict[str, Any]:
-    """One hero for situation: where they are, their stats, and what is on them only when it is there."""
+    """One hero for situation: position, GDD v1.4 attributes, and active state."""
     h = state["heroes"][hid]
-    e: dict[str, Any] = {"id": hid, "at": [h["x"], h["y"]], "body": h["body"], "maxBody": h["maxBody"], "mind": h["mind"],
-                         "attack": h["attack"], "defend": h["defend"], "alive": h.get("alive", True),
-                         "gold": h.get("gold", 0)}
+    hp = int(h["hp"]) if "hp" in h else int(h.get("body") or 0)
+    max_hp = int(h["maxHp"]) if "maxHp" in h else int(h.get("maxBody") or hp)
+    e: dict[str, Any] = {
+        "id": hid, "at": [h["x"], h["y"]], "hp": hp, "maxHp": max_hp,
+        "movement": int(h.get("movement") or 6), "accuracy": int(h.get("accuracy") or 0),
+        "power": int(h.get("power") or 1), "evasion": int(h.get("evasion") or 10),
+        "armor": int(h.get("armor") or 0), "alive": h.get("alive", True), "gold": h.get("gold", 0),
+    }
     if h.get("escaped"):
-        e["escaped"] = True                 # left by the stairs (escape quests): off the board, not fallen
+        e["escaped"] = True
     if hero_name(hid, state):
-        e["name"] = hero_name(hid, state)   # the players' name for them (issue #98); "id" stays the type
+        e["name"] = hero_name(hid, state)
     hd = cast(dict[str, Any], h)
     e.update({k: hd[k] for k in _HERO_EXTRAS if hd.get(k)})
     if h.get("alive", True) and in_pit(state, h["x"], h["y"]):
-        e["inPit"] = True                   # one fewer combat die to attack and defend
-    used = (state.get("spellsUsed") or {}).get(hid)
-    if used:
-        e["spellsUsed"] = used
+        e["inPit"] = True
     items = (state.get("items") or {}).get(hid)
     if items:
         e["items"] = items
@@ -150,23 +165,33 @@ def _hero_view(state: GameState, hid: str) -> dict[str, Any]:
 
 
 def _monster_view(state: GameState, quest: Quest, mid: str, blockers: Any) -> dict[str, Any]:
-    """One monster for situation: its stats, whom it can attack from where, and what Claude must know to play it."""
+    """One monster for situation: its GDD v1.4 stats, actions budget, and whom it can attack."""
     m = state["monsters"][mid]
+    hp = int(m["hp"]) if "hp" in m else int(m.get("body") or 0)
+    max_hp = int(m["maxHp"]) if "maxHp" in m else int(m.get("maxBody") or hp)
+    speed = monster_move_speed(m)
+    budget = monster_action_budget(state, m)
     reach = monster_reach(state, quest, mid, blockers)
+    atk_opts = attack_options(state, quest, mid, reach)
+    if budget == 1:
+        atk_opts = [o for o in atk_opts if o["steps"] == 0]
+    elif budget == 0:
+        atk_opts = []
     e: dict[str, Any] = {
-        "id": mid, "name": monster_name(m), "t": m["t"], "at": [m["x"], m["y"]], "body": m["body"],
-        "maxBody": m.get("maxBody", m["body"]), "move": m["move"], "attack": m["attack"], "defend": m["defend"],
-        "canAttack": [{"hero": o["hero"], "from": o["from"], "steps": o["steps"]}
-                      for o in attack_options(state, quest, mid, reach)]}
-    if _skips(state, m):
+        "id": mid, "name": monster_name(m), "t": m["t"], "at": [m["x"], m["y"]],
+        "hp": hp, "maxHp": max_hp, "movement": speed, "actions": budget,
+        "accuracy": int(m.get("accuracy") or 0), "power": int(m.get("power") or 1),
+        "evasion": int(m.get("evasion") or 10), "armor": int(m.get("armor") or 0),
+        "canAttack": [{"hero": o["hero"], "from": o["from"], "steps": o["steps"]} for o in atk_opts],
+    }
+    if budget == 0:
         e["skipsThisTurn"] = True
+    if m.get("actionsPenalty"):
+        e["staggered"] = True
     if m.get("effects"):
         e["effects"] = m["effects"]
     if (state.get("dreadUsed") or {}).get(mid):
         e["dreadUsed"] = state["dreadUsed"][mid]
-    # A quest monster's own spells and powers (Balur, Grak, the Witch Lord): what it can still cast, what
-    # cannot harm it, and its quest note, so Claude plays it as the Quest Book means without having to
-    # remember the quest map (Quest 8 playtest, 10 Dec 2026: Balur never cast a spell, Escape included).
     left = spells_left(state, mid)
     if left:
         e["spellsLeft"] = left
@@ -190,7 +215,8 @@ def _request_view(state: GameState, quest: Quest, r: Any) -> dict[str, Any]:
 
 
 def _hero_line(state: GameState, hv: dict[str, Any]) -> str:
-    return (f"{full_label(hv['id'], state)} at {hv['at'][0]},{hv['at'][1]}: Body {hv['body']}/{hv['maxBody']}"
+    return (f"{full_label(hv['id'], state)} at {hv['at'][0]},{hv['at'][1]}: HP {hv['hp']}/{hv['maxHp']}, "
+            f"Eva {hv['evasion']}, Arm {hv['armor']}"
             + ("" if hv["alive"] else " (escaped: off the board, not fallen)" if hv.get("escaped") else " (fallen)")
             + (" IN A PIT" if hv.get("inPit") else "")
             + (f" [{', '.join(x['src'] + ' (' + x['kind'] + ')' for x in hv['effects'])}]" if hv.get("effects") else ""))
@@ -199,8 +225,10 @@ def _hero_line(state: GameState, hv: dict[str, Any]) -> str:
 def _monster_line(state: GameState, mv: dict[str, Any]) -> str:
     opts = "; ".join(f"can attack {o['hero'] if o.get('ally') else label(o['hero'], state)} "
                      f"from {o['from'][0]},{o['from'][1]} ({o['steps']} steps)" for o in mv["canAttack"])
-    return (f"{mv['name']} ({mv['id']}) at {mv['at'][0]},{mv['at'][1]}: Body {mv['body']}, Move {mv['move']}, "
-            f"Attack {mv['attack']}" + (" SKIPS THIS TURN" if mv.get("skipsThisTurn") else "")
+    stagger = " STAGGERED (1 Action)" if mv.get("staggered") else ""
+    return (f"{mv['name']} ({mv['id']}) at {mv['at'][0]},{mv['at'][1]}: HP {mv['hp']}/{mv['maxHp']}, "
+            f"Move {mv['movement']}, Acc +{mv['accuracy']}, Power {mv['power']}d6, Eva {mv['evasion']}, Arm {mv['armor']}"
+            + (" SKIPS THIS TURN" if mv.get("skipsThisTurn") else stagger)
             + (f". {opts}" if opts else ". No hero in reach.")
             + (f" Dread spells left: {', '.join(mv['spellsLeft'])} (cast_spell before zargon_turn)."
                if mv.get("spellsLeft") else "")
@@ -338,30 +366,31 @@ def begin_turn(state: GameState, quest: Quest, fx: dict[str, Any], set_ids: list
 
 @dataclass
 class TurnInPlay:
-    """Zargon's turn in progress (:func:`begin_turn`): what it collects while the monsters act one by one."""
+    """GM's turn in progress (:func:`begin_turn`): enforces 2 Actions per monster (max 1 Attack) and
+    resolves d20+d6 attacks immediately against passive Evasion and Armor."""
 
     state: GameState
     quest: Quest
     fx: dict[str, Any]
     blockers: set[str]
-    asleep: set[str]                                              # the monsters that did not wake this turn
-    seen: set[str] = field(default_factory=set)                   # the monsters that acted already
-    events: list[dict[str, Any]] = field(default_factory=list)    # the board's animations, in order
-    pending: list[dict[str, Any]] = field(default_factory=list)   # defenses the heroes roll
-    results: list[dict[str, Any]] = field(default_factory=list)   # the summary for Claude
-    last_roll: list[str] | None = None
-    set_ids: list[str] | None = None                              # the campaign's game sets (issue #155)
+    asleep: set[str]
+    seen: set[str] = field(default_factory=set)
+    events: list[dict[str, Any]] = field(default_factory=list)
+    results: list[dict[str, Any]] = field(default_factory=list)
+    attack_lines: list[str] = field(default_factory=list)
+    last_dice: dict[str, Any] | None = None
+    set_ids: list[str] | None = None
 
     def can_act(self, mid: str) -> bool:
-        """May this monster do anything this turn (awake, not missing the turn, not still a statue)? The same
-        conditions :func:`_check_may_act` refuses on, for a caller that picks the actions itself."""
         m = self.state["monsters"][mid]
-        return mid not in self.asleep and not _skips(self.state, m) and m.get("statue") != "asleep"
+        return mid not in self.asleep and monster_action_budget(self.state, m) > 0
 
     def act(self, a: Any) -> None:
-        """One monster's action: checked, then its move, its Dread spell and its attack, in that order."""
+        """One monster's turn (GDD section 3.2): up to 2 Actions (1 if staggered), max 1 Attack.
+        Supports Move+Attack (``to`` + ``attack``), Attack+Move (``attack`` + ``afterTo``),
+        Move+Move (``to`` up to 2*movement with no attack/cast), or Move+Cast."""
         state = self.state
-        n = len(self.seen) + 1                     # every action that gets through adds one monster to ``seen``
+        n = len(self.seen) + 1
         where = f"action {n}"
         mid = a.get("monster") if isinstance(a, dict) else None
         m = (state.get("monsters") or {}).get(str(mid))
@@ -372,31 +401,46 @@ class TurnInPlay:
             raise Illegal(f"{where}: {mid} already acted this turn.")
         self.seen.add(mid)
         where = f"action {n} ({monster_name(m)} {mid})"
-        to, target, spell = a.get("to"), a.get("attack"), a.get("cast")
-        _check_may_act(state, m, mid in self.asleep, to, target, spell, where)
-        steps = self.move(mid, m, to, where) if to is not None and list(to) != [m["x"], m["y"]] else 0
+        to, after_to, target, spell = a.get("to"), a.get("afterTo"), a.get("attack"), a.get("cast")
+        budget = monster_action_budget(state, m)
+        _check_may_act(state, m, mid in self.asleep, to, after_to, target, spell, budget, where)
+
+        speed = monster_move_speed(m)
+        moving_before = to is not None and list(to) != [m["x"], m["y"]]
+        moving_after = after_to is not None
+        actions_used = (1 if (target or spell) else 0) + (1 if moving_after else 0)
+        max_before = speed * 2 if (moving_before and actions_used == 0 and budget >= 2) else speed
+
+        steps = self.move(mid, m, to, where, max_steps=max_before) if moving_before else 0
+        move_actions = 0 if steps == 0 else (2 if steps > speed else 1)
+        if move_actions + actions_used > budget:
+            raise Illegal(f"{where}: only has {budget} Action{'s' if budget != 1 else ''} this turn.")
+
         res: dict[str, Any] = {"monster": mid, "to": [m["x"], m["y"]], "steps": steps}
-        if m.get("statue") == "awake" and (steps or target or spell):
-            del m["statue"]       # it has moved or attacked: from now on it can be harmed (Quests 5 and 11)
+        if m.get("statue") == "awake" and (steps or target or spell or moving_after):
+            del m["statue"]
         if spell:
             res["cast"] = self.cast(mid, spell, where)
         if target:
             res.update(self.attack(mid, m, target, where))
+        if moving_after and list(after_to) != [m["x"], m["y"]]:
+            after_steps = self.move(mid, m, after_to, where, max_steps=speed)
+            res["afterTo"] = [m["x"], m["y"]]
+            res["steps"] = steps + after_steps
         self.results.append(res)
 
-    def move(self, mid: str, m: Monster, to: Any, where: str) -> int:
-        """Move ``m`` to ``to`` if it can reach it this turn. Returns the squares it went."""
+    def move(self, mid: str, m: Monster, to: Any, where: str, *, max_steps: int | None = None) -> int:
+        """Move ``m`` to ``to`` within ``max_steps`` (default: 1 Move action). Returns squares moved."""
         state, quest = self.state, self.quest
         if not (isinstance(to, (list, tuple)) and len(to) == 2):
             raise Illegal(f'{where}: "to" must be [x, y].')
-        reach = monster_reach(state, quest, mid, self.blockers)
+        limit = monster_move_speed(m) if max_steps is None else max_steps
+        reach = monster_reach(state, quest, mid, self.blockers, max_steps=limit)
         k = cell_key(int(to[0]), int(to[1]))
         if k not in reach:
-            raise Illegal(f"{where}: cannot reach {to[0]},{to[1]} with Move {m['move']} (walls, closed doors, "
-                          f"furniture and figures block). Call monster_options('{mid}') for the squares it can reach.")
-        # The way it went, for the board to animate (3D board, phase 5). Only over squares the heroes have
-        # explored, so the route gives nothing of the hidden map away; otherwise the board just hops it.
-        route = monster_route(state, quest, mid, (int(to[0]), int(to[1])), self.blockers)
+            raise Illegal(f"{where}: cannot reach {to[0]},{to[1]} within {limit} squares (walls, closed doors, "
+                          f"furniture and figures block). Call monster_options('{mid}') for reachable squares.")
+        route = monster_route(state, quest, mid, (int(to[0]), int(to[1])), self.blockers, max_steps=limit)
         known = explored(state)
         move_ev: dict[str, Any] = {"type": "move", "a": mref(m)}
         if route and (known is None or all(cell_key(x, y) in known for x, y in route)):
@@ -407,8 +451,6 @@ class TurnInPlay:
         return reach[k]
 
     def cast(self, mid: str, spell: Any, where: str) -> dict[str, Any]:
-        """A Dread spell after the move (rulebook p.20: move then act). Casting first is cast_spell before
-        zargon_turn."""
         if not isinstance(spell, dict) or not spell.get("spell"):
             raise Illegal(f'{where}: "cast" must be like {{"spell": "Fear", "target": "elf"}}.')
         out = cast_dread_spell(self.state, self.quest, mid, spell["spell"], spell.get("target"), self.fx,
@@ -420,12 +462,11 @@ class TurnInPlay:
             raise Illegal(f"{where}: cast Escape with cast_spell, not inside zargon_turn.")
         ev = out.pop("fxEvent", None)
         if ev:
-            self.events.append(ev)            # the spell's animation, after this monster's move (spells._spell_event)
+            self.events.append(ev)
         return out
 
     def attack(self, mid: str, m: Monster, target: str, where: str) -> dict[str, Any]:
-        """``m`` attacks a hero or ally next to it. The dice are rolled now; a hit queues a defense roll for
-        the players (``pending``). Returns what goes into this monster's result."""
+        """``m`` attacks an adjacent hero or ally immediately (d20+d6 vs passive Evasion & Armor)."""
         state = self.state
         ally = ally_target(state, target)
         h = state["heroes"].get(target) or ally
@@ -438,63 +479,67 @@ class TurnInPlay:
         if not can_melee(state.get("doors") or {}, m["x"], m["y"], h["x"], h["y"]):
             raise Illegal(f"{where}: {h['name'] if ally else the(target, state)} at {h['x']},{h['y']} is not next to "
                           f"{m['x']},{m['y']} (or a wall or closed door is between them).")
-        dread = 1 if fx_.has(h, "dreadlights") else 0                    # Dreadlights: +1 die
-        roll = dice.roll_combat(monster_dice(state, m, m["attack"]) + dread)
-        hits = sum(1 for f in roll if f == "skull")
-        self.last_roll = roll
-        d = {"k": "a", "id": target, "name": ally["name"], "x": h["x"], "y": h["y"]} if ally \
-            else {"k": "h", "id": target, "x": h["x"], "y": h["y"]}
-        ev = {"type": "mattack", "a": mref(m), "d": d, "atk": roll, "hits": hits}
-        if hits:
-            pid = f"{self.fx['id']}_{len(self.pending) + 1}"
-            self.pending.append({"id": pid, "mid": mid, "hero": target, "hits": hits} | ({"ally": True} if ally else {}))
-            ev["pid"] = pid
+        res, ev, line = combat.resolve_monster_attack(state, mid, target, is_ally=bool(ally))
         self.events.append(ev)
-        return {"attack": target, "roll": roll, "skulls": hits}
+        self.attack_lines.append(line)
+        self.last_dice = {
+            "label": f"{monster_name(m)} attacks",
+            "d20": res["d20"], "accuracy": res["accuracy"], "hitTotal": res["hitTotal"],
+            "evasion": res["evasion"], "crit": res["crit"], "hit": res["hit"],
+            "d6": res["d6"], "dmg": res["damage"],
+        }
+        return res
 
     def finish(self, narration: str) -> dict[str, Any]:
-        """After the last monster: narration, the attack lines in the log, the queued defenses and the
-        animations, then the turn ends. Returns the summary for Claude."""
+        """Finish the GM turn: clear 1-turn monster debuffs (Tempest, Shield Bash, Frost Dart), log attacks,
+        and advance to the next round (unless a hero at 0 HP is choosing a death save)."""
         state, fx = self.state, self.fx
-        # Tempest and similar last one Zargon turn.
         for m in (state.get("monsters") or {}).values():
             if _skips(state, m):
                 del m["skipRound"]
+            m.pop("actionsPenalty", None)
+            m.pop("movePenalty", None)
         if narration:
             log(state, narration, True)
             speak(state, narration, fx["id"], fx["ts"])
-        for r in self.results:
-            if "attack" in r:
-                n = r["skulls"]
-                who = (state.get("allies") or {}).get(r["attack"], {}).get("name") or the(str(r["attack"]), state)
-                log(state, f"{monster_name(state['monsters'][r['monster']])} attacks {who}: "
-                           + (f"{n} skull{'' if n == 1 else 's'}." if n else "no skulls."), True)
-        state["pending"] = (state.get("pending") or []) + self.pending
+        for line in self.attack_lines:
+            log(state, line, True)
         if self.events:
             state["fx"] = {"id": fx["id"], "ts": fx["ts"], "ev": self.events}
-        if self.last_roll is not None:
-            state["dice"] = {"label": "Zargon attacks", "combat": self.last_roll, "mark": "skull"}
+        if self.last_dice is not None:
+            state["dice"] = self.last_dice
         state["zargonDone"] = True
-        next_round = settle(state)
-        return {"results": self.results,
-                "defensesWaiting": [{"id": p["id"], "hero": p["hero"], "hits": p["hits"]} for p in self.pending],
-                "nextRoundStarted": next_round}
+        next_round = False if death_saves(state) else settle(state)
+        return {"results": self.results, "defensesWaiting": [], "nextRoundStarted": next_round}
 
 
-def _check_may_act(state: GameState, m: Monster, asleep: bool, to: Any, target: Any, spell: Any, where: str) -> None:
-    """Refuse what this monster may not do this turn: attack and cast both, act while it misses a turn, is
-    asleep or is still a statue, or attack after casting a Dread spell this turn."""
-    moves = bool(to and list(to) != [m["x"], m["y"]])
+def _check_may_act(
+    state: GameState,
+    m: Monster,
+    asleep: bool,
+    to: Any,
+    after_to: Any,
+    target: Any,
+    spell: Any,
+    budget: int,
+    where: str,
+) -> None:
+    """Validate monster action legality: max 1 Attack, no Attack+Cast, obey stagger/sleep/statue."""
+    moves = bool(to and list(to) != [m["x"], m["y"]]) or bool(after_to)
     if target and spell:
         raise Illegal(f"{where}: a monster attacks or casts a spell, not both.")
-    if _skips(state, m) and (moves or target):
-        raise Illegal(f"{where}: it misses this turn (skipRound {m['skipRound']}); leave it out or give no move or attack.")
+    if after_to and not (target or spell):
+        raise Illegal(f"{where}: afterTo is only used after an attack or spell (use to for Move + Move).")
+    if budget <= 0 and (moves or target or spell):
+        raise Illegal(f"{where}: has no Actions left this turn (asleep, statue, or skips turn).")
     if asleep and (moves or target):
         raise Illegal(f"{where}: it is asleep and cannot move or attack; leave it out.")
     if m.get("statue") == "asleep" and (moves or target or spell):
         raise Illegal(f"{where}: it is still a stone statue and cannot act until the quest wakes it; leave it out.")
     if target and m.get("castRound") == state.get("round"):
         raise Illegal(f"{where}: it cast a Dread spell this turn instead of attacking (it may still move).")
+    if budget == 1 and moves and (target or spell):
+        raise Illegal(f"{where}: is staggered and only has 1 Action this turn (may Move or Attack, not both).")
 
 
 def _card_deck(cards: dict[str, Any], name: str, deck: str | None) -> str:
@@ -530,21 +575,26 @@ def narrate(state: GameState, text: str, rev: int, now: int, cards: dict[str, An
                            "hero": card.get("hero"), "caption": card.get("caption") or "", "ts": now}
 
 
-HERO_FIELDS = {"x": int, "y": int, "body": int, "maxBody": int, "mind": int, "maxMind": int, "attack": int,
-               "defend": int, "gold": int, "alive": bool, "bonusAttack": int, "rockSkin": int, "weapon": str, "armor": str,
-               "poisonDamage": int, "spellRing": str}
-MONSTER_FIELDS = {"x": int, "y": int, "body": int, "maxBody": int, "attack": int, "defend": int, "move": int,
-                  "mind": int, "name": str, "skipRound": int}
+HERO_FIELDS = {
+    "x": int, "y": int, "hp": int, "maxHp": int, "movement": int, "accuracy": int, "power": int,
+    "evasion": int, "armor": int, "gold": int, "alive": bool, "talismanMode": str,
+    # Legacy compat:
+    "body": int, "maxBody": int, "poisonDamage": int,
+}
+MONSTER_FIELDS = {
+    "x": int, "y": int, "hp": int, "maxHp": int, "movement": int, "accuracy": int, "power": int,
+    "evasion": int, "armor": int, "name": str, "actionsPenalty": int, "movePenalty": int, "skipRound": int,
+    # Legacy compat:
+    "body": int, "maxBody": int,
+}
 TOP_FIELDS = {"won", "items", "itemsUsed", "spellsUsed", "notesTaken", "requests", "doors", "trapsDisarmed",
               "traps", "trapsGone"}
-ALLY_FIELDS = {"x": int, "y": int, "body": int, "alive": bool, "escort": str, "safe": bool}
-# Fields every record of that kind needs: the rules read them without a default, so null may not clear them
-# (issue #119: heroes.elf.body = null removed the Body and the next line failed with a KeyError).
-REQUIRED_FIELDS = {"x", "y", "body", "maxBody", "mind", "maxMind", "attack", "defend", "move", "alive"}
-# The least a number field may be. Body itself may go below 0 (it is kept between 0 and maxBody, and a monster at
-# 0 or less is removed); a maximum of 0 Body is no figure at all.
-LEAST = {"maxBody": 1, "mind": 0, "maxMind": 0, "attack": 0, "defend": 0, "gold": 0, "move": 0, "bonusAttack": 0,
-         "rockSkin": 0, "poisonDamage": 0, "skipRound": 0}
+ALLY_FIELDS = {"x": int, "y": int, "hp": int, "body": int, "alive": bool, "escort": str, "safe": bool}
+REQUIRED_FIELDS = {"x", "y", "hp", "maxHp", "movement", "accuracy", "power", "evasion", "armor", "alive"}
+LEAST = {
+    "maxHp": 1, "maxBody": 1, "movement": 1, "power": 1, "evasion": 1, "armor": 0, "gold": 0,
+    "actionsPenalty": 0, "movePenalty": 0, "poisonDamage": 0, "skipRound": 0,
+}
 
 
 def _check_square(state: GameState, quest: Quest, x: Any, y: Any, what: str) -> None:
@@ -651,11 +701,19 @@ def _adjust_heroes(state: GameState, quest: Quest, patch: dict[str, Any]) -> lis
         if "x" in fields or "y" in fields:
             _check_square(state, quest, fields.get("x", h["x"]), fields.get("y", h["y"]), f"hero {hid}")
         _apply_fields(h, fields)
-        if "body" in fields:
-            h["body"] = max(0, min(h["maxBody"], h["body"]))
+        if "hp" in fields:
+            top = int(h["maxHp"]) if "maxHp" in h else int(h.get("maxBody") or h["hp"])
+            h["hp"] = max(0, min(top, h["hp"]))
+            if "alive" not in fields:
+                if h["hp"] <= 0 and h.get("alive"):
+                    fx_.fall(state, hid)
+                h["alive"] = h["hp"] > 0
+        elif "body" in fields:
+            h["body"] = max(0, min(h.get("maxBody", h["body"]), h["body"]))
+            h["hp"] = h["body"]
             if "alive" not in fields:
                 if h["body"] <= 0 and h.get("alive"):
-                    fx_.fall(state, hid)            # the moment of death: the board offers the ways to save them
+                    fx_.fall(state, hid)
                 h["alive"] = h["body"] > 0
         changed.append(f"{hid}: {fields}")
     return changed
@@ -676,7 +734,8 @@ def _adjust_monsters(state: GameState, quest: Quest, patch: dict[str, Any]) -> l
         if "x" in fields or "y" in fields:
             _check_square(state, quest, fields.get("x", m["x"]), fields.get("y", m["y"]), f"monster {mid}")
         _apply_fields(m, fields)
-        if m["body"] <= 0:
+        mhp = int(m["hp"]) if "hp" in m else int(m.get("body") or 0)
+        if mhp <= 0:
             del state["monsters"][mid]
             state.setdefault("dead", []).append(mid)
             changed.append(f"{mid} destroyed")
