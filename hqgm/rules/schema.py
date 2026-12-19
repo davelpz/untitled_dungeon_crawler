@@ -152,6 +152,10 @@ class Turn(TypedDict, total=False):
     sx: int                   # where the move started, for undo
     sy: int
     noUndo: bool
+    moveActionSpent: bool     # True when start_move spent 1 Action (refunded on undo_move)
+    moveEffects: list[Effect] # movement buffs consumed on start_move / step(last=True), restored on undo_move
+    freeStepsRoll: int        # Nimble Step freeSteps count at start of free-step move, for undo_move
+    hadMovedBefore: bool      # movedThisTurn prior to this move, restored on undo_move
     attackRoll: dict[str, Any] | None   # an attack roll waiting for the Potion of Battle choice
     again: dict[str, str]     # a second attack is allowed: {"vs": monster tag, "weapon"} (Orc's Bane)
     twiceUsed: bool           # the second attack a weapon gives has been made this turn

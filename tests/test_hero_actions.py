@@ -158,9 +158,77 @@ def test_start_move_undo_adjust_hp_and_end_turn():
     step(s, QUEST, (3, 16))
     undo_move(s)
     assert (s["heroes"]["barbarian"]["x"], s["heroes"]["barbarian"]["y"]) == (3, 15)
+    assert s["turn"]["actionsLeft"] == 2 and s["turn"]["moveLeft"] == 0 and not s["turn"]["movedThisTurn"]
     adjust_hp(s, "barbarian", -1)
     assert s["heroes"]["barbarian"]["hp"] == 13
     adjust_hp(s, "barbarian", 1)
     assert s["heroes"]["barbarian"]["hp"] == 14
     hero_end_turn(s)
     assert s["active"] == "dwarf" and s["turn"]["actionsLeft"] == 2
+
+
+def test_undo_move_works_on_second_action_double_move_and_after_search():
+    # Double-Move (Action 1 Move, Action 2 Move -> actionsLeft == 0, actionDone == True):
+    s = game(at=(3, 15))
+    start_move(s)
+    step(s, QUEST, (3, 16))
+    step(s, QUEST, (3, 17), last=True)
+    # Start 2nd Move action (drains actionsLeft to 0 -> actionDone=True)
+    start_move(s)
+    assert s["turn"]["actionsLeft"] == 0 and s["turn"]["actionDone"] is True
+    step(s, QUEST, (2, 17), last=True)
+    undo_move(s)
+    assert (s["heroes"]["barbarian"]["x"], s["heroes"]["barbarian"]["y"]) == (3, 17)
+    assert s["turn"]["actionsLeft"] == 1 and s["turn"]["actionDone"] is False
+    assert s["turn"]["moved"] is False and s["turn"]["movedThisTurn"] is True
+
+    # Non-Move Action 1 (Search) then Move Action 2:
+    s2 = game(at=(3, 15))
+    request(s2, "traps_and_secrets", quest=QUEST)
+    assert s2["turn"]["actionsLeft"] == 1
+    start_move(s2)
+    assert s2["turn"]["actionsLeft"] == 0 and s2["turn"]["actionDone"] is True
+    step(s2, QUEST, (3, 16), last=True)
+    undo_move(s2)
+    assert (s2["heroes"]["barbarian"]["x"], s2["heroes"]["barbarian"]["y"]) == (3, 15)
+    assert s2["turn"]["actionsLeft"] == 1 and s2["turn"]["actionDone"] is False
+    assert s2["turn"]["movedThisTurn"] is False
+
+
+def test_non_move_action_commits_previous_move_and_blocks_undo():
+    s = game(at=(3, 15))
+    start_move(s)
+    step(s, QUEST, (3, 16), last=True)
+    assert s["turn"]["moved"] is True
+    request(s, "traps_and_secrets", quest=QUEST)
+    assert s["turn"]["moved"] is False
+    with pytest.raises(Illegal, match="Nothing to take back"):
+        undo_move(s)
+
+
+def test_undo_move_restores_swift_wind_and_handles_nimble_step():
+    from hqgm.rules import effects as fx_
+
+    # Swift Wind buff consumed by start_move is restored when move is taken back:
+    s = game(at=(3, 15))
+    fx_.add(s["heroes"]["barbarian"], "moveMult", "Swift Wind", mult=2)
+    steps = start_move(s)
+    assert steps == 12
+    assert not fx_.has(s["heroes"]["barbarian"], "moveMult")
+    step(s, QUEST, (3, 16), last=True)
+    undo_move(s)
+    assert fx_.has(s["heroes"]["barbarian"], "moveMult")
+    assert s["turn"]["actionsLeft"] == 2
+
+    # Nimble Step freeSteps can be taken back without modifying actionsLeft:
+    s2 = game(at=(3, 15))
+    s2["turn"]["actionsLeft"] = 0
+    s2["turn"]["actionDone"] = True
+    s2["turn"]["freeSteps"] = 2
+    step(s2, QUEST, (3, 16))
+    step(s2, QUEST, (3, 17), last=True)
+    assert s2["turn"]["freeSteps"] == 0
+    undo_move(s2)
+    assert (s2["heroes"]["barbarian"]["x"], s2["heroes"]["barbarian"]["y"]) == (3, 15)
+    assert s2["turn"]["freeSteps"] == 2
+    assert s2["turn"]["actionsLeft"] == 0

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 250 350" width="250" height="350">
+<title>Reckless Strike</title>
+<defs>
+ <radialGradient id="pAbbarbarian" cx="50%" cy="40%" r="75%">
+  <stop offset="0" stop-color="#fbf3dc"/><stop offset="0.7" stop-color="#f0e1b8"/><stop offset="1" stop-color="#d9c08a"/>
+ </radialGradient>
+</defs>
+<rect x="1" y="1" width="248" height="348" rx="14" fill="#2b2118"/>
+<rect x="10" y="10" width="230" height="330" rx="8" fill="url(#pAbbarbarian)"/>
+<rect x="10" y="10" width="230" height="22" rx="8" fill="#8f2424"/>
+<rect x="10" y="22" width="230" height="10" fill="#8f2424"/>
+<text x="125.0" y="25.5" font-size="9" fill="#fff" text-anchor="middle" letter-spacing="2" font-family="Georgia, serif">BARBARIAN ABILITY</text>
+
+<text x="125.0" y="58" font-size="17" text-anchor="middle" font-weight="bold" fill="#2b2118" font-family="Georgia, serif">Reckless Strike</text>
+<rect x="27" y="68" width="196" height="80" rx="6" fill="#f2d6d3" stroke="#8f2424" stroke-width="1.5"/>
+<g transform="translate(95 78) scale(0.6)" fill="#8f2424" color="#8f2424"><path d="M50 8 L62 28 L82 22 L72 42 L90 54 L70 62 L76 82 L50 70 L24 82 L30 62 L10 54 L28 42 L18 22 L38 28 Z" fill="#c93b2b" opacity="0.28"/><path d="M24 14 C36 22 44 34 50 48 C56 34 64 22 76 14 L80 42 C68 48 60 54 50 62 C40 54 32 48 20 42 Z" fill="#c9d0d6" stroke="#2b2118" stroke-width="2" stroke-linejoin="round"/><rect x="46" y="18" width="8" height="74" rx="2.5" fill="#6b3f1f" stroke="#2b2118" stroke-width="1.8"/><path d="M24 22 L36 36 M76 22 L64 36" stroke="#fff" stroke-width="2" opacity="0.7"/><path d="M36 88 L50 76 L64 88" fill="none" stroke="#8f2424" stroke-width="4" stroke-linecap="round"/></g>
+<g font-family="Georgia, serif" fill="#2b2118">
+<text x="27" y="171.0" font-size="11.0">(1 Action) Make a melee attack with</text>
+<text x="27" y="184.8" font-size="11.0">+2 Accuracy and +1d6 Power, but your</text>
+<text x="27" y="198.5" font-size="11.0">Evasion is reduced by 2 until your</text>
+<text x="27" y="212.2" font-size="11.0">next turn.</text>
+</g>
+<line x1="27" y1="304" x2="223" y2="304" stroke="#8f2424" stroke-width="1"/>
+<text x="125.0" y="319" font-size="10.0" text-anchor="middle" fill="#8f2424" font-weight="bold" font-family="Georgia, serif">Barbarian · 1 Action · CD 3T</text>
+<text x="125.0" y="333" font-size="7.5" text-anchor="middle" fill="#6b5a40" font-family="Georgia, serif">2021</text>
+</svg>

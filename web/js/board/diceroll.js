@@ -50,9 +50,26 @@ function cube(value) {
   return c;
 }
 
-// Where the throw lands: in 3D just under the turn banner (the top group of the HUD, so an open defense or
-// request line under the banner is not covered; Dave, 12 Dec 2026), else in the middle of the screen (the CSS).
-function place(stage) {
+// Where the throw lands: if ``avoid`` (e.g., the open combat panel #cbx) is visible on screen, place the 3D dice
+// cleanly in the open half away from it so both stay completely readable. Otherwise in 3D just under the turn banner
+// (.hud-top), else centered on screen.
+function place(stage, avoid) {
+  if (avoid && !avoid.hidden) {
+    const r = avoid.getBoundingClientRect();
+    if (r.height > 0) {
+      stage.style.left = "50%";
+      const vh = window.innerHeight || 800;
+      const inTop = (r.top + r.bottom) / 2 < vh / 2;
+      if (inTop) {
+        stage.style.top = Math.min(vh - 180, Math.round(r.bottom + 36)) + "px";
+        stage.style.transform = "translateX(-50%)";
+      } else {
+        stage.style.top = Math.max(96, Math.round(r.top - 176)) + "px";
+        stage.style.transform = "translateX(-50%)";
+      }
+      return;
+    }
+  }
   const top = document.body.classList.contains("is3d") && document.querySelector(".hud-top");
   if (!top) { stage.style.left = stage.style.top = stage.style.transform = ""; return; }
   const r = top.getBoundingClientRect();
@@ -61,22 +78,29 @@ function place(stage) {
   stage.style.transform = "translateX(-50%)";
 }
 
-// Throw ``values`` (the server's red dice). Only the total shows under them (Dave, 12 Dec 2026: no caption;
-// the tray beside the hero's card says whose roll it is). A new throw replaces one still playing.
-function throwDice(values) {
-  if (!values || !values.length) return;
+function clearDiceThrow() {
+  clearTimeout(hideTimer);
+  if (fading) { fading.cancel(); fading = null; }
+  if (box) box.classList.remove("on");
+}
+
+// Throw ``values`` (the server's red d6 dice). ``opts.avoid``: DOM element to stay clear of (e.g. #cbx).
+// ``opts.holdMs``: how long to stay visible after landing (default 1500 ms). A new throw replaces one still playing.
+function throwDice(values, opts = {}) {
+  if (!values || !values.length) return 0;
   const o = overlay();
   const table = o.querySelector(".dtable"), total = o.querySelector(".dtotal");
   clearTimeout(hideTimer);
   if (fading) { fading.cancel(); fading = null; }
   table.innerHTML = "";
   total.classList.remove("show");
-  total.querySelector(".n").textContent = values.reduce((a, b) => a + b, 0);
-  place(o.querySelector(".dstage"));
+  const sum = values.reduce((a, b) => a + b, 0);
+  total.querySelector(".n").textContent = values.length > 1 ? `${sum} (${values.join("+")})` : String(sum);
+  place(o.querySelector(".dstage"), opts.avoid || null);
   o.classList.add("on");
   const still = reduceMotion();
-  const fly = T(1050);              // the throw (Dave, 12 Dec 2026: 1550 felt long; half a second off)
-  const anims = [];              // the throw itself (Dave, 12 Dec 2026: half a second longer than the first 1050)
+  const fly = T(opts.flyMs || 1050);
+  const anims = [];
   values.forEach((v, i) => {
     const slot = document.createElement("div");
     slot.className = "dslot";
@@ -103,21 +127,20 @@ function throwDice(values) {
     ], { duration: fly, easing: "cubic-bezier(.2,.7,.3,1)", fill: "both", delay: i * T(70) }));
   });
   // The throw, then the clatter as they hit the table and settle.
+  const landMs = still ? 0 : fly + T(70) * (values.length - 1);
   sfx("swing", { gain: .35, rate: 1.4 });
   sfx("dice", { gain: 1, delay: still ? 0 : fly * .62 });
-  setTimeout(() => total.classList.add("show"), still ? 0 : fly + T(60));
-  // Landed: write each die's last pose into its style and stop its animation. Chrome runs a finished-but-held
-  // (fill) 3D animation on its own layer, and one die then dropped out of the overlay's fade before the other
-  // (Dave, 12 Dec 2026). Still pictures fade as one.
+  setTimeout(() => total.classList.add("show"), still ? 0 : landMs + T(40));
   Promise.all(anims.map(a => a.finished)).then(() => anims.forEach(a => {
     try { a.commitStyles(); a.cancel(); } catch (e) { /* replaced by a newer throw */ }
   }), () => {});
-  // Then the whole throw fades slowly (it was a 0.3 s CSS fade, which looked like the dice blinking out).
+  const holdMs = T(opts.holdMs ?? 1500);
   hideTimer = setTimeout(() => {
     if (still) { o.classList.remove("on"); return; }
-    fading = o.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T(800), easing: "ease-in", fill: "forwards" });
+    fading = o.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T(650), easing: "ease-in", fill: "forwards" });
     fading.onfinish = () => { o.classList.remove("on"); if (fading) fading.cancel(); fading = null; };
-  }, (still ? 0 : fly + T(70) * (values.length - 1)) + T(1500));
+  }, landMs + holdMs);
+  return landMs;
 }
 
-export { throwDice };
+export { clearDiceThrow, throwDice };

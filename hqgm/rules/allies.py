@@ -92,7 +92,7 @@ def roll(state: GameState, aid: str, hero: str | None = None) -> list[int]:
     turn["allyRoll"] = turn["allyLeft"] = sum(reds)
     turn["moveLeft"] = 0                     # the escort's own turn is over
     state["dice"] = {"label": f"{a['name']} moves", "red": reds, "hero": hid}
-    log(state, f"{The(hid, state)} rolls {sum(reds)} to move {a['name']}.")
+    log(state, f"{The(hid, state)} rolls {dice.format_roll(reds)} to move {a['name']}.")
     return reds
 
 

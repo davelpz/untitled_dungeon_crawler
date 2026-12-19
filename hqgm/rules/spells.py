@@ -123,7 +123,7 @@ def _spell_event(state: GameState, spell: str, fx_name: str, src: dict[str, Any]
     keep = ("k", "id", "t", "name", "x", "y")
     ev: dict[str, Any] = {"type": "spell", "spell": spell, "fx": fx_name, "line": line,
                           "a": {k: src[k] for k in keep if k in src}, "d": {k: tgt[k] for k in keep if k in tgt}}
-    for k in ("damage", "healed", "resist", "d20", "hitTotal", "evasion", "crit", "hit", "d6"):
+    for k in ("damage", "healed", "resist", "d20", "accuracy", "hitTotal", "evasion", "crit", "hit", "d6", "rawDamage", "armor"):
         if k in result:
             ev["dmg" if k == "damage" else k] = result[k]
     if "asleep" in result or "brokenAtOnce" in result:
@@ -162,7 +162,10 @@ def _area_event(state: GameState, spell: str, fx_name: str, src: dict[str, Any],
         hit = {"d": {k: tgt[k] for k in keep if k in tgt}, "dmg": v.get("damage", 0)} | _left_standing(state, tgt)
         if "brokenAtOnce" in v:
             hit["took"] = not v["brokenAtOnce"]
-        hits.append(hit | ({"resist": v["resist"]} if "resist" in v else {}))
+        for k in ("resist", "d20", "accuracy", "hitTotal", "evasion", "crit", "hit", "d6", "rawDamage", "armor"):
+            if k in v:
+                hit[k] = v[k]
+        hits.append(hit)
     ev: dict[str, Any] = {"type": "spell", "spell": spell, "fx": fx_name, "line": line,
                           "a": {k: src[k] for k in keep if k in src}, "hits": hits}
     if "path" in result:
@@ -387,9 +390,11 @@ def _spell_strike_monster(
         log(c.state, f"{c.spell} misses {the_monster(m)} (rolls {res['d20']}+{res['accuracy']}={res['hitTotal']} "
                      f"vs Evasion {res['evasion']}).", True)
         return {**res, "damage": 0}
+    raw_txt = dice.format_roll(res["d6"])
+    armor_txt = f" - {res['armor']} Armor" if res["armor"] else ""
     dmg = fx_.damage_monster(
         c.state, mid, int(res["damage"]),
-        f"{c.spell} ({res['d20']}+{res['accuracy']}={res['hitTotal']} vs Evasion {res['evasion']})",
+        f"{c.spell} ({res['d20']}+{res['accuracy']}={res['hitTotal']} vs Evasion {res['evasion']}, rolled {raw_txt}{armor_txt})",
         by=c.caster, spell=c.spell,
     )
     return {**res, "damage": dmg}
@@ -462,7 +467,15 @@ def _fireball(c: HeroCast) -> None:
         if th.get("alive") and (th["x"], th["y"]) in blast_squares:
             st = equipment.effective_stats(hid, th)
             res = combat.resolve_strike(acc, pwr, st["evasion"], st["armor"], ignores_armor=True)
-            dmg = fx_.damage_hero(c.state, hid, int(res["damage"]), "Fireball blast") if res["hit"] else 0
+            if res["hit"]:
+                raw_txt = dice.format_roll(res["d6"])
+                why = (f"Fireball blast ({res['d20']}+{res['accuracy']}={res['hitTotal']} "
+                       f"vs Evasion {res['evasion']}, rolled {raw_txt})")
+                dmg = fx_.damage_hero(c.state, hid, int(res["damage"]), why)
+            else:
+                dmg = 0
+                log(c.state, f"Fireball blast misses {the(hid, c.state)} "
+                             f"(rolls {res['d20']}+{res['accuracy']}={res['hitTotal']} vs Evasion {res['evasion']}).", True)
             victims.append({"hero": hid, **res, "damage": dmg})
     c.caption += f" at {the_monster(m)}"
     c.result.update(target=mid, victims=victims)
@@ -790,9 +803,14 @@ def _dread_ball_of_flame(c: DreadCast) -> None:
         "evasion": res["evasion"], "crit": res["crit"], "hit": res["hit"],
         "d6": res["d6"], "dmg": res["damage"],
     }
-    dmg = fx_.damage_hero(c.state, tid, int(res["damage"]), "Ball of Flame") if res["hit"] else 0
-    if not res["hit"]:
-        log(c.state, f"Ball of Flame misses {the(tid, c.state)}.", True)
+    if res["hit"]:
+        raw_txt = dice.format_roll(res["d6"])
+        why = f"Ball of Flame ({res['d20']}+{res['accuracy']}={res['hitTotal']} vs Evasion {res['evasion']}, rolled {raw_txt})"
+        dmg = fx_.damage_hero(c.state, tid, int(res["damage"]), why)
+    else:
+        dmg = 0
+        log(c.state, f"Ball of Flame misses {the(tid, c.state)} "
+                     f"(rolls {res['d20']}+{res['accuracy']}={res['hitTotal']} vs Evasion {res['evasion']}).", True)
     c.result.update({**res, "target": tid, "damage": dmg})
     c.caption += f" at {the(tid, c.state)}"
 

@@ -109,8 +109,9 @@ def through_door(state: GameState, quest: Quest, hero: str) -> dict[str, Any]:
         fig["x"], fig["y"] = x, y
         rolls.append({"who": who, "kind": kind, "roll": sum(reds), "to": [x, y]})
         state["dice"] = {"label": f"{name} teleports", "red": reds}
-        log(state, (f"{The(hero, state)} steps through the door and is teleported: rolls {sum(reds)}." if first
-                    else f"{name} is teleported: rolls {sum(reds)}."))
+        roll_txt = dice.format_roll(reds)
+        log(state, (f"{The(hero, state)} steps through the door and is teleported: rolls {roll_txt}." if first
+                    else f"{name} is teleported: rolls {roll_txt}."))
         if kind == "h":
             revealed += reveal_from(state, quest, x, y)
         first = False

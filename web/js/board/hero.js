@@ -56,10 +56,11 @@ function openHero(id) {
     ...(kit.weapons || []).map(w => cardThumb(w, "armory", "Taken", "Weapon")),
     ...(kit.items || []).map(it => cardThumb(it, null, "Taken"))] : [];
   const bag = itemCells(id, items, false).concat(usedItems.map(it => cardThumb(it, null, "Used")));
-  const abilitiesHtml = abilities.length ? `<div><div class="sec">Hero Abilities</div><div class="ablist">${abilities.map(ab => {
-    const cd = ab.cooldownLeft > 0;
-    const badge = ab.passive ? "Passive" : ab.trigger ? "Trigger" : ab.cooldown ? (cd ? `CD ${ab.cooldownLeft}T` : `Ready · CD ${ab.cooldown}T`) : "1 Action";
-    return `<div class="abcard${cd ? " on-cd" : ""}"><div class="abhead"><b>${esc(ab.name)}</b><span class="fxchip${cd ? " bad" : ""}">${esc(badge)}</span></div><div class="abtxt">${esc(ab.text || "")}</div></div>`;
+  const abilitiesHtml = abilities.length ? `<div><div class="sec">Hero Abilities</div><div class="cardgrid">${abilities.map(ab => {
+    const cdLeft = ab.cooldownLeft || 0;
+    const stamp = cdLeft > 0 ? `CD ${cdLeft}T` : "";
+    const cap = ab.passive ? "Passive" : ab.trigger ? "Trigger" : ab.cooldown ? `CD ${ab.cooldown}T` : "1 Action";
+    return cardThumb(ab.name, "abilities", stamp, cap);
   }).join("")}</div></div>` : "";
   const html = `
     <div class="mhead"><div><h2 id="heroModalTitle"><span style="width:16px;height:16px;border-radius:50%;background:${hm.color};flex:none"></span>${esc(hm.label)}${h.name ? ` <small class="htype">${esc(hm.type)}</small>` : ""}${h.alive ? "" : h.escaped ? " (escaped)" : " (fallen)"}</h2>

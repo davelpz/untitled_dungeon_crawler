@@ -230,12 +230,13 @@ def dying(state: GameState) -> list[str]:
             and not state["heroes"][h].get("escaped")]
 
 
-def damage_hero(state: GameState, hid: str, amount: int, why: str) -> int:
+def damage_hero(state: GameState, hid: str, amount: int, why: str, *, log_hit: bool = True) -> int:
     """Take ``amount`` HP from a hero (not below 0), fell them at 0. Returns the damage done."""
     h = state["heroes"][hid]
     hd = cast(dict[str, Any], h)
     if stone(h):
-        log(state, f"{why}: {the(hid, state)} is a stone statue and cannot be harmed.", True)
+        if log_hit:
+            log(state, f"{why}: {the(hid, state)} is a stone statue and cannot be harmed.", True)
         return 0
     cur = _hero_hp(hd)
     dmg = max(0, min(amount, cur))
@@ -247,7 +248,8 @@ def damage_hero(state: GameState, hid: str, amount: int, why: str) -> int:
     if left <= 0 and h.get("alive"):
         fall(state, hid)
         msg += f" {The(hid, state)} has fallen!"
-    log(state, msg, True)
+    if log_hit:
+        log(state, msg, True)
     return dmg
 
 

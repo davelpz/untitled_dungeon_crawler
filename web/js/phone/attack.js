@@ -134,13 +134,26 @@ class AttackThrow extends ThrowScreen {
   async outcomeGdd(ev) {
     this.state = "outcome";
     const box = this.$(".foedice");
-    if (box) {
-      const d6s = (ev.d6 || []).map(v => `<span class="rdie sm">${v}</span>`).join("");
-      box.innerHTML = `<span class="rdie wide">${ev.d20}</span>${d6s}`;
-    }
+    const rollInfo = `d20(${ev.d20})+${ev.accuracy}=${ev.hitTotal} vs Eva ${ev.evasion}`;
+    // Stage 1: Hit Check (d20)
+    if (box) box.innerHTML = `<span class="rdie wide">${ev.d20}</span>`;
+    this.hint(rollInfo);
     diceSound("clack", 0.8);
-    await wait(320);
+    await wait(420);
     if (!this.app.isConnected) return;
+    // Stage 2: Damage Check (Xd6) on hit
+    const d6 = ev.d6 || [];
+    if (ev.hit && d6.length) {
+      this.hint(ev.crit ? "CRITICAL HIT! Rolling damage..." : "HIT! Rolling damage...");
+      for (const v of d6) {
+        await wait(ARRIVE_MS);
+        if (!this.app.isConnected) return;
+        if (box) box.insertAdjacentHTML("beforeend", `<span class="rdie sm in">${v}</span>`);
+        diceSound("clack", 0.9);
+      }
+      await wait(240);
+      if (!this.app.isConnected) return;
+    }
     const who = cap(theMonster(this.mon));
     const row = this.$(".foe .hearts");
     if (ev.hit && ev.dmg > 0) {
@@ -149,16 +162,17 @@ class AttackThrow extends ThrowScreen {
       diceSound("hit"); buzz(50);
       this.shake();
     }
-    const rollInfo = `d20(${ev.d20})+${ev.accuracy}=${ev.hitTotal} vs Eva ${ev.evasion}`;
+    const d6Sum = d6.reduce((a, b) => a + b, 0);
+    const dmgInfo = d6.length > 1 ? `${d6Sum}(${d6.join("+")})` : `${d6Sum}`;
     if (!ev.hit) {
       this.result("Missed!", rollInfo, false);
     } else if (ev.kill) {
       const m = this.$(".foe .medal"); if (m) m.classList.add("gone");
-      this.result(ev.crit ? "Critical Kill!" : "Slain!", `${esc(who)} destroyed (${ev.dmg} dmg)`, false);
+      this.result(ev.crit ? "Critical Kill!" : "Slain!", `${esc(who)} destroyed (${dmgInfo} → ${ev.dmg} dmg)`, false);
       diceSound("block");
     } else {
       const armTxt = ev.crit ? "ignores Armor" : (ev.armor ? `-${ev.armor} Arm` : "");
-      this.result(ev.crit ? `CRIT -${ev.dmg}` : `-${ev.dmg} HP`, `${rollInfo}${armTxt ? " · " + armTxt : ""} · ${ev.left} left`, true);
+      this.result(ev.crit ? `CRIT -${ev.dmg}` : `-${ev.dmg} HP`, `${dmgInfo}${armTxt ? " " + armTxt : ""} = ${ev.dmg} dmg · ${ev.left} left`, true);
     }
   }
 

@@ -7,7 +7,7 @@ import json
 import pytest
 
 from hqgm import dice, roster, sets
-from hqgm.rules import Illegal, after_change, combat, equipment, intents, items, tactics, turns, zargon
+from hqgm.rules import Illegal, after_change, combat, effects, equipment, intents, items, tactics, turns, zargon
 
 
 class FixedRng:
@@ -205,3 +205,52 @@ def test_tactics_auto_gm_double_move_and_stagger():
     assert out["results"][0]["steps"] == 6
     assert (state["monsters"]["z1"]["x"], state["monsters"]["z1"]["y"]) == (0, 16)
     assert out["nextRoundStarted"] is True
+
+
+def test_combat_log_includes_individual_d6_roll_breakdown():
+    assert dice.format_roll([3, 2]) == "5(3+2)"
+    assert dice.format_roll([4, 2, 5]) == "11(4+2+5)"
+    assert dice.format_roll([4]) == "4"
+
+    q1 = _q1()
+    state = intents.new_game(q1)
+    _place_hero(state, "dwarf", 2, 14)  # Dwarf w/ Shortsword has 2d6 Power
+    state["active"] = "dwarf"
+    state["turn"]["hero"] = "dwarf"
+    state["monsters"]["o1"] = roster.new_monster("orc", "o1", 3, 14)
+
+    prev = dice.set_rng(FixedRng([15, 3, 2]))  # d20=15 (hit), 2d6=[3, 2] -> 5(3+2)
+    try:
+        combat.attack(state, "dwarf", "o1", {"id": "1", "ts": 1}, quest=q1)
+    finally:
+        dice.set_rng(prev)
+    assert "Hit for 5(3+2)" in state["log"][-1]["m"]
+
+
+def test_monster_attack_log_is_chronological_and_not_duplicated():
+    q1 = _q1()
+    state = intents.new_game(q1)
+    _place_hero(state, "wizard", 2, 14)
+    effects.add(state["heroes"]["wizard"], "rockSkin", "Rock Skin", n=2)
+    equipment.sync_stats("wizard", state["heroes"]["wizard"])
+    state["monsters"]["o1"] = roster.new_monster("orc", "o1", 3, 14)
+    state["phase"] = "zargon"
+    state["active"] = None
+    before_len = len(state["log"])
+
+    prev = dice.set_rng(FixedRng([15, 3, 2]))  # d20=15 (hit), 2d6=[3, 2] -> 5(3+2) - 2 Armor = 3 dmg
+    try:
+        zargon.zargon_turn(
+            state, q1,
+            [{"monster": "o1", "attack": "wizard"}],
+            "The Orc charges!", {"id": "1", "ts": 1},
+        )
+    finally:
+        dice.set_rng(prev)
+
+    new_lines = [entry["m"] for entry in state["log"][before_len:]]
+    assert not any("Orc's attack:" in m for m in new_lines)
+    idx_narr = next(i for i, m in enumerate(new_lines) if m == "The Orc charges!")
+    idx_atk = next(i for i, m in enumerate(new_lines) if "Orc attacks the Wizard:" in m and "Hit for 5(3+2)" in m)
+    idx_rs = next(i for i, m in enumerate(new_lines) if "Rock Skin crumbles" in m)
+    assert idx_narr < idx_atk < idx_rs

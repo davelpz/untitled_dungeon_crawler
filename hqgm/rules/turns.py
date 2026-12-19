@@ -52,16 +52,30 @@ def require_action(state: GameState) -> None:
         raise Illegal("You have no Actions left this turn.")
 
 
+def clear_move_undo(state: GameState) -> None:
+    """Commit any prior move once a non-Move action happens so it can no longer be taken back."""
+    turn = state.get("turn")
+    if not turn:
+        return
+    turn["moved"] = False
+    turn["moveLeft"] = 0
+    turn["moveRoll"] = None
+    turn.pop("moveActionSpent", None)
+    turn.pop("moveEffects", None)
+    turn.pop("freeStepsRoll", None)
+    turn.pop("hadMovedBefore", None)
+
+
 def spend_action(state: GameState, *, keep_move: bool = False) -> int:
     """Consume 1 Action from the active hero's turn. Unless ``keep_move`` is True (when starting a Move
-    action), any remaining squares of an earlier Move action are ended. Returns actions remaining."""
+    action), any remaining squares of an earlier Move action are ended and committed. Returns actions remaining."""
     require_action(state)
     turn = state["turn"]
     left = actions_left(state) - 1
     turn["actionsLeft"] = left
     turn["actionDone"] = left <= 0
     if not keep_move:
-        turn["moveLeft"] = 0
+        clear_move_undo(state)
     return left
 
 

@@ -65,9 +65,13 @@ function renderDice() {
   if (lastDiceSig !== undefined && sig !== lastDiceSig && d.red && !d.d20 && !d.fx) throwDice(d.red);
   if (lastDiceSig !== undefined && sig !== lastDiceSig && !d.fx && !reduceMotion()) {
     box.querySelectorAll(".die").forEach((die, i) => {
-      const fin = die.innerHTML, red = die.classList.contains("red");
+      const fin = die.innerHTML, red = die.classList.contains("red"), isD20 = die.classList.contains("d20");
       die.classList.add("tumble");
-      const iv = setInterval(() => { die.innerHTML = red ? String(1 + Math.floor(Math.random()*6)) : faceInner(FACES[Math.floor(Math.random()*6)]); }, 70);
+      const iv = setInterval(() => {
+        die.innerHTML = isD20 ? `d20:${1 + Math.floor(Math.random()*20)}`
+          : red ? String(1 + Math.floor(Math.random()*6))
+          : faceInner(FACES[Math.floor(Math.random()*6)]);
+      }, 70);
       setTimeout(() => { clearInterval(iv); die.innerHTML = fin; die.classList.remove("tumble"); die.classList.add("landed"); }, T(420 + i*90));
     });
   }

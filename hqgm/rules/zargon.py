@@ -36,7 +36,7 @@ from .movement import attack_options, doorway_squares, monster_move_speed, monst
 from .options import death_saves
 from .reveal import explored, find_secret_door, log, speak
 from .schema import GameState, Monster, Quest
-from .spells import cast_dread_spell
+from .spells import cast_dread_spell, log_before
 from .traps import in_pit
 from .turns import settle
 
@@ -361,7 +361,9 @@ def begin_turn(state: GameState, quest: Quest, fx: dict[str, Any], set_ids: list
     ``set_ids``: the campaign's game sets, for the spells cast in the turn (issue #155)."""
     _check_turn(state)
     asleep = {mid for mid, m in (state.get("monsters") or {}).items() if not fx_.monster_wakes(state, m)}
-    return TurnInPlay(state, quest, fx, blocked_squares(state, quest), asleep, set_ids=set_ids)
+    entries = state.get("log") or []
+    mark = entries[-1] if entries else None
+    return TurnInPlay(state, quest, fx, blocked_squares(state, quest), asleep, set_ids=set_ids, log_mark=mark)
 
 
 @dataclass
@@ -377,9 +379,9 @@ class TurnInPlay:
     seen: set[str] = field(default_factory=set)
     events: list[dict[str, Any]] = field(default_factory=list)
     results: list[dict[str, Any]] = field(default_factory=list)
-    attack_lines: list[str] = field(default_factory=list)
     last_dice: dict[str, Any] | None = None
     set_ids: list[str] | None = None
+    log_mark: dict[str, Any] | None = None
 
     def can_act(self, mid: str) -> bool:
         m = self.state["monsters"][mid]
@@ -479,9 +481,8 @@ class TurnInPlay:
         if not can_melee(state.get("doors") or {}, m["x"], m["y"], h["x"], h["y"]):
             raise Illegal(f"{where}: {h['name'] if ally else the(target, state)} at {h['x']},{h['y']} is not next to "
                           f"{m['x']},{m['y']} (or a wall or closed door is between them).")
-        res, ev, line = combat.resolve_monster_attack(state, mid, target, is_ally=bool(ally))
+        res, ev, _line = combat.resolve_monster_attack(state, mid, target, is_ally=bool(ally))
         self.events.append(ev)
-        self.attack_lines.append(line)
         self.last_dice = {
             "label": f"{monster_name(m)} attacks",
             "d20": res["d20"], "accuracy": res["accuracy"], "hitTotal": res["hitTotal"],
@@ -491,7 +492,7 @@ class TurnInPlay:
         return res
 
     def finish(self, narration: str) -> dict[str, Any]:
-        """Finish the GM turn: clear 1-turn monster debuffs (Tempest, Shield Bash, Frost Dart), log attacks,
+        """Finish the GM turn: clear 1-turn monster debuffs (Tempest, Shield Bash, Frost Dart), log narration,
         and advance to the next round (unless a hero at 0 HP is choosing a death save)."""
         state, fx = self.state, self.fx
         for m in (state.get("monsters") or {}).values():
@@ -500,10 +501,8 @@ class TurnInPlay:
             m.pop("actionsPenalty", None)
             m.pop("movePenalty", None)
         if narration:
-            log(state, narration, True)
+            log_before(state, self.log_mark, narration, True)
             speak(state, narration, fx["id"], fx["ts"])
-        for line in self.attack_lines:
-            log(state, line, True)
         if self.events:
             state["fx"] = {"id": fx["id"], "ts": fx["ts"], "ev": self.events}
         if self.last_dice is not None:

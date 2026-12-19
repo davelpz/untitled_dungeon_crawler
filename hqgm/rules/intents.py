@@ -172,6 +172,7 @@ def start_move(state: GameState, hero: str | None = None) -> int:
     hid, h = _active_hero(state, hero)
     no_open_defense(state)
     turn = state["turn"]
+    had_moved = bool(turn.get("movedThisTurn"))
     turns.spend_action(state, keep_move=True)
     st = equipment.effective_stats(hid, h)
     mult = max([int(e.get("mult", 1)) for e in effects.get(h, "moveDice") + effects.get(h, "moveMult")] or [1])
@@ -180,12 +181,22 @@ def start_move(state: GameState, hero: str | None = None) -> int:
     steps = st["movement"] * mult + bonus
     if h.get("carrying"):
         steps = max(1, steps // 2)
-    effects.remove(h, "moveDice")
-    effects.remove(h, "moveMult")
-    effects.remove(h, "moveBonus")
+    consumed_fx = (
+        effects.remove(h, "moveDice")
+        + effects.remove(h, "moveMult")
+        + effects.remove(h, "moveBonus")
+    )
     turn["moveRoll"] = turn["moveLeft"] = steps
     turn["sx"], turn["sy"] = h["x"], h["y"]
     turn["moved"] = False
+    turn["noUndo"] = False
+    turn["moveActionSpent"] = True
+    turn["hadMovedBefore"] = had_moved
+    turn.pop("freeStepsRoll", None)
+    if consumed_fx:
+        turn["moveEffects"] = consumed_fx
+    else:
+        turn.pop("moveEffects", None)
     log(state, f"{label(hid, state)} moves (up to {steps} squares)."
         + (f" ({', '.join(srcs)})" if srcs else ""))
     return steps
@@ -207,6 +218,13 @@ def step(state: GameState, quest: Quest, to: list[int] | tuple[int, int],
     no_open_defense(state)
     turn = state["turn"]
     using_free = int(turn.get("freeSteps") or 0) > 0
+    if using_free and not turn.get("moved"):
+        turn["sx"], turn["sy"] = h["x"], h["y"]
+        turn["freeStepsRoll"] = int(turn.get("freeSteps") or 0)
+        turn["hadMovedBefore"] = bool(turn.get("movedThisTurn"))
+        turn["moveActionSpent"] = False
+        turn["noUndo"] = False
+        turn.pop("moveEffects", None)
     if not using_free and (turn.get("moveLeft") or 0) <= 0:
         if turns.actions_left(state) > 0:
             start_move(state, hid)
@@ -236,7 +254,9 @@ def step(state: GameState, quest: Quest, to: list[int] | tuple[int, int],
     found = reveal_from(state, quest, x, y)
     if last:
         for kind in effects.MOVE_ONLY:
-            effects.remove(h, kind)
+            removed = effects.remove(h, kind)
+            if removed:
+                turn.setdefault("moveEffects", []).extend(removed)
     if quest.get("escape") and on_stairs(state, x, y) and not came_from_stairs:
         ending.escape(state, hid)
         end_turn(state)
@@ -338,13 +358,28 @@ def free_hero(state: GameState, target: str, hero: str | None = None) -> None:
 
 def undo_move(state: GameState, hero: str | None = None) -> None:
     hid, h = _active_hero(state, hero)
+    no_open_defense(state)
     turn = state["turn"]
-    if turn.get("actionDone") or not turn.get("moved"):
+    if not turn.get("moved"):
         raise Illegal("Nothing to take back (or you have already acted).")
     if turn.get("noUndo"):
         raise Illegal("A trap was sprung or dice were rolled on this move: it cannot be taken back.")
     h["x"], h["y"] = turn["sx"], turn["sy"]
-    turn["moveLeft"] = turn["moveRoll"] or 0
+    if turn.get("moveActionSpent"):
+        left = min(turns.ACTIONS_PER_TURN, turns.actions_left(state) + 1)
+        turn["actionsLeft"] = left
+        turn["actionDone"] = left <= 0
+        turn["moveLeft"] = 0
+        turn["moveRoll"] = None
+        turn["moveActionSpent"] = False
+    elif turn.get("freeStepsRoll"):
+        turn["freeSteps"] = int(turn.pop("freeStepsRoll"))
+    else:
+        turn["moveLeft"] = turn["moveRoll"] or 0
+    if turn.get("moveEffects"):
+        h.setdefault("effects", []).extend(turn.pop("moveEffects"))
+    if "hadMovedBefore" in turn:
+        turn["movedThisTurn"] = bool(turn.pop("hadMovedBefore"))
     turn["moved"] = False
     traps.unwatch(state, hid)                 # Quest 12: a self-dropping block they stepped onto is not passed
     log(state, f"{label(hid, state)} takes the move back.")

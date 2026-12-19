@@ -11,6 +11,7 @@ Phases 1-3 of the migration (docs/MIGRATION_PLAN.md) and will be removed once co
 from __future__ import annotations
 
 import random
+from collections.abc import Sequence
 
 COMBAT_FACES = ("skull", "skull", "skull", "white", "white", "black")
 
@@ -34,6 +35,14 @@ def roll_d20() -> int:
 def roll_d6(n: int = 1) -> list[int]:
     """Roll ``n`` six-sided dice and return each face (1..6) in roll order."""
     return [int(_rng.randint(1, 6)) for _ in range(max(0, n))]
+
+
+def format_roll(rolls: Sequence[int]) -> str:
+    """Format a dice roll total with its individual dice: ``[3, 2]`` -> ``"5(3+2)"``, ``[4]`` -> ``"4"``."""
+    total = sum(rolls)
+    if len(rolls) > 1:
+        return f"{total}({'+'.join(str(r) for r in rolls)})"
+    return str(total)
 
 
 def roll_combat(n: int) -> list[str]:

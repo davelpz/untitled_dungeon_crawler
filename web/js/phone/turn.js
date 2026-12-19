@@ -51,18 +51,19 @@ function moveBlock(hid, t, busy) {
   const h = S.heroes[hid] || {};
   const stepsLeft = (t.moveLeft || 0) + (t.freeSteps || 0);
   const left = actionsLeftOf(t);
+  const undo = t.moved && !t.noUndo;
+  const undoBtn = undo ? `<button type="button" class="btn stone undo" data-act="undo" ${busy ? "disabled" : ""}>${icon("back", 18)}Take back</button>` : "";
   if (stepsLeft > 0) {
-    const undo = t.moved && !t.noUndo;
     const freeNote = (t.freeSteps || 0) > 0 && !(t.moveLeft > 0) ? "Nimble Step (free)" : `Fixed Move (${h.movement ?? 0})`;
     return `<div class="panel moved"><span class="dice"><span class="rdie wide">${stepsLeft}</span></span>
         <span class="lbl"><b>${plural(stepsLeft, "square")} left</b><small>${freeNote}</small></span>
-        ${undo ? `<button type="button" class="btn stone undo" data-act="undo" ${busy ? "disabled" : ""}>${icon("back", 18)}Take back</button>` : ""}</div>
+        ${undoBtn}</div>
       <button type="button" class="btn brass walkmap" data-act="openmap" ${busy ? "disabled" : ""}>${icon("boot", 20)}Walk on the map</button>`;
   }
   const speed = h.movement ?? h.move ?? 0;
   return `<button type="button" class="btn blood rollmove" data-act="startmove" ${busy || left <= 0 ? "disabled" : ""}>
     <span class="dice"><span class="rdie wide">${speed}</span></span>
-    <span class="lbl"><b>Move (${speed} squares)</b><small>1 Action · then walk on the map</small></span></button>`;
+    <span class="lbl"><b>Move (${speed} squares)</b><small>1 Action · then walk on the map</small></span></button>${undoBtn}`;
 }
 
 // One action tile: a portrait or an icon, a title and a line under it.

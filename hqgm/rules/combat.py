@@ -245,8 +245,11 @@ def attack(
     if not free_action:
         if int(turn.get("freeAttacks") or 0) > 0:
             turn["freeAttacks"] = int(turn["freeAttacks"]) - 1
+            turns.clear_move_undo(state)
         else:
             turns.spend_action(state)
+    else:
+        turns.clear_move_undo(state)
 
     dmg = 0 if m.get("statue") else int(res["damage"])
     before_hp = _monster_hp(m)
@@ -298,8 +301,9 @@ def attack(
         _set_monster_hp(m, after_hp)
         crit_txt = " CRITICAL HIT! (ignores Armor)" if res["crit"] else ""
         armor_txt = f" - {res['armor']} Armor" if res["armor"] else ""
+        raw_txt = dice.format_roll(res["d6"])
         msg = (f"{who} attacks {name}{tag}: rolls {res['d20']}+{res['accuracy']}={res['hitTotal']} "
-               f"vs Evasion {res['evasion']}{crit_txt} — Hit for {res['rawDamage']}{armor_txt} = {dmg} dmg.")
+               f"vs Evasion {res['evasion']}{crit_txt} — Hit for {raw_txt}{armor_txt} = {dmg} dmg.")
         if killed:
             fx_.record_kill(state, mid, m, hid)
             msg += f" {name} is destroyed!"
@@ -373,8 +377,6 @@ def resolve_monster_attack(
         if "body" in a:
             a["body"] = left
         fell = res["hit"] and left <= 0
-        if fell:
-            ally_fall(state, a)
         d_ref = {"k": "a", "id": target, "name": a["name"], "x": a["x"], "y": a["y"]}
         target_label = a["name"]
     else:
@@ -395,13 +397,34 @@ def resolve_monster_attack(
                 evasion = 1
                 armor = 0
             res = resolve_strike(m_acc, m_pow, evasion, armor)
-            dmg = int(res["damage"])
-            if res["hit"] and dmg > 0:
-                dmg = fx_.damage_hero(state, target, dmg, f"{m_name}'s attack")
-            left = int(h["hp"]) if "hp" in h else int(h.get("body") or 0)
-            fell = not h.get("alive", True)
+            cur_hp = int(h["hp"]) if "hp" in h else int(h.get("body") or 0)
+            dmg = min(int(res["damage"]), cur_hp) if res["hit"] else 0
+            left = max(0, cur_hp - dmg)
+            fell = res["hit"] and dmg > 0 and left <= 0 and bool(h.get("alive", True))
         d_ref = {"k": "h", "id": target, "x": h["x"], "y": h["y"]}
         target_label = the(target, state)
+
+    if not res["hit"]:
+        line = (f"{m_name} attacks {target_label}: rolls {res['d20']}+{res['accuracy']}={res['hitTotal']} "
+                f"vs Evasion {res['evasion']} — Miss!")
+    else:
+        crit_txt = " CRITICAL HIT!" if res["crit"] else ""
+        armor_txt = f" - {res['armor']} Armor" if res["armor"] else ""
+        raw_txt = dice.format_roll(res["d6"])
+        line = (f"{m_name} attacks {target_label}: rolls {res['d20']}+{res['accuracy']}={res['hitTotal']} "
+                f"vs Evasion {res['evasion']}{crit_txt} — Hit for {raw_txt}{armor_txt} = {dmg} dmg ({left} HP left).")
+        if fell and not is_ally:
+            line += f" {The(target, state)} has fallen!"
+    log(state, line, True)
+
+    # Apply HP loss / Rock Skin / fall AFTER logging the attack so secondary log lines appear chronologically after it.
+    if is_ally:
+        if fell:
+            ally_fall(state, state["allies"][target])
+    elif res["hit"] and dmg > 0:
+        dmg = fx_.damage_hero(state, target, dmg, f"{m_name}'s attack", log_hit=False)
+        left = int(state["heroes"][target]["hp"])
+        fell = not state["heroes"][target].get("alive", True)
 
     ev: dict[str, Any] = {
         "type": "mattack",
@@ -420,21 +443,13 @@ def resolve_monster_attack(
         "fell": fell,
         "left": left,
     }
-    if not res["hit"]:
-        line = (f"{m_name} attacks {target_label}: rolls {res['d20']}+{res['accuracy']}={res['hitTotal']} "
-                f"vs Evasion {res['evasion']} — Miss!")
-    else:
-        crit_txt = " CRITICAL HIT!" if res["crit"] else ""
-        armor_txt = f" - {res['armor']} Armor" if res["armor"] else ""
-        line = (f"{m_name} attacks {target_label}: rolls {res['d20']}+{res['accuracy']}={res['hitTotal']} "
-                f"vs Evasion {res['evasion']}{crit_txt} — Hit for {res['rawDamage']}{armor_txt} = {dmg} dmg ({left} HP left).")
     out = {**res, "attack": target, "damage": dmg, "fell": fell, "left": left}
     return out, ev, line
 
 
 def attack_now(state: GameState, mid: str, hid: str, fx: dict[str, Any], tag: str = "w") -> dict[str, Any]:
     """Monster ``mid`` makes 1 immediate free attack against hero ``hid`` (Wandering Monster, waking statue)."""
-    res, ev, line = resolve_monster_attack(state, mid, hid, is_ally=False)
+    res, ev, _line = resolve_monster_attack(state, mid, hid, is_ally=False)
     state["fx"] = {"id": fx["id"], "ts": fx["ts"], "ev": [ev]}
     state["dice"] = {
         "label": f"{monster_name(state['monsters'][mid])} attacks",
@@ -447,7 +462,6 @@ def attack_now(state: GameState, mid: str, hid: str, fx: dict[str, Any], tag: st
         "d6": res["d6"],
         "dmg": res["damage"],
     }
-    log(state, line, True)
     if state.get("phase") == "heroes" and state.get("active") == hid and not state["heroes"][hid].get("alive"):
         end_turn(state)
     return res

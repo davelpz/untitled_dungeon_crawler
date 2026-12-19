@@ -6,7 +6,7 @@ import { el, faceInner, FACES, reduceMotion, renderBoard, renderSide } from "./v
 import { combatLine, narrationDone, prefetch, say, who } from "./voice.js";
 import { fx3d } from "./view3d.js";
 import { sfx, steps } from "./sfx.js";
-import { throwDice } from "./diceroll.js";
+import { clearDiceThrow, throwDice } from "./diceroll.js";
 
 // ---------- Combat FX ----------
 // state.fx = { id, ts, ev: [event...] }. Every open board plays a new id once. Events:
@@ -305,8 +305,15 @@ async function playAreaSpell(e) {
   await fx3d.look(e.a.x, e.a.y);
   if (lasting) sfx(...lasting.sound); else sfx(e.fx === "lightning" ? "shot" : "hit", { gap: 120 });
   await fx3d.spell({ fx: e.fx, from: [e.a.x, e.a.y], at: [e.a.x, e.a.y], path: e.path, area: e.area, hold: T(HERO_ROLL) * rolls.length });
+  const firstD6 = atOnce.find(h => h.hit && h.d6 && h.d6.length);
+  if (firstD6) {
+    const landMs = throwDice(firstD6.d6, { flyMs: 900, holdMs: 1100 });
+    await fxWait(landMs + T(400));
+  }
   for (const h of atOnce) {
-    if (lasting && h.took !== false) fxFloat(h.d.x, h.d.y, lasting.word, "#e8dcc0"); else showHit(h);
+    if (lasting && h.took !== false) fxFloat(h.d.x, h.d.y, lasting.word, "#e8dcc0");
+    else if (h.d20 != null && !h.hit) fxFloat(h.d.x, h.d.y, "MISS", "#d8d2de");
+    else showHit(h);
     releaseFigure(h.d);
   }
   if (atOnce.length) await fxWait(T(700));
@@ -388,9 +395,16 @@ async function playSpell(e) {
     throwDice(thrown);
     await fxWait(T(1600));
     showTray();
+  } else if (e.d20 != null && e.hit && e.d6 && e.d6.length) {
+    // Offensive GDD spell (Firebolt, Frost Dart, Stone Fist, Wind Blast, Dread Ball of Flame): throw 3D damage d6!
+    const landMs = throwDice(e.d6, { flyMs: 900, holdMs: 1100 });
+    await fxWait(landMs + T(450));
+    showTray();
   }
   if (e.fx === "heal") {
     if (e.healed) fxFloat(d.x, d.y, `+${e.healed}`, "#8fe0a0");
+  } else if (e.d20 != null && !e.hit) {
+    fxFloat(d.x, d.y, "MISS", "#d8d2de");
   } else if (lasting && e.took !== false) {
     if (e.dmg) { showHit(e); await fxWait(T(500)); }    // Creeping Grasp hurts as it holds
     fxFloat(d.x, d.y, lasting.word, "#e8dcc0");          // the look that stays comes with releaseSpell
@@ -418,7 +432,7 @@ async function playFx(e) {
   }
   fx3d.aim(e.a, e.d);                    // in 3D a monster in this battle turns to the one it fights, now
   const box = $("cbx"); let skipped = false; const isSkipped = () => skipped;
-  box.onclick = () => { skipped = true; if (fxSkip) fxSkip(); };
+  box.onclick = () => { skipped = true; clearDiceThrow(); if (fxSkip) fxSkip(); };
   const A = fxWho(e.a), D = fxWho(e.d);
   const tokHtml = w => `<span class="tok" style="background:${w.color}">${esc(w.init)}</span>`;
   box.className = "cbx " + ((e.d && e.d.y < H/2) ? "bottom" : "top");
@@ -428,6 +442,7 @@ async function playFx(e) {
       <div class="vs">VS</div>
       <div class="col"><div class="who">${tokHtml(D)}${esc(D.label)}</div><div class="dd" id="cbD"></div><div class="note" id="cbDn"></div></div>
     </div>
+    <div class="dmgrow" id="cbDmgRow" hidden><div class="dmglbl" id="cbDmgLbl"></div><div class="dd" id="cbDmg"></div><div class="note" id="cbDmgNote"></div></div>
     <div class="res" id="cbR"></div><div class="sub" id="cbS"></div>`;
   box.hidden = false; void box.offsetWidth; box.classList.add("show");
   const cbA = $("cbA"), cbD = $("cbD"), R = $("cbR"), Sb = $("cbS");
@@ -438,17 +453,32 @@ async function playFx(e) {
                                      `${e.fxId}:${e.pid || ""}:${e.type}`));
   if ((e.type === "attack" || e.type === "mattack") && e.d20 != null) {
     const atkSrc = e.source ? `${e.source} · ` : "";
-    $("cbAn").textContent = `${atkSrc}Hit Check: 1d20 + ${e.accuracy} vs Eva ${e.evasion}`;
-    $("cbDn").textContent = e.hit ? "Damage Check" : `Target Evasion ${e.evasion}`;
+    const defArm = e.armor != null && e.armor > 0 ? ` · Arm ${e.armor}` : "";
+    // Stage 1: Show defender's passive Evasion right away (never spoils hit/miss) and roll d20 Hit Check.
+    cbD.innerHTML = `<span class="die eva landed">${e.evasion}</span>`;
+    $("cbAn").textContent = `${atkSrc}Hit Check: 1d20 + ${e.accuracy}`;
+    $("cbDn").textContent = `Evasion ${e.evasion}${defArm}`;
     await tumbleNums(cbA, [e.d20], 20, "d20", () => e.crit ? "crit" : (e.hit ? "hit" : "miss"), isSkipped);
     $("cbAn").textContent = `${atkSrc}${e.d20} + ${e.accuracy} = ${e.hitTotal} vs Eva ${e.evasion}`;
     if (e.hit && (e.d6 || []).length) {
-      await fxWait(skipped ? 0 : T(180));
-      await tumbleNums(cbD, e.d6, 6, "d6", () => e.crit ? "crit" : "hit", isSkipped);
-      const armTxt = e.crit ? " (ignores Armor)" : (e.armor ? ` - ${e.armor} Arm` : "");
-      $("cbDn").textContent = `${e.rawDamage}${armTxt} = ${e.dmg} dmg`;
-    } else {
-      cbD.innerHTML = `<span class="die eva landed">${e.evasion}</span>`;
+      // Stage 2: Dedicated Damage Roll (3D red d6 cubes flying across the board + red d6 dice rolling in the panel).
+      const dmgRow = $("cbDmgRow"), cbDmg = $("cbDmg"), cbDmgLbl = $("cbDmgLbl"), cbDmgNote = $("cbDmgNote");
+      R.textContent = e.crit ? "CRITICAL HIT!" : "HIT!";
+      R.className = "res " + (e.crit ? "kill" : "hit") + " slam";
+      await fxWait(skipped ? 0 : T(320));
+      R.className = "res";
+      dmgRow.hidden = false;
+      cbDmgLbl.textContent = e.crit ? `CRITICAL DAMAGE (${e.d6.length}d6 · Ignores Armor)` : `DAMAGE ROLL (${e.d6.length}d6)`;
+      cbDmgNote.textContent = "Rolling damage...";
+      const landMs = (skipped || reduceMotion()) ? 0 : throwDice(e.d6, { avoid: box, flyMs: 900, holdMs: 1300 });
+      await tumbleNums(cbDmg, e.d6, 6, "d6", () => e.crit ? "crit" : "hit", isSkipped);
+      if (!skipped && landMs > 0) {
+        const panelMs = T(520 + 110 * Math.max(0, e.d6.length - 1));
+        if (landMs > panelMs) await fxWait(landMs - panelMs);
+      }
+      const sumTxt = e.d6.length > 1 ? `${e.rawDamage} (${e.d6.join("+")})` : `${e.rawDamage}`;
+      const armTxt = e.crit ? " (ignores Armor)" : (e.armor ? ` - ${e.armor} Armor` : "");
+      cbDmgNote.textContent = `${sumTxt}${armTxt} = ${e.dmg} damage`;
     }
     if (!e.hit) {
       res = "MISS"; cls = "miss"; sub = `Rolled ${e.hitTotal} vs Evasion ${e.evasion}`;
@@ -529,6 +559,7 @@ async function playFx(e) {
     return;
   }
   await fxWait(skipped ? 350 : T(1500));
+  clearDiceThrow();
   box.classList.remove("show"); await fxWait(180);
 }
 let toastTimer = null, toastQ = [], toastBusy = false;

@@ -229,10 +229,12 @@ def spring_square(state: GameState, key: str, kind: str, v: Victim, hid: str, fx
         out["hit"] = hit
         if hit:
             note(state, fx, "A spear trap!", f"A spear thrusts out at {obj}!", hid)
-            out["damage"] = v.damage(1, "A spear trap")
+            why = f"A spear trap (rolled {out['roll'][0]})" if out.get("roll") else "A spear trap"
+            out["damage"] = v.damage(1, why)
         else:
             note(state, fx, "A spear trap!", f"A spear thrusts out, but {obj} dodges it{v.dodge_tail}.", hid)
-            log(state, f"A spear trap: {obj} dodges the spear.", True)
+            rolled = f" (rolled {out['roll'][0]})" if out.get("roll") else ""
+            log(state, f"A spear trap{rolled}: {obj} dodges the spear.", True)
             out["damage"] = 0
     elif kind == "block":
         _mark(state, key, "block", True)
@@ -241,7 +243,7 @@ def spring_square(state: GameState, key: str, kind: str, v: Victim, hid: str, fx
         out["roll"] = roll
         dmg_raw = (roll[0] + 1) // 2    # 1-2: 1 dmg, 3-4: 2 dmg, 5-6: 3 dmg
         note(state, fx, "A falling block!", f"The ceiling is caving in on {obj}! {v.block_tail}", hid)
-        out["damage"] = v.damage(dmg_raw, "A falling block trap")
+        out["damage"] = v.damage(dmg_raw, f"A falling block trap (rolled {roll[0]})")
     else:
         raise Illegal(f"Unknown trap kind {kind!r}.")
     return out
