@@ -1,22 +1,21 @@
-"""Turn order: whose turn it is, ending a turn, starting a round. Ported from web/js/board.js ("Turn flow").
+"""Turn order, 2-action economy, cooldown ticking, and out-of-combat resets (docs/GDD.md sections 3, 12, 13).
 
-* :func:`fresh_turn`: reset the per-turn record (``state.turn``) for a hero.
-* :func:`end_turn`: pass to the next living hero; after the last one it is Zargon's turn, or, with no
-  monsters, requests or pending attacks on the board, the next round starts at once.
-* :func:`start_round`: round + 1, first living hero; with every hero fallen the quest is over.
-* :func:`settle`: the rule the board used to apply when it received Zargon's write: once Zargon marked his
-  turn done (``zargonDone``) and no defense is left to roll, the next round starts. The server now runs it
-  after every write to game/state (an intent or Claude's write_doc), so no browser has to.
-
-Pure functions over the ``state`` dict (mutated in place).
+* :func:`fresh_turn`: reset ``state.turn`` for a hero with 2 Actions.
+* :func:`spend_action` / :func:`finish_action`: consume 1 Action (and stop an in-progress move if any).
+* :func:`tick_cooldowns`: at the start of a hero's turn, decrement all active spell/ability cooldowns by 1.
+* :func:`reset_out_of_combat`: whenever no living hero has any awake monster in Line of Sight, reset all
+  hero cooldowns to 0 and auto-recover thrown weapons (Daggers); also fade Courage if no monster is in LoS.
+* :func:`end_turn`, :func:`start_round`, :func:`settle`: round progression.
 """
 
 from __future__ import annotations
 
-from . import effects
-from .figures import The, label
+from . import Illegal, effects, equipment
+from .figures import The, can_see, label, the
 from .reveal import log
-from .schema import GameState
+from .schema import GameState, Quest
+
+ACTIONS_PER_TURN = 2
 
 
 def alive_order(state: GameState) -> list[str]:
@@ -25,17 +24,111 @@ def alive_order(state: GameState) -> list[str]:
 
 def fresh_turn(state: GameState, hero: str) -> None:
     h = state["heroes"][hero]
-    state["turn"] = {"hero": hero, "moveRoll": None, "moveLeft": 0, "moved": False, "actionDone": False,
-                     "sx": h["x"], "sy": h["y"]}
+    state["turn"] = {
+        "hero": hero,
+        "actionsLeft": ACTIONS_PER_TURN,
+        "freeAttacks": 0,
+        "freeSteps": 0,
+        "movedThisTurn": False,
+        "usedTriggered": [],
+        "moveRoll": None,
+        "moveLeft": 0,
+        "moved": False,
+        "actionDone": False,
+        "sx": h["x"],
+        "sy": h["y"],
+    }
+
+
+def actions_left(state: GameState) -> int:
+    """Remaining standard Actions for the active hero this turn."""
+    turn = state.get("turn") or {}
+    return int(turn.get("actionsLeft", 0))
+
+
+def require_action(state: GameState) -> None:
+    """Raise Illegal if the active hero has no Actions left this turn."""
+    if actions_left(state) <= 0:
+        raise Illegal("You have no Actions left this turn.")
+
+
+def spend_action(state: GameState, *, keep_move: bool = False) -> int:
+    """Consume 1 Action from the active hero's turn. Unless ``keep_move`` is True (when starting a Move
+    action), any remaining squares of an earlier Move action are ended. Returns actions remaining."""
+    require_action(state)
+    turn = state["turn"]
+    left = actions_left(state) - 1
+    turn["actionsLeft"] = left
+    turn["actionDone"] = left <= 0
+    if not keep_move:
+        turn["moveLeft"] = 0
+    return left
 
 
 def finish_action(state: GameState) -> None:
-    """The hero used their action. A hero who already moved loses the rest of the move (HeroQuest: move
-    then act, or act then move, but one move)."""
-    turn = state["turn"]
-    turn["actionDone"] = True
-    if turn.get("moved"):
-        turn["moveLeft"] = 0
+    """Spend 1 Action (compat name used across rules modules)."""
+    spend_action(state)
+
+
+def tick_cooldowns(state: GameState, hero: str) -> list[str]:
+    """Reduce all active spell/ability cooldowns on ``hero`` by 1 at turn start. Returns names now ready."""
+    h = state["heroes"][hero]
+    cds = dict(h.get("cooldowns") or {})
+    if not cds:
+        return []
+    ready: list[str] = []
+    updated: dict[str, int] = {}
+    for name, turns_left in cds.items():
+        nxt = int(turns_left) - 1
+        if nxt <= 0:
+            ready.append(name)
+        else:
+            updated[name] = nxt
+    h["cooldowns"] = updated
+    return ready
+
+
+def reset_out_of_combat(state: GameState, quest: Quest) -> bool:
+    """Out-of-combat LoS reset (GDD sections 9, 12.1, 13.1):
+
+    * Whenever NO living hero has any awake monster in Line of Sight:
+      - reset all hero spell/ability cooldowns to 0;
+      - auto-recover all thrown weapons (Daggers);
+      - fade Courage buffs.
+    * During combat, also fade Courage on any individual hero who has no awake monster in LoS.
+    Returns True if a party-wide out-of-combat reset cleared anything."""
+    monsters = [m for m in (state.get("monsters") or {}).values() if m.get("statue") != "asleep"]
+    living = [(hid, h) for hid, h in (state.get("heroes") or {}).items() if h.get("alive")]
+    if not living:
+        return False
+
+    hero_sees: dict[str, bool] = {}
+    for hid, h in living:
+        pos = (h["x"], h["y"])
+        hero_sees[hid] = any(can_see(state, quest, pos, (m["x"], m["y"]), viewer_side="hero") for m in monsters)
+
+    # Per-hero Courage check:
+    for hid, h in living:
+        if not hero_sees[hid] and any(e.get("breakNoLos") for e in effects.effects(h)):
+            h["effects"] = [e for e in effects.effects(h) if not e.get("breakNoLos")]
+            if not h["effects"]:
+                del h["effects"]
+            log(state, f"No monster in sight: {the(hid, state)}'s Courage fades.", True)
+
+    if any(hero_sees.values()):
+        return False
+
+    cleared = False
+    for hid, h in living:
+        if h.get("cooldowns"):
+            h["cooldowns"] = {}
+            cleared = True
+        if h.get("thrownWeapons"):
+            recovered = list(h["thrownWeapons"])
+            h["thrownWeapons"] = []
+            log(state, f"Out of combat: {the(hid, state)} recovers {', '.join(recovered)}.", True)
+            cleared = True
+    return cleared
 
 
 def start_round(state: GameState) -> None:
@@ -44,15 +137,12 @@ def start_round(state: GameState) -> None:
     state["zargonDone"] = False
     order = alive_order(state)
     if not order:
-        # No hero left on the board. The quest is not ended here: Claude ends it (end_quest, its closing words and
-        # the ending scroll); hqgm.rules.ending has already set questOver.
         state["phase"] = "over"
         gone = any(h.get("escaped") for h in state["heroes"].values())
         log(state, "Every hero has left the board." if gone else "All heroes have fallen.")
         return
     state["active"] = order[0]
     fresh_turn(state, order[0])
-    # The round divider goes in without the log cap, exactly like board.js; the next log() trims.
     state.setdefault("log", []).append({"r": state["round"], "m": f"Zargon's turn is over. Round {state['round']} begins.",
                                         "h": True})
     log(state, f"{label(order[0], state)}'s turn.")
@@ -60,9 +150,11 @@ def start_round(state: GameState) -> None:
 
 
 def _turn_begins(state: GameState, hero: str) -> None:
-    """Start-of-turn effects (M6): break attempts, and a hero who is asleep, paralyzed, commanded or hit by
-    Tempest skips the turn. Without effects this does nothing (no dice are rolled)."""
+    """Start-of-turn hooks: tick cooldowns, expire until-next-turn buffs/debuffs, resync stats, and check
+    disabling status effects."""
+    tick_cooldowns(state, hero)
     why = effects.hero_turn_starts(state, hero)
+    equipment.sync_stats(hero, state["heroes"][hero])
     if why:
         log(state, f"{The(hero, state)} {why}.")
         end_turn(state)
@@ -73,14 +165,10 @@ def end_turn(state: GameState) -> None:
     active = state.get("active")
     i = order.index(active) if active in order else -1
     if i < 0 and active in (state.get("order") or []):
-        # The active hero fell on their own turn (a trap, a Hazard! card): play passes to the next living
-        # hero after them in turn order, not straight to Zargon.
         full = state["order"]
         later = [h for h in full[full.index(active) + 1:] if h in order]
         i = order.index(later[0]) - 1 if later else len(order) - 1
     state["dice"] = None
-    # i is the place before the next hero: -1 when the first hero in turn order fell (or escaped) on their own
-    # turn and the next living hero is the first in the list (it used to pass straight to Zargon then).
     gone = active in (state.get("order") or []) and active not in order
     if (0 <= i or (gone and i == -1)) and i < len(order) - 1:
         nxt = order[i + 1]
@@ -89,11 +177,7 @@ def end_turn(state: GameState) -> None:
         log(state, f"{label(nxt, state)}'s turn.")
         _turn_begins(state, nxt)
     elif not awake(state) and not state.get("requests") and not state.get("pending"):
-        # Nothing on the board for Zargon to move: skip his turn without a round trip to Claude. A statue still
-        # asleep (Quests 5 and 11) cannot act until something wakes it, so it does not count (Dave, 11 Dec 2026:
-        # with only Quest 11's gargoyle on the board, every round asked for "go" and Claude had nothing to do).
-        # The words give nothing away about the statue.
-        state["turn"] = None  # type: ignore[typeddict-item]  # null between hero turns (schema.GameState.turn)
+        state["turn"] = None  # type: ignore[typeddict-item]
         log(state, "Nothing stirs. Zargon's turn passes." if state.get("monsters")
             else "No monsters on the board. Zargon's turn passes.")
         state["dice"] = None
@@ -102,17 +186,17 @@ def end_turn(state: GameState) -> None:
         state["phase"] = "zargon"
         state["active"] = None
         state["zargonDone"] = False
-        state["turn"] = None  # type: ignore[typeddict-item]  # null between hero turns (schema.GameState.turn)
+        state["turn"] = None  # type: ignore[typeddict-item]
         log(state, "The heroes have moved. Zargon's turn.")
 
 
 def awake(state: GameState) -> list[str]:
-    """The monsters on the board that can act on Zargon's turn: all but a statue still asleep."""
+    """The monsters on the board that can act on the GM turn: all but a statue still asleep."""
     return [mid for mid, m in (state.get("monsters") or {}).items() if m.get("statue") != "asleep"]
 
 
 def settle(state: GameState) -> bool:
-    """Start the next round when Zargon is done and every defense is rolled. Returns True if it did."""
+    """Start the next round when the GM is done and no defense is pending. Returns True if it did."""
     if state.get("phase") == "zargon" and state.get("zargonDone") and not state.get("pending"):
         state["dice"] = None
         start_round(state)

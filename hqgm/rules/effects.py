@@ -36,7 +36,7 @@ combat so old saves keep working.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, cast
 
 from .. import cards, dice
 from ..roster import monster_name
@@ -113,9 +113,33 @@ def cannot_defend(fig: Figure) -> bool:
     return has(fig, "sleep") or has(fig, "paralyzed")
 
 
-def mind_break_roll(mind: int) -> tuple[list[int], bool]:
-    """1 red die per Mind Point; a 6 breaks the spell. A figure with no Mind cannot break it this way."""
-    roll = dice.roll_red(max(0, mind))
+def _hero_hp(h: dict[str, Any]) -> int:
+    return int(h["hp"]) if "hp" in h else int(h.get("body") or 0)
+
+
+def _hero_max_hp(h: dict[str, Any]) -> int:
+    return int(h["maxHp"]) if "maxHp" in h else int(h.get("maxBody") or _hero_hp(h))
+
+
+def _set_hero_hp(h: dict[str, Any], val: int) -> None:
+    h["hp"] = val
+    if "body" in h:
+        h["body"] = val
+
+
+def _monster_hp(m: dict[str, Any]) -> int:
+    return int(m["hp"]) if "hp" in m else int(m.get("body") or 0)
+
+
+def _set_monster_hp(m: dict[str, Any], val: int) -> None:
+    m["hp"] = val
+    if "body" in m:
+        m["body"] = val
+
+
+def mind_break_roll(mind: int = 1) -> tuple[list[int], bool]:
+    """Roll 1d6 (or ``mind`` d6 if > 1) to shake off a status effect; a 6 breaks it."""
+    roll = dice.roll_d6(max(1, mind))
     return roll, 6 in roll
 
 
@@ -125,9 +149,9 @@ def try_break(state: GameState, hid: str, kind: str) -> bool:
     who = label(hid, state)
     src = (get(h, kind) or [{}])[0].get("src", kind)
     if kind in MIND_BREAK:
-        roll, broken = mind_break_roll(h["mind"])
+        roll, broken = mind_break_roll(int(h.get("mind") or 1))
     elif kind == "dreadlights":
-        roll = dice.roll_red(1)
+        roll = dice.roll_d6(1)
         broken = roll[0] >= 5
     else:
         return False
@@ -141,12 +165,13 @@ def try_break(state: GameState, hid: str, kind: str) -> bool:
 def hero_turn_starts(state: GameState, hid: str) -> str | None:
     """Start-of-turn effects for the hero whose turn begins. Returns why the turn is skipped, or None.
 
-    Order: break attempts first (Fear, Sleep, paralysis, Command, Dreadlights), then a missed turn from
-    Tempest is used up. A hero still disabled after that skips the turn.
-    """
+    Clears "until start of your next turn" buffs/debuffs (Potion of Defense, Reckless Strike),
+    runs break attempts on lasting ailments, and checks disabling effects."""
     h = state["heroes"][hid]
     if not effects(h):
         return None
+    remove(h, "defenseBuff")
+    remove(h, "evasionPenalty")
     for e in get(h, "stone"):
         # Quest 7: "unable to move for five of their turns ... After five of their turns, they come back to life."
         left = int(e.get("turns") or 0)
@@ -166,10 +191,10 @@ def hero_turn_starts(state: GameState, hid: str) -> str | None:
 
 
 def monster_wakes(state: GameState, m: Monster) -> bool:
-    """Start of Zargon's turn: a sleeping monster tries to wake (6 on 1 red die per Mind Point). True if awake."""
+    """Start of GM turn: a sleeping monster tries to wake (6 on 1d6). True if awake."""
     if not has(m, "sleep"):
         return True
-    roll, broken = mind_break_roll(m.get("mind", 0))
+    roll, broken = mind_break_roll(int(m.get("mind") or 1))
     if broken:
         remove(m, "sleep")
     log(state, f"{monster_name(m)} stirs in its sleep: rolls {', '.join(map(str, roll)) or 'nothing'}. "
@@ -206,17 +231,20 @@ def dying(state: GameState) -> list[str]:
 
 
 def damage_hero(state: GameState, hid: str, amount: int, why: str) -> int:
-    """Take ``amount`` Body from a hero (not below 0), fell them at 0. Returns the damage done."""
+    """Take ``amount`` HP from a hero (not below 0), fell them at 0. Returns the damage done."""
     h = state["heroes"][hid]
+    hd = cast(dict[str, Any], h)
     if stone(h):
         log(state, f"{why}: {the(hid, state)} is a stone statue and cannot be harmed.", True)
         return 0
-    dmg = max(0, min(amount, h["body"]))
-    h["body"] -= dmg
+    cur = _hero_hp(hd)
+    dmg = max(0, min(amount, cur))
+    left = cur - dmg
+    _set_hero_hp(hd, left)
     hero_damaged(state, hid, dmg)
-    msg = (f"{why}: {the(hid, state)} loses {dmg} Body ({h['body']} left)." if dmg
+    msg = (f"{why}: {the(hid, state)} loses {dmg} HP ({left} left)." if dmg
            else f"{why}: {the(hid, state)} takes no damage.")
-    if h["body"] <= 0 and h.get("alive"):
+    if left <= 0 and h.get("alive"):
         fall(state, hid)
         msg += f" {The(hid, state)} has fallen!"
     log(state, msg, True)
@@ -260,38 +288,39 @@ def record_kill(state: GameState, mid: str, m: Monster, by: str | None) -> None:
 
 def damage_monster(state: GameState, mid: str, amount: int, why: str, *, by: str | None = None,
                    spell: str | None = None) -> int:
-    """Take ``amount`` Body from a monster; at 0 it is removed and listed in ``dead``.
-
-    ``by``: the hero who did it (``killedBy`` remembers who destroyed each monster, for a prize the quest gives
-    the killer). ``spell``: the spell doing it, checked against the monster's immunities. A statue
-    (``statue``, Quests 5 and 11) takes no damage until it has moved or attacked."""
+    """Take ``amount`` HP from a monster; at 0 it is removed and listed in ``dead``."""
     m = state["monsters"][mid]
+    md = cast(dict[str, Any], m)
     name = monster_name(m)
     blocked = immune(m, spell=spell) if spell else None
     if blocked or m.get("statue"):
         log(state, f"{why}: {blocked or name + ' is stone and takes no damage.'}", True)
         return 0
     dmg = max(0, amount)
-    m["body"] -= dmg
-    if dmg and m["body"] <= 0:
+    left = _monster_hp(md) - dmg
+    _set_monster_hp(md, left)
+    if dmg and left <= 0:
         record_kill(state, mid, m, by)
         log(state, f"{why}: {name} is destroyed!", True)
     elif dmg:
-        log(state, f"{why}: {name} takes {dmg} damage ({m['body']} Body left).", True)
+        log(state, f"{why}: {name} takes {dmg} damage ({left} HP left).", True)
     else:
         log(state, f"{why}: {name} takes no damage.", True)
     return dmg
 
 
 def heal_hero(state: GameState, hid: str, amount: int, why: str) -> int:
-    """Restore up to ``amount`` Body, not above the starting Body. A fallen hero healed above 0 rises."""
+    """Restore up to ``amount`` HP, not above max HP. A fallen hero healed above 0 rises."""
     h = state["heroes"][hid]
+    hd = cast(dict[str, Any], h)
     if h.get("escaped"):
         return 0                          # off the board (escape quests): out of reach of any healing
-    healed = max(0, min(amount, h["maxBody"] - h["body"]))
-    h["body"] += healed
-    msg = f"{why}: {the(hid, state)} regains {healed} Body ({h['body']}/{h['maxBody']})."
-    if h["body"] > 0 and not h.get("alive"):
+    cur, top = _hero_hp(hd), _hero_max_hp(hd)
+    healed = max(0, min(amount, top - cur))
+    now_hp = cur + healed
+    _set_hero_hp(hd, now_hp)
+    msg = f"{why}: {the(hid, state)} regains {healed} HP ({now_hp}/{top})."
+    if now_hp > 0 and not h.get("alive"):
         h["alive"] = True
         msg += f" {The(hid, state)} rises!"
     log(state, msg, True)

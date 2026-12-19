@@ -63,7 +63,7 @@ from typing import Any, cast
 from .. import dice
 from ..board import cell_key
 from ..roster import has_ability
-from . import Illegal, equipment
+from . import Illegal, equipment, turns
 from . import effects as fx_
 from .figures import (
     ORTHOGONAL,
@@ -86,7 +86,8 @@ from .turns import end_turn, finish_action
 
 SQUARE_KINDS = ("pit", "spear", "block")
 KIND_NAMES = {"pit": "pit trap", "spear": "spear trap", "block": "falling block trap", "chest": "trapped chest"}
-TOOL_KIT = "Tool Kit"
+TOOL_KIT = "Toolkit"
+LEGACY_TOOL_KIT = "Tool Kit"
 
 
 # ----- lookups -----
@@ -128,7 +129,8 @@ def monster_dice(state: GameState, m: Monster, n: int) -> int:
 
 
 def _has_tool_kit(state: GameState, hid: str) -> bool:
-    return TOOL_KIT in ((state.get("items") or {}).get(hid) or [])
+    bag = (state.get("items") or {}).get(hid) or []
+    return TOOL_KIT in bag or LEGACY_TOOL_KIT in bag
 
 
 def hurting_blocks(quest: Quest) -> bool:
@@ -214,16 +216,16 @@ def spring_square(state: GameState, key: str, kind: str, v: Victim, hid: str, fx
     cap = obj[0].upper() + obj[1:]
     if kind == "pit":
         _mark(state, key, "pit", True)
-        note(state, fx, "A pit!", f"{cap} has stumbled into a pit and loses 1 Body Point.", hid)
+        note(state, fx, "A pit!", f"{cap} has stumbled into a pit and loses 1 HP.", hid)
         out["damage"] = v.damage(1, "A pit trap")
     elif kind == "spear":
         _gone(state, key)
         hit = True
         if spear_rolls:
-            roll = dice.roll_combat(1)
-            state["dice"] = {"label": "Spear trap", "combat": roll, "mark": "skull"}
+            roll = dice.roll_d6(1)
+            state["dice"] = {"label": "Spear trap", "d6": roll, "red": roll}
             out["roll"] = roll
-            hit = roll[0] == "skull"
+            hit = roll[0] >= 4
         out["hit"] = hit
         if hit:
             note(state, fx, "A spear trap!", f"A spear thrusts out at {obj}!", hid)
@@ -234,11 +236,12 @@ def spring_square(state: GameState, key: str, kind: str, v: Victim, hid: str, fx
             out["damage"] = 0
     elif kind == "block":
         _mark(state, key, "block", True)
-        roll = dice.roll_combat(3)
-        state["dice"] = {"label": "Falling block", "combat": roll, "mark": "skull"}
+        roll = dice.roll_d6(1)
+        state["dice"] = {"label": "Falling block", "d6": roll, "red": roll}
         out["roll"] = roll
+        dmg_raw = (roll[0] + 1) // 2    # 1-2: 1 dmg, 3-4: 2 dmg, 5-6: 3 dmg
         note(state, fx, "A falling block!", f"The ceiling is caving in on {obj}! {v.block_tail}", hid)
-        out["damage"] = v.damage(roll.count("skull"), "A falling block trap")
+        out["damage"] = v.damage(dmg_raw, "A falling block trap")
     else:
         raise Illegal(f"Unknown trap kind {kind!r}.")
     return out
@@ -246,14 +249,14 @@ def spring_square(state: GameState, key: str, kind: str, v: Victim, hid: str, fx
 
 def spring(state: GameState, hid: str, key: str, kind: str, how: str,
            fx: dict[str, Any] | None = None) -> dict[str, Any]:
-    """The hero on ``key`` springs the trap. ``how``: "step" (walked onto it), "jump" or "disarm" (a failed
-    roll). Returns what happened. Ends the turn where the book says so."""
+    """The hero on ``key`` springs the trap (GDD section 11.4): stepping onto an unrevealed trap springs it
+    and ends the current Move action (not the whole turn, unless the hero falls to 0 HP)."""
     h = state["heroes"][hid]
     turn = state.get("turn") or {}
     turn["noUndo"] = True
     v = Victim(obj=f"{the(hid, state)}", damage=lambda n, why: fx_.damage_hero(state, hid, n, why),
                alive=lambda: bool(h.get("alive")), dodge_tail=" and carries on",
-               block_tail="Step off the rubble, ahead or back: that ends the turn.")
+               block_tail="Step off the rubble, ahead or back.")
     out: dict[str, Any] = {"trap": kind, "at": [h["x"], h["y"]]}
     res = spring_square(state, key, kind, v, hid, fx, spear_rolls=how == "step")
     hit = res.pop("hit", True)
@@ -264,9 +267,12 @@ def spring(state: GameState, hid: str, key: str, kind: str, how: str,
         out["mustLeave"] = True
         return out
     if kind != "spear" or hit:
-        out["turnEnded"] = True
-    if out.get("turnEnded") and state.get("phase") == "heroes" and state.get("active") == hid:
+        turn["moveLeft"] = 0
+        turn["freeSteps"] = 0
+        out["moveEnded"] = True
+    if not h.get("alive") and state.get("phase") == "heroes" and state.get("active") == hid:
         end_turn(state)
+        out["turnEnded"] = True
     return out
 
 
@@ -469,7 +475,8 @@ def jump_targets(state: GameState, hid: str, blocker: Blocker) -> list[dict[str,
 
 def jump(state: GameState, quest: Quest, trap: list[int], to: list[int], hid: str,
          fx: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Jump over the trap on ``trap`` (next to the hero) to land on ``to`` (next to the trap)."""
+    """Jump over a revealed trap (GDD section 11.4): roll 1d6 — on 2-6 clear it (costs 2 movement squares);
+    on 1 trigger it and end the current Move action."""
     h = state["heroes"][hid]
     turn = state["turn"]
     tx, ty, lx, ly = int(trap[0]), int(trap[1]), int(to[0]), int(to[1])
@@ -477,47 +484,42 @@ def jump(state: GameState, quest: Quest, trap: list[int], to: list[int], hid: st
     if why:
         raise Illegal(why)
     t = square_trap(state, quest, tx, ty)
-    assert t is not None                          # jump_refusal found a live trap the heroes know there
-    roll = dice.roll_combat(1)
-    state["dice"] = {"label": f"{label(hid, state)} jumps", "combat": roll, "mark": "skull"}
+    assert t is not None
+    roll = dice.roll_d6(1)
+    state["dice"] = {"label": f"{label(hid, state)} jumps", "d6": roll, "red": roll}
     turn["noUndo"] = True
     turn["moved"] = True
-    if roll[0] == "skull":
-        log(state, f"{The(hid, state)} tries to jump the {KIND_NAMES[t['kind']]} and falls short!", True)
+    turn["movedThisTurn"] = True
+    if roll[0] == 1:
+        log(state, f"{The(hid, state)} tries to jump the {KIND_NAMES[t['kind']]} (rolls 1) and falls short!", True)
         h["x"], h["y"] = tx, ty
+        turn["moveLeft"] = 0
         reveal_from(state, quest, tx, ty)
-        if t["sprung"]:   # an open pit: in it, and that ends the turn
+        if t["sprung"]:
             dmg = fx_.damage_hero(state, hid, 1, "A pit trap")
-            # The scroll every board shows, and the voice's call-out with it (it was missing here: Quest 5
-            # playtest, 8 Dec 2026, the Dwarf fell short of the open pit in silence).
-            note(state, fx, "A pit!", f"{The(hid, state)} falls short and tumbles into the pit, losing {dmg} Body Point"
-                 f"{'' if dmg == 1 else 's'}.", hid)
-            if state.get("active") == hid:
+            note(state, fx, "A pit!", f"{The(hid, state)} falls short and tumbles into the pit, losing {dmg} HP.", hid)
+            out: dict[str, Any] = {"jumped": False, "roll": roll, "trap": "pit", "damage": dmg, "moveEnded": True}
+            if not h.get("alive") and state.get("active") == hid:
                 end_turn(state)
-            return {"jumped": False, "roll": roll, "trap": "pit", "damage": dmg, "turnEnded": True}
+                out["turnEnded"] = True
+            return out
         res = spring(state, hid, cell_key(tx, ty), t["kind"], "jump", fx)
-        if state.get("active") == hid and not res.get("mustLeave"):
-            end_turn(state)
-            res["turnEnded"] = True
         return {"jumped": False, "roll": roll, **res}
     h["x"], h["y"] = lx, ly
     turn["moveLeft"] -= 2
     reveal_from(state, quest, lx, ly)
-    log(state, f"{The(hid, state)} leaps over the {KIND_NAMES[t['kind']]}.", True)
+    log(state, f"{The(hid, state)} leaps over the {KIND_NAMES[t['kind']]} (rolls {roll[0]}).", True)
     return {"jumped": True, "roll": roll, "at": [lx, ly]}
 
 
 def disarm_refusal(state: GameState, hid: str, trap: tuple[int, int]) -> str | None:
-    """Why the hero may not disarm the trap on ``trap`` now, or None: an action, for a hero with the ``disarm``
-    ability (the Dwarf) or a Tool Kit, on a trap they have found that has not been sprung, standing right next
-    to it (a chest trap: next to the chest, diagonally too), with nobody on it. Everything it reads is in
-    game/state, so the intent and the board's options call it the same way (issue #76: the board used to offer
-    a disarm to a hero held by vines)."""
+    """Why the hero may not disarm the trap on ``trap`` now (GDD section 11.4): costs 1 Action, requires
+    Dwarf (Dungeon Delver) or a Toolkit, adjacent to a revealed unsprung trap."""
     h = state["heroes"][hid]
-    if (state.get("turn") or {}).get("actionDone"):
-        return "You have already taken your action this turn."
+    if turns.actions_left(state) <= 0:
+        return "You have no Actions left this turn."
     if not has_ability(hid, "disarm") and not _has_tool_kit(state, hid):
-        return "Only the Dwarf, or a hero with a Tool Kit, can disarm traps."
+        return "Only the Dwarf, or a hero carrying a Toolkit, can disarm traps."
     tx, ty = trap
     k = known_traps(state).get(cell_key(tx, ty))
     if not k or k.get("sprung"):
@@ -538,8 +540,8 @@ def disarm_refusal(state: GameState, hid: str, trap: tuple[int, int]) -> str | N
 
 def disarm(state: GameState, quest: Quest, trap: list[int], hid: str,
            fx: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Disarm a trap the heroes know about (an action). A hero with the ``disarm`` ability (the Dwarf)
-    needs no Tool Kit and fails only on a black shield; with a Tool Kit a skull fails."""
+    """Disarm a revealed trap (1 Action, GDD section 11.4): roll 1d6 — Dwarf succeeds on 2-6; Toolkit
+    succeeds on 4-6; failing triggers the trap."""
     h = state["heroes"][hid]
     turn = state["turn"]
     who = label(hid, state)
@@ -548,14 +550,15 @@ def disarm(state: GameState, quest: Quest, trap: list[int], hid: str,
     if why:
         raise Illegal(why)
     natural = has_ability(hid, "disarm")
+    need = 2 if natural else 4
     key = cell_key(tx, ty)
     k = known_traps(state)[key]
-    roll = dice.roll_combat(1)
-    state["dice"] = {"label": f"{who} disarms", "combat": roll, "mark": "black" if natural else "skull"}
+    roll = dice.roll_d6(1)
+    state["dice"] = {"label": f"{who} disarms", "d6": roll, "red": roll}
     turn["noUndo"] = True
-    failed = roll[0] == ("black" if natural else "skull")
+    failed = roll[0] < need
     name = KIND_NAMES[k["kind"]]
-    out: dict[str, Any] = {"roll": roll, "trap": k["kind"]}
+    out: dict[str, Any] = {"roll": roll, "need": need, "trap": k["kind"]}
     if k["kind"] == "chest":
         qt = _quest_trap(quest, key) or {}
         letter = qt.get("note")
@@ -563,8 +566,6 @@ def disarm(state: GameState, quest: Quest, trap: list[int], hid: str,
         state["trapsDisarmed"] = (state.get("trapsDisarmed") or []) + ([letter] if letter else [])
         trap_def = ((quest.get("notes") or {}).get(letter or "") or {}).get("trap") or {}
         if failed and trap_def.get("do") is not None:
-            # A trap with its own effects (Quest 11's B: the gargoyle wakes and attacks). They need the quest
-            # events, which sit above this module, so the caller runs them (hqgm.actions._disarm).
             log(state, trap_def.get("text") or "The trap springs!", True)
             out.update(disarmed=False, springs=letter)
         elif failed:
@@ -573,34 +574,22 @@ def disarm(state: GameState, quest: Quest, trap: list[int], hid: str,
                 h["poisonDamage"] = int(h.get("poisonDamage") or 0) + dmg
             out.update(disarmed=False, damage=dmg)
         else:
-            log(state, f"{The(hid, state)} disarms the {name}.", True)
+            log(state, f"{The(hid, state)} disarms the {name} (rolls {roll[0]}).", True)
             out["disarmed"] = True
-            if trap_def.get("disarmText"):        # Quest 11: the hero learns what it would have done
+            if trap_def.get("disarmText"):
                 note(state, fx, "Trap disarmed", trap_def["disarmText"], hid)
         finish_action(state)
         if state.get("active") == hid and not h.get("alive"):
             end_turn(state)
         return out
-    # A square trap: the hero moves onto it to work on it. That step is part of the action. Before rolling
-    # to move it costs nothing and the hero may still roll and move afterwards; during a move it costs 1.
-    h["x"], h["y"] = tx, ty
-    if turn.get("moveRoll"):
-        turn["moved"] = True
-    if turn.get("moveLeft"):
-        turn["moveLeft"] -= 1
-    reveal_from(state, quest, tx, ty)
+    finish_action(state)
     if failed:
-        log(state, f"{The(hid, state)} fumbles the {name}!", True)
+        log(state, f"{The(hid, state)} fumbles the {name} (rolls {roll[0]}, needed {need}+)!", True)
+        h["x"], h["y"] = tx, ty
+        reveal_from(state, quest, tx, ty)
         out.update(disarmed=False, **spring(state, hid, key, k["kind"], "disarm", fx))
-        if state.get("active") == hid and not out.get("mustLeave"):
-            end_turn(state)
-            out["turnEnded"] = True
-        elif state.get("active") == hid:
-            turn["actionDone"] = True
         return out
     _gone(state, key)
-    log(state, f"{The(hid, state)} disarms the {name}. The square is safe now.", True)
+    log(state, f"{The(hid, state)} disarms the {name} (rolls {roll[0]}). The square is safe now.", True)
     out["disarmed"] = True
-    # Disarming is the action, but the book lets the hero carry on with the move afterwards (p.19).
-    turn["actionDone"] = True
     return out

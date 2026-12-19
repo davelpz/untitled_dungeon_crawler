@@ -35,6 +35,7 @@ def after_change(state: GameState, quest: Quest, fx: dict[str, Any]) -> list[dic
         return []
     traps.drop_behind(state, quest, fx)
     played = events.check(state, quest, fx, fx_rev(fx), int(fx["ts"]))
+    turns.reset_out_of_combat(state, quest)
     turns.settle(state)
     ending.check(state, quest)
     return played

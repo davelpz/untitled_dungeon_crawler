@@ -43,7 +43,7 @@ class Hero(TypedDict, total=False):
     accuracy: int
     power: int
     evasion: int
-    armor: int | str | None          # int in GDD v1.4 (mitigation); str | None only in legacy Phase 1-2 callers
+    armor: int
     slots: EquipmentSlots
     backpack: list[str]
     cooldowns: dict[str, int]        # spell or ability name -> turns remaining
@@ -92,7 +92,7 @@ class Monster(TypedDict, total=False):
     accuracy: int
     power: int
     evasion: int
-    armor: int | str | None          # int in GDD v1.4 (mitigation); str | None only in legacy Phase 1-2 callers
+    armor: int
     actionsPenalty: int       # reduced actions next GM turn (Tempest, Shield Bash)
     movePenalty: int          # reduced movement next GM turn (Frost Dart)
     # Legacy HeroQuest fields (retained temporarily during Phases 1-4 migration):
@@ -119,6 +119,8 @@ class Ally(TypedDict, total=False):
     name: str
     x: int
     y: int
+    hp: int
+    maxHp: int
     body: int
     maxBody: int
     defend: int
@@ -336,7 +338,7 @@ class QuestMonster(TypedDict, total=False):
     accuracy: int
     power: int
     evasion: int
-    armor: int | str | None          # int in GDD v1.4 (mitigation); str | None only in legacy Phase 1-2 callers
+    armor: int
     # Legacy HeroQuest stat overrides (if present on old saves):
     body: int
     maxBody: int              # only for a wounded monster that cast Escape: its full Body (body is what is left)

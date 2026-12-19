@@ -36,7 +36,7 @@ from ..board import cell_key, door_cells, reg
 from ..roster import is_monster_type, monster_name, new_monster
 from . import Illegal, ask, events
 from . import effects as fx_
-from .combat import attack_now, hero_weapons
+from .combat import attack_now
 from .figures import The, free_squares_around, label, the
 from .reveal import find_secret_door, log, visible_corridor
 from .schema import GameState, Hero, Note, Quest
@@ -67,7 +67,7 @@ def _in_view(state: GameState, quest: Quest, x: int, y: int) -> set[str]:
 
 
 # Searches the server resolves by itself, the moment the hero asks.
-AUTO_KINDS = frozenset({"treasure", "secret", "traps"})
+AUTO_KINDS = frozenset({"treasure", "secret", "traps", "traps_and_secrets"})
 
 
 def resolve_now(state: GameState, quest: Quest, deck: dict[str, Any] | None, rev: int, now: int,
@@ -133,7 +133,7 @@ def resolve_request(state: GameState, quest: Quest, deck: dict[str, Any] | None,
     kind = req["kind"]
     if kind == "spell":
         raise Illegal("Spell requests are cast with cast_spell (players can also use the board's spell picker).")
-    if kind not in ("other", "ruling", "treasure", "secret", "traps"):
+    if kind not in ("other", "ruling", "treasure", "secret", "traps", "traps_and_secrets"):
         raise Illegal(f"Unknown request kind {kind!r}.")
     # Off the list before anything happens: a card that ends the turn (Hazard!) must find no open request, or
     # turns.end_turn hands an empty board to Claude instead of passing Zargon's turn (Quest 5, 9 Dec 2026).
@@ -195,13 +195,7 @@ def _quest_treasure(s: _Search, letter: str, note: Note) -> None:
     gold = int(note.get("gold") or 0)
     h["gold"] = (h.get("gold") or 0) + gold
     for item in note.get("items") or []:
-        item_card = cards.find(item, "armory") or cards.find(item, "artifacts") or {}
-        if item_card.get("slot") == "weapon":
-            # A weapon found (Quest 3's staff) joins the hero's weapons, so they can fight with it at
-            # once (combat picks a weapon per attack) and keep it after the quest.
-            h["weapons"] = hero_weapons(h) + [item]
-        else:
-            state.setdefault("items", {}).setdefault(s.hid, []).append(item)
+        state.setdefault("items", {}).setdefault(s.hid, []).append(item)
     if note.get("once"):
         state["notesTaken"] = (state.get("notesTaken") or []) + [letter]
     s.note("Treasure", note["text"], gold)
@@ -267,30 +261,49 @@ def _draw_treasure(s: _Search, deck: dict[str, Any] | None) -> dict[str, Any]:
 
 
 def _search_secrets_or_traps(s: _Search, kind: str) -> None:
-    """A search for secret doors or traps: everything of that kind in the searcher's room, or in sight down
-    their corridor, becomes known."""
+    """Search for traps and/or secret doors in the searcher's room or in sight down their corridor (GDD §11.4)."""
     state, quest, h = s.state, s.quest, s.hero
     view = _in_view(state, quest, h["x"], h["y"])
-    if kind == "secret":
-        found = []
+    found_doors: list[str] = []
+    traps_found: list[Any] = []
+
+    if kind in ("secret", "traps_and_secrets"):
         for d in quest.get("secretDoors") or []:
             if d.get("search") is False:
-                continue        # only a quest event reveals it (Quest 5's throne: Melar's key, note E)
+                continue
             ax, ay, bx, by = door_cells(d["d"], d["x"], d["y"])
             if (cell_key(ax, ay) in view or cell_key(bx, by) in view) and d["key"] not in (state.get("doors") or {}):
                 find_secret_door(state, d["key"])
-                found.append(d["key"])
-        text = s.ruling or ("You find a secret door!" if found else "You search the walls carefully but find no secret doors.")
-        s.result["found"] = found
-    else:
+                found_doors.append(d["key"])
+    if kind in ("traps", "traps_and_secrets"):
         traps_found = found_by_search(state, quest, view)
+
+    if kind == "traps_and_secrets":
+        parts = []
+        if traps_found:
+            names = [KIND_NAMES.get(t["kind"], t["kind"]) for t in traps_found]
+            parts.append(f"You find {'a ' + names[0] if len(names) == 1 else str(len(names)) + ' traps'}!")
+        if found_doors:
+            parts.append(f"You find {'a secret door' if len(found_doors) == 1 else str(len(found_doors)) + ' secret doors'}!")
+        text = s.ruling or (" ".join(parts) if parts else "You search carefully but find no traps or secret doors.")
+        s.result["found"] = {"traps": traps_found, "secretDoors": found_doors}
+        s.note("Traps & Secret Doors", text)
+        log(state, f"{The(s.hid, s.state)} searches for traps and secret doors: {text}", True)
+    elif kind == "secret":
+        default_text = ("You find a secret door!" if found_doors
+                        else "You search the walls carefully but find no secret doors.")
+        text = s.ruling or default_text
+        s.result["found"] = found_doors
+        s.note("Secret doors", text)
+        log(state, f"{The(s.hid, s.state)} searches for secret doors: {text}", True)
+    else:
         names = [KIND_NAMES.get(t["kind"], t["kind"]) for t in traps_found]
         text = s.ruling or (f"You find {'a ' + names[0] if len(names) == 1 else str(len(names)) + ' traps'}! "
-                            "Jump it, or the Dwarf (or a hero with a Tool Kit) can disarm it."
+                            "Jump it, or the Dwarf (or a hero with a Toolkit) can disarm it."
                             if traps_found else "You search carefully but find no traps.")
         s.result["found"] = traps_found
-    s.note("Secret doors" if kind == "secret" else "Traps", text)
-    log(state, f"{The(s.hid, s.state)} searches for {'secret doors' if kind == 'secret' else 'traps'}: {text}", True)
+        s.note("Traps", text)
+        log(state, f"{The(s.hid, s.state)} searches for traps: {text}", True)
 
 
 def _wandering(state: GameState, quest: Quest, hid: str, fx: dict[str, Any]) -> dict[str, Any]:

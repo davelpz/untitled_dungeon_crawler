@@ -1,40 +1,13 @@
-"""Equipment taken until it is found (issue #41, Quest 6: Legacy of the Orc Warlord).
+"""Equipment slots, additive stat modifiers, backpack swaps, and Quest 6's taken equipment (docs/GDD.md section 5).
 
-Quest 6 starts with the heroes in Grak's cell, robbed: "They may not use any equipment (weapons, armor,
-potions, etc.) or cast any spells until they locate their equipment. A hero with no weapons or armor rolls 1
-Attack die and 2 Defend dice." Note A: the equipment is in a cupboard; "When the room is searched for
-treasure, the equipment is found. Each remaining hero must then enter the room to collect their belongings."
+4 Active Equipment Slots:
+* ``mainHand``: Primary weapons (swords, axes, bows, staves, daggers).
+* ``offHand``: Shields or parrying weapons (automatically vacated when wielding a 2-Hand weapon).
+* ``body``: Armor or robes.
+* ``accessory``: Rings, amulets, talismans, or relics (e.g. Ring of Protection, Arcane Talisman).
 
-In the quest file:
-* ``"equipmentTaken": {"attack": 1, "defend": 2}`` takes every hero's kit at the start, and gives them those
-  dice instead (the Quest Book's numbers, so no rules code names them);
-* a note runs ``{"do": "findEquipment"}`` (hqgm.rules.events), normally a treasure note with ``once``: the
-  equipment is found in that note's room (game/state ``equipmentRoom``).
-
-In game/state, a robbed hero carries their kit in ``heroes[id].taken`` (:func:`take`): weapons, the weapon in
-hand, armor, items and the numbers that came from them (Attack, Defend, Body and Mind from artifacts, plate
-mail's movement, a long weapon's diagonal). While ``taken`` is there the hero fights bare-handed, casts no
-spells (:func:`spell_block`) and uses no items (:func:`item_block`), even ones found on the way, as the Quest
-Book says "any equipment". Their spell cards stay theirs, uncast. Once the equipment is found, every living
-hero who stands in that room gets theirs back (:func:`collect`, after every action through events.check).
-
-Artifacts that work while carried (Wizard's Cloak, Ring of Fortitude, Talisman of Lore) change the hero's
-Defend, Body and Mind. :func:`artifact_bonus` says by how much (hqgm.rules.campaign.hero_stats adds it at a
-quest's start), and ``heroes[id].worn`` records what is already counted. One picked up mid-quest (a note's
-``give``, a friend's ``give_item``, a GM adjustment) is put on by :func:`wear` after every action, and one given
-away comes off. A robbed hero wears nothing, even an artifact found on the way, until they collect their kit.
-
-Armor found or handed over mid-quest (Quest 7's Borin's Armor, a fallen friend's chain mail) is put on with
-:func:`put_on`, on the hero's own turn and without using the action, as Quest 6's heroes put theirs back on
-(Dave, 10 Dec 2026). The piece it replaces goes into the hero's items. ``heroes[id].armorPieces`` lists every
-armor piece the hero wears (the campaign's ``armor``; ``armor`` is only the display text of the ones that
-count), so the quest's end can carry the change home.
-
-A hero who leaves the quest without collecting it still takes it home: :func:`kit` is what
-hqgm.rules.campaign.end_quest reads. The Quest Book does not say otherwise; Zargon can rule it lost.
-
-What it does not own: when a note runs (hqgm.rules.events), the campaign kit and its numbers
-(hqgm.rules.campaign.hero_stats), and how the board shows it (web/js/board/hero.js).
+Additive stats: Total Stat = Hero Base (data/heroes.json) + Active Slot Modifiers + Active Effects.
+Unequipped gear, consumables, and Toolkit live in the hero's uncapped Backpack (``state["items"][hid]``).
 """
 
 from __future__ import annotations
@@ -44,72 +17,213 @@ from typing import Any, cast
 from .. import cards, roster
 from ..board import reg
 from . import Illegal
+from . import effects as fx_
 from .figures import The
 from .reveal import log
-from .schema import GameState, Hero, Quest
+from .schema import EquipmentSlots, GameState, Hero, Quest
 
-# What the kit changes on the hero record, saved in ``taken`` and put back by :func:`give_back`.
-KIT_FIELDS = ("weapon", "weapons", "armor", "armorPieces", "attack", "defend", "moveDice", "diagonal", "spellRing",
-              "worn")
-ARMOR_SLOTS = ("armor", "helmet", "shield", "bracers")     # one piece per slot (the armory's rule)
-BONUS_FIELDS = ("defend", "body", "mind")
-
-
-def artifact_bonus(hid: str, items: list[str]) -> dict[str, int]:
-    """What the carried artifacts add to the hero: extra Defend dice (``defendBonus``, the Wizard's Cloak) and
-    an extra Body or Mind point (Ring of Fortitude, Talisman of Lore, which say so in their text). Only misc
-    artifacts work by being carried, and only for a hero allowed to use them (``notFor``). Zero entries are
-    left out, so an empty dict means nothing is worn."""
-    out = {"defend": 0, "body": 0, "mind": 0}
-    for it in items:
-        art = cards.find(it, "artifacts")
-        if not art or art.get("slot") != "misc" or hid in (art.get("notFor") or []):
-            continue
-        out["defend"] += int(art.get("defendBonus") or 0)
-        if "Body Points by 1" in art.get("text", ""):
-            out["body"] += 1
-        if "Mind Points by 1" in art.get("text", ""):
-            out["mind"] += 1
-    return {k: v for k, v in out.items() if v}
+ACTIVE_SLOTS: tuple[str, ...] = ("mainHand", "offHand", "body", "accessory")
+ARMOR_SLOTS: tuple[str, ...] = ("body", "offHand", "accessory")  # compat alias for armory checks
+KIT_FIELDS = ("slots", "talismanMode", "thrownWeapons", "weapon", "weapons", "armorPieces", "diagonal", "worn")
+STAT_MOD_KEYS = ("accuracy", "power", "evasion", "armor", "movement")
 
 
-def wear(state: GameState) -> list[str]:
-    """Put on artifacts picked up mid-quest and take off ones given away: for every hero whose carried
-    artifacts no longer match ``worn``, the difference goes onto Defend and onto Body and Mind (and their
-    maximum; a Body point taken off cannot leave the hero above it). A save from before ``worn`` existed had
-    its bonuses counted at the quest's start, so a hero without it just records what they carry. A robbed hero
-    is skipped (their kit, ``worn`` included, is in ``taken``). Called after every action
-    (hqgm.rules.events.check); returns who changed, for tests."""
-    out = []
-    bags = state.get("items") or {}
-    for hid, hero in state["heroes"].items():
-        if taken(hero):
-            continue
-        h = cast(dict[str, Any], hero)
-        now = artifact_bonus(hid, list(bags.get(hid) or []))
-        if "worn" not in h:
-            h["worn"] = now
-            continue
-        was = h["worn"] or {}
-        if now == was:
-            continue
-        for k in BONUS_FIELDS:
-            more = now.get(k, 0) - was.get(k, 0)
-            if not more:
+def item_card(name: str) -> dict[str, Any]:
+    """Look up an item in the armory or artifacts catalog."""
+    return cards.find(name, "armory") or cards.find(name, "artifacts") or {}
+
+
+def slot_of(name: str) -> str | None:
+    """Which active equipment slot ``name`` fits in (mainHand/offHand/body/accessory), or None."""
+    s = item_card(name).get("slot")
+    return str(s) if s in ACTIVE_SLOTS else None
+
+
+def is_two_handed(name: str | None) -> bool:
+    return bool(name and item_card(name).get("twoHanded"))
+
+
+def hero_slots(h: Hero) -> EquipmentSlots:
+    """Normalized 4-slot dict for hero ``h``."""
+    raw = h.get("slots") or {}
+    return {
+        "mainHand": raw.get("mainHand"),
+        "offHand": raw.get("offHand"),
+        "body": raw.get("body"),
+        "accessory": raw.get("accessory"),
+    }
+
+
+def backpack_of(state: GameState, hid: str) -> list[str]:
+    """The hero's uncapped Backpack (stored in ``state['items'][hid]``)."""
+    return state.setdefault("items", {}).setdefault(hid, [])
+
+
+def effective_stats(hid: str, h: Hero) -> dict[str, int]:
+    """Compute Total Stat = Hero Base + Equipped Slot Modifiers + Active Effects (GDD sections 5, 10, 12, 13)."""
+    st = roster.hero_base_stats(hid)
+    if not taken(h):
+        slots_d = cast(dict[str, str | None], hero_slots(h))
+        for slot_name in ACTIVE_SLOTS:
+            item = slots_d.get(slot_name)
+            if not item:
                 continue
-            if k == "defend":
-                h["defend"] = max(0, h.get("defend", 0) + more)
-                continue
-            top = "maxBody" if k == "body" else "maxMind"
-            h[top] = h.get(top, h.get(k, 0)) + more
-            h[k] = min(h.get(k, 0) + more, h[top]) if h.get("alive", True) else min(h.get(k, 0), h[top])
-        h["worn"] = now
-        log(state, f"{The(hid, state)} " + ("puts on" if any(now.get(k, 0) > was.get(k, 0) for k in BONUS_FIELDS)
-                                           else "no longer wears") + " an artifact: Defend "
-            f"{h['defend']}, Body {h.get('body')}/{h.get('maxBody')}, Mind {h.get('mind')}/{h.get('maxMind')}.", True)
-        out.append(hid)
-    return out
+            card = item_card(item)
+            for k in STAT_MOD_KEYS:
+                st[k] += int(card.get(k) or 0)
+            st["hp"] += int(card.get("hpBonus") or 0)
 
+    # Active combat/buff effects on the hero:
+    for e in fx_.effects(h):
+        kind = e.get("kind")
+        if kind == "rockSkin":
+            st["armor"] += int(e.get("n") or 2)
+        elif kind == "defenseBuff":
+            st["evasion"] += int(e.get("evasion") or 2)
+            st["armor"] += int(e.get("armor") or 1)
+        elif kind == "evasionPenalty":
+            st["evasion"] -= int(e.get("n") or 0)
+
+    st["movement"] = max(1, st["movement"])
+    st["power"] = max(1, st["power"])
+    st["evasion"] = max(1, st["evasion"])
+    st["armor"] = max(0, st["armor"])
+    return st
+
+
+def sync_stats(hid: str, h: Hero, *, full_heal: bool = False) -> dict[str, int]:
+    """Recompute and write derived stats onto hero ``h``. Keeps ``hp`` bounded by ``maxHp`` and mirrors
+    ``weapon`` / ``diagonal`` from ``slots['mainHand']``."""
+    hd = cast(dict[str, Any], h)
+    st = effective_stats(hid, h)
+    old_max = int(hd["maxHp"]) if "maxHp" in hd else st["hp"]
+    new_max = st["hp"]
+    hd["maxHp"] = new_max
+    if full_heal or "hp" not in hd:
+        hd["hp"] = new_max
+    else:
+        delta = new_max - old_max
+        cur = int(hd["hp"])
+        if delta > 0 and hd.get("alive", True):
+            cur += delta
+        hd["hp"] = max(0, min(cur, new_max))
+
+    hd["movement"] = st["movement"]
+    hd["accuracy"] = st["accuracy"]
+    hd["power"] = st["power"]
+    hd["evasion"] = st["evasion"]
+    hd["armor"] = st["armor"]
+
+    # Keep mainHand weapon helpers synced for UI & legacy callers:
+    main = hero_slots(h).get("mainHand")
+    hd["weapon"] = main
+    wcard = item_card(main) if main else {}
+    if wcard.get("diagonal"):
+        hd["diagonal"] = True
+    else:
+        hd.pop("diagonal", None)
+    return st
+
+
+def equip_refusal(state: GameState, hid: str, item: str) -> str | None:
+    """Why hero ``hid`` cannot equip ``item`` from their Backpack right now, or None."""
+    h = state["heroes"][hid]
+    slot = slot_of(item)
+    if not slot:
+        return f"{item} cannot be equipped in an active equipment slot."
+    if item not in backpack_of(state, hid):
+        return f"{The(hid, state)} does not have {item} in their Backpack."
+    card = item_card(item)
+    if hid in (card.get("notFor") or []):
+        return f"{The(hid, state)} may not use {item}."
+    if taken(h):
+        return f"{The(hid, state)} cannot use any equipment until they collect their own."
+    return None
+
+
+def equip_from_backpack(state: GameState, hid: str, item: str) -> str:
+    """Move ``item`` from the hero's Backpack into its active slot, returning any displaced item(s) to the
+    Backpack (including Off-Hand when equipping a 2-Hand weapon, or a 2-Hand Main Hand when equipping an
+    Off-Hand shield). Recomputes stats. Does not check/spend Actions (callers handle Action cost)."""
+    if why := equip_refusal(state, hid, item):
+        raise Illegal(why)
+    h = state["heroes"][hid]
+    slots = hero_slots(h)
+    slots_d = cast(dict[str, str | None], slots)
+    bag = backpack_of(state, hid)
+    slot = slot_of(item)
+    assert slot is not None
+
+    displaced: list[str] = []
+    bag.remove(item)
+
+    if slots_d.get(slot):
+        displaced.append(str(slots_d[slot]))
+    slots_d[slot] = item
+
+    if slot == "mainHand" and is_two_handed(item) and slots.get("offHand"):
+        displaced.append(str(slots["offHand"]))
+        slots["offHand"] = None
+    elif slot == "offHand" and is_two_handed(slots.get("mainHand")):
+        displaced.append(str(slots["mainHand"]))
+        slots["mainHand"] = None
+
+    bag.extend(displaced)
+    h["slots"] = slots
+    sync_stats(hid, h)
+    tail = f" (returned {', '.join(displaced)} to Backpack)" if displaced else ""
+    line = f"{The(hid, state)} equips {item}{tail}."
+    log(state, line)
+    return line
+
+
+def unequip_slot(state: GameState, hid: str, slot: str) -> str:
+    """Move the item in active slot ``slot`` back to the hero's Backpack and recompute stats."""
+    if slot not in ACTIVE_SLOTS:
+        raise Illegal(f"Unknown equipment slot {slot!r}.")
+    h = state["heroes"][hid]
+    if taken(h):
+        raise Illegal(f"{The(hid, state)} cannot use any equipment until they collect their own.")
+    slots = hero_slots(h)
+    slots_d = cast(dict[str, str | None], slots)
+    item = slots_d.get(slot)
+    if not item:
+        raise Illegal(f"{The(hid, state)} has nothing equipped in {slot}.")
+    slots_d[slot] = None
+    h["slots"] = slots
+    backpack_of(state, hid).append(str(item))
+    sync_stats(hid, h)
+    line = f"{The(hid, state)} unequips {item} into their Backpack."
+    log(state, line)
+    return line
+
+
+def set_talisman_mode(state: GameState, hid: str, mode: str) -> str:
+    """Toggle Arcane Talisman mode between ``"accuracy"`` (+1 Accuracy to spells) and ``"power"`` (+1d6 Power)."""
+    if mode not in ("accuracy", "power"):
+        raise Illegal('Arcane Talisman mode must be "accuracy" or "power".')
+    h = state["heroes"][hid]
+    if hero_slots(h).get("accessory") != "Arcane Talisman":
+        raise Illegal(f"{The(hid, state)} does not have an Arcane Talisman equipped.")
+    h["talismanMode"] = mode
+    bonus = "+1 Accuracy" if mode == "accuracy" else "+1d6 Power"
+    line = f"{The(hid, state)} tunes their Arcane Talisman to {mode} ({bonus} to spells)."
+    log(state, line, True)
+    return line
+
+
+def talisman_bonus(h: Hero) -> tuple[int, int]:
+    """Return ``(spell_accuracy_bonus, spell_power_bonus)`` from equipped Accessory."""
+    acc = hero_slots(h).get("accessory")
+    if not acc or taken(h):
+        return 0, 0
+    if acc == "Arcane Talisman":
+        return (0, 1) if h.get("talismanMode") == "power" else (1, 0)
+    card = item_card(acc)
+    return int(card.get("spellAccuracyBonus") or 0), int(card.get("spellPowerBonus") or 0)
+
+
+# ----- Quest 6: equipment taken until found -----
 
 def taken(h: Hero) -> bool:
     """Is this hero's equipment taken (and not collected yet)?"""
@@ -117,63 +231,45 @@ def taken(h: Hero) -> bool:
 
 
 def take(state: GameState, quest: Quest) -> None:
-    """At the start of a quest with ``equipmentTaken``: every hero's kit goes into ``taken``, and they are left
-    with the quest's bare dice, no weapon, no armor, no items, and the Body and Mind of their character card
-    (an artifact's bonus point is in the cupboard too). Does nothing in other quests or to a hero already
-    robbed, so calling it twice is safe."""
-    bare = quest.get("equipmentTaken")
-    if not bare:
+    """At the start of a quest with ``equipmentTaken`` (Quest 6): stash every hero's active slots & backpack
+    into ``taken`` and leave them fighting bare-handed at base stats until found."""
+    if not quest.get("equipmentTaken"):
         return
     items = state.setdefault("items", {})
     for hid, hero in state["heroes"].items():
         if taken(hero):
             continue
-        h = cast(dict[str, Any], hero)        # the kit fields are read and written by name
-        kit: dict[str, Any] = {k: h[k] for k in KIT_FIELDS if h.get(k) is not None}
-        kit["weapons"] = list(h.get("weapons") or ([h["weapon"]] if h.get("weapon") else []))
-        kit["items"] = list(items.get(hid) or [])
-        kit.setdefault("worn", artifact_bonus(hid, kit["items"]))     # what the kit's numbers already count
-        kit["maxBody"], kit["maxMind"] = h.get("maxBody", h.get("body", 0)), h.get("maxMind", h.get("mind", 0))
-        card = roster.hero(hid)
-        for k in KIT_FIELDS:
-            h.pop(k, None)
-        h["weapon"], h["weapons"], h["armor"], h["armorPieces"] = None, [], None, []
-        h["attack"], h["defend"] = int(bare.get("attack", 1)), int(bare.get("defend", card["defend"]))
-        h["maxBody"], h["maxMind"] = int(card["body"]), int(card["mind"])
-        h["body"], h["mind"] = min(h.get("body", h["maxBody"]), h["maxBody"]), min(h.get("mind", h["maxMind"]), h["maxMind"])
-        h["taken"] = kit
+        h = cast(dict[str, Any], hero)
+        h["taken"] = {
+            "slots": hero_slots(hero),
+            "items": list(items.get(hid) or []),
+            "talismanMode": h.get("talismanMode", "accuracy"),
+        }
+        h["slots"] = {"mainHand": None, "offHand": None, "body": None, "accessory": None}
+        h["thrownWeapons"] = []
         items[hid] = []
+        sync_stats(hid, hero)
 
 
 def give_back(state: GameState, hid: str) -> list[str]:
-    """Hero ``hid`` collects their equipment: the kit's numbers come back, the extra Body and Mind an artifact
-    gives are added (wounds stay), and anything found on the way stays in the bag after their own items.
-    Returns the names of what they got back, for the log."""
-    h = cast(dict[str, Any], state["heroes"][hid])
-    kit = h.pop("taken", None)
-    if not kit:
+    """Hero ``hid`` collects their taken equipment and restores their slots + backpack."""
+    hero = state["heroes"][hid]
+    h = cast(dict[str, Any], hero)
+    stashed = h.pop("taken", None)
+    if not stashed:
         return []
-    found_weapons = [w for w in (h.get("weapons") or []) if w not in kit["weapons"]]
-    for k in KIT_FIELDS:
-        h.pop(k, None)
-        if kit.get(k) is not None:
-            h[k] = kit[k]
-    h["weapons"] = list(kit["weapons"]) + found_weapons
-    h["weapon"] = kit.get("weapon")
-    h["armor"] = kit.get("armor")
-    for cur, top in (("body", "maxBody"), ("mind", "maxMind")):
-        more = int(kit.get(top, h.get(top, 0))) - int(h.get(top, 0))
-        h[top] = h.get(top, 0) + more
-        if h.get("alive"):
-            h[cur] = h.get(cur, 0) + more
+    h["slots"] = dict(stashed.get("slots") or {})
+    if stashed.get("talismanMode"):
+        h["talismanMode"] = stashed["talismanMode"]
     bag = state.setdefault("items", {})
-    bag[hid] = list(kit.get("items") or []) + list(bag.get(hid) or [])
-    return list(kit["weapons"]) + ([kit["armor"]] if kit.get("armor") else []) + list(kit.get("items") or [])
+    bag[hid] = list(stashed.get("items") or []) + list(bag.get(hid) or [])
+    sync_stats(hid, hero)
+    restored = [str(v) for v in hero_slots(hero).values() if v] + list(stashed.get("items") or [])
+    return restored
 
 
 def found(state: GameState, room: str | None) -> list[str]:
-    """The equipment has been found in ``room`` (the ``findEquipment`` effect). Every hero already there gets
-    theirs at once; the rest when they come in. Returns who collected it now."""
+    """The equipment has been found in ``room`` (Quest 6 ``findEquipment`` effect)."""
     if not room:
         return []
     state["equipmentRoom"] = room
@@ -182,8 +278,7 @@ def found(state: GameState, room: str | None) -> list[str]:
 
 
 def collect(state: GameState) -> list[str]:
-    """Every living hero who stands in the room where the equipment was found, and has not collected theirs,
-    gets it back. Called after every action (hqgm.rules.events.check); cheap when nothing is taken."""
+    """Every living hero who stands in ``equipmentRoom`` gets their taken equipment back."""
     room = state.get("equipmentRoom")
     if not room:
         return []
@@ -192,119 +287,75 @@ def collect(state: GameState) -> list[str]:
         if taken(h) and h.get("alive") and reg(h["x"], h["y"]) == room:
             give_back(state, hid)
             log(state, f"{The(hid, state)} collects their equipment"
-                + (" and can cast spells again." if roster.spell_schools(hid) else "."), True)
+                + (" and can cast spells again." if roster.spell_school_count(hid) else "."), True)
             out.append(hid)
     return out
 
 
 def kit(state: GameState, hid: str) -> dict[str, Any]:
-    """What the hero owns in this quest, collected or not: ``weapons``, ``weapon``, ``items`` (their own
-    kit, if it is still in the cupboard, plus whatever they carry) and ``armor`` (the pieces worn; None in a
-    game started before ``armorPieces`` existed, when the campaign's own list still holds). For the campaign
-    at the quest's end."""
+    """What the hero owns in this quest (collected or still stashed in ``taken``), for campaign end_quest."""
     h = state["heroes"][hid]
     carried = list((state.get("items") or {}).get(hid, []))
-    weapons = list(h.get("weapons") or [])
     t = h.get("taken")
     if not t:
-        return {"weapons": weapons, "weapon": h.get("weapon"), "items": carried, "armor": h.get("armorPieces")}
-    return {"weapons": list(t.get("weapons") or []) + [w for w in weapons if w not in (t.get("weapons") or [])],
-            "weapon": t.get("weapon"), "items": list(t.get("items") or []) + carried, "armor": t.get("armorPieces")}
+        return {
+            "slots": hero_slots(h),
+            "backpack": carried,
+            "talismanMode": h.get("talismanMode", "accuracy"),
+        }
+    return {
+        "slots": dict(t.get("slots") or {}),
+        "backpack": list(t.get("items") or []) + carried,
+        "talismanMode": t.get("talismanMode", "accuracy"),
+    }
 
 
 def spell_block(h: Hero, hid: str) -> str | None:
-    """Why the hero cannot cast a spell now, or None."""
     if taken(h):
         return f"{The(hid, {'heroes': {hid: h}})} cannot cast spells until they collect their equipment."
     return None
 
 
 def item_block(h: Hero, hid: str) -> str | None:
-    """Why the hero cannot use an item now, or None."""
     if taken(h):
         return f"{The(hid, {'heroes': {hid: h}})} cannot use any equipment until they collect their own."
     return None
 
 
-# ----- armor put on mid-quest -----
+# ----- Compatibility shims for untouched Phase 3/4 callers -----
 
-def _armor_card(name: str) -> dict[str, Any]:
-    return cards.find(name, "armory") or cards.find(name, "artifacts") or {}
+def artifact_bonus(hid: str, items: list[str]) -> dict[str, int]:
+    """Legacy compat shim (in GDD v1.4 accessories must be equipped in active slots to grant modifiers)."""
+    return {}
+
+
+def wear(state: GameState) -> list[str]:
+    """Legacy compat hook called by events.check (in GDD v1.4 gear equips via active slots)."""
+    return []
 
 
 def armor_pieces(h: Hero) -> list[str]:
-    """The armor pieces the hero wears. A game started before ``armorPieces`` existed has only the display
-    text, which leaves out a shield that does not count with the weapon in hand; good enough there."""
-    if h.get("armorPieces") is not None:
-        return list(h["armorPieces"])
-    raw = h.get("armor")
-    return [a for a in raw.split(", ") if a] if isinstance(raw, str) else []
-
-
-def _set_pieces(h: dict[str, Any], pieces: list[str]) -> None:
-    """Record the armor worn: ``armorPieces``, and ``armor``, the display text of the pieces that count (a
-    shield does not with a Battle Axe or Staff in hand), as campaign.hero_stats writes it."""
-    held = (cards.find(h["weapon"]) or {}) if h.get("weapon") else {}
-    counted = [a for a in pieces if not (_armor_card(a).get("slot") == "shield" and "Shield" in (held.get("notWith") or []))]
-    h["armorPieces"] = pieces
-    h["armor"] = ", ".join(counted) or None
+    """Equipped non-weapon protective items (body/offHand/accessory)."""
+    slots = hero_slots(h)
+    return [str(slots[k]) for k in ("body", "offHand", "accessory") if slots.get(k)]
 
 
 def take_off(hero: Hero, piece: str) -> bool:
-    """Take ``piece`` off the armor the hero wears, for good (Rust destroys a helmet). Defend is the caller's
-    to change. Returns False when the hero does not wear it."""
-    pieces = armor_pieces(hero)
-    if piece not in pieces:
-        return False
-    pieces.remove(piece)
-    _set_pieces(cast(dict[str, Any], hero), pieces)
-    return True
+    """Remove ``piece`` from whichever active slot holds it (e.g. Rust spell)."""
+    slots = hero_slots(hero)
+    for k in ACTIVE_SLOTS:
+        if slots.get(k) == piece:
+            slots[k] = None  # type: ignore[literal-required]
+            hero["slots"] = slots
+            return True
+    return False
 
 
 def wear_refusal(state: GameState, hid: str, item: str) -> str | None:
-    """Why the hero cannot put on ``item`` now, or None. Only armor the hero carries and may use; not while
-    their own equipment is taken (Quest 6); no shield with a weapon in hand that forbids one (Battle Axe,
-    Staff: the armory's rule)."""
-    h = state["heroes"][hid]
-    card = _armor_card(item)
-    if card.get("slot") not in ARMOR_SLOTS:
-        return f"{item} is not armor."
-    if item not in ((state.get("items") or {}).get(hid) or []):
-        return f"{The(hid, state)} does not carry {item}."
-    if hid in (card.get("notFor") or []):
-        return f"{The(hid, state)} may not use {item}."
-    if taken(h):
-        return f"{The(hid, state)} cannot use any equipment until they collect their own."
-    if item in armor_pieces(h):
-        return f"{The(hid, state)} already wears {item}."
-    held = h.get("weapon")
-    if card["slot"] == "shield" and held and "Shield" in (cards.find(held) or {}).get("notWith", []):
-        return f"No shield with the {held}."
-    return None
+    """Compat alias for :func:`equip_refusal`."""
+    return equip_refusal(state, hid, item)
 
 
 def put_on(state: GameState, hid: str, item: str) -> str:
-    """Put on armor the hero carries (Borin's Armor found in Quest 7). The piece worn in the same slot comes
-    off into the hero's items. Defend changes by the difference, so spells and potions on top of it stay;
-    plate mail's slow movement comes and goes with it. Returns the log line. Raises Illegal with the reason."""
-    if why := wear_refusal(state, hid, item):
-        raise Illegal(why)
-    h = cast(dict[str, Any], state["heroes"][hid])
-    slot = _armor_card(item)["slot"]
-    pieces = armor_pieces(state["heroes"][hid])
-    off = [a for a in pieces if _armor_card(a).get("slot") == slot]
-    bag = state.setdefault("items", {}).setdefault(hid, [])
-    bag.remove(item)
-    bag.extend(off)
-    pieces = [a for a in pieces if a not in off] + [item]
-    h["defend"] = h.get("defend", 0) + int(_armor_card(item).get("defendBonus") or 0) \
-        - sum(int(_armor_card(a).get("defendBonus") or 0) for a in off)
-    if item == "Plate Mail":
-        h["moveDice"] = 1                                   # 1 red die for movement (campaign.hero_stats)
-    elif "Plate Mail" in off:
-        h.pop("moveDice", None)
-    _set_pieces(h, pieces)
-    line = f"{The(hid, state)} puts on {item}" + (f" and takes off {', '.join(off)}" if off else "") \
-        + f": Defend {h['defend']}."
-    log(state, line)
-    return line
+    """Compat alias for :func:`equip_from_backpack`."""
+    return equip_from_backpack(state, hid, item)

@@ -348,19 +348,27 @@ def search_refusal(state: GameState, hid: str, kind: str,
             return "Search for treasure inside a room."
         if any(reg(m["x"], m["y"]) == room for m in monsters):
             return "A monster is in this room."
-        if hid in (state.get("searched") or {}).get(room, []):
-            return "You have already searched this room for treasure."
-    elif kind in ("secret", "traps"):
+        if any(sees((h["x"], h["y"]), (m["x"], m["y"])) for m in monsters):
+            return "A monster is in sight."
+        if (state.get("searched") or {}).get(room):
+            return "This room has already been searched for treasure."
+    elif kind in ("secret", "traps", "traps_and_secrets"):
         if any(sees((h["x"], h["y"]), (m["x"], m["y"])) for m in monsters):
             return "A monster is in sight."
     return None
 
 
-def can_see(state: GameState, quest: Quest, a: tuple[int, int], b: tuple[int, int]) -> bool:
-    """Line of sight from square ``a`` to square ``b`` (centre to centre): walls, closed doors, blocked
-    squares and figures in between (heroes, monsters and allies; Dave, 30 Nov 2026) block it. A square
-    always sees itself."""
-    return a == b or los(state.get("doors") or {}, all_blocked(quest), a[0], a[1], b[0], b[1], occupied(state))
+def can_see(state: GameState, quest: Quest, a: tuple[int, int], b: tuple[int, int],
+            *, viewer_side: str = "hero") -> bool:
+    """Line of sight from square ``a`` to square ``b`` (centre to centre; GDD section 11.1):
+    walls, closed doors, blocked squares and opposing figures block it; friendly figures never block LoS."""
+    if a == b:
+        return True
+    if viewer_side == "monster":
+        opposing = hero_squares(state) | ally_squares(state)
+    else:
+        opposing = monster_squares(state)
+    return los(state.get("doors") or {}, all_blocked(quest), a[0], a[1], b[0], b[1], opposing)
 
 
 def free_squares_around(state: GameState, quest: Quest, x: int, y: int, n: int) -> list[tuple[int, int]]:

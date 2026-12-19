@@ -55,6 +55,8 @@ def _monster_bfs(state: GameState, quest: Quest, mid: str,
     """Steps from monster ``mid``'s square to every square within its Move, and the square each was reached
     from. Other monsters' squares are passed through (monster_reach leaves them out as places to stop)."""
     m = state["monsters"][mid]
+    raw_move = m.get("movement") if m.get("movement") is not None else m.get("move")
+    max_move = max(1, int(raw_move if raw_move is not None else 6) - int(m.get("movePenalty") or 0))
     doors = state.get("doors") or {}
     heroes = hero_squares(state) | ally_squares(state)    # an ally (Sir Ragnar) blocks monsters like a hero
     blocked = (blockers if blockers is not None else blocked_squares(state, quest)) | heroes
@@ -64,7 +66,7 @@ def _monster_bfs(state: GameState, quest: Quest, mid: str,
     while queue:
         x, y = queue.popleft()
         d = dist[cell_key(x, y)]
-        if d >= m["move"]:
+        if d >= max_move:
             continue
         for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
             k = cell_key(nx, ny)
@@ -98,9 +100,10 @@ def attack_options(state: GameState, quest: Quest, mid: str,
                 if best is None or reach[k] < best[1] or (reach[k] == best[1] and (nx, ny) < tuple(best[0])):
                     best = ([nx, ny], reach[k])
         if best:
-            out.append({"hero": hid, "from": best[0], "steps": best[1], "heroBody": h["body"]}
+            hp = int(h["hp"]) if "hp" in h else int(h.get("body") or 0)
+            out.append({"hero": hid, "from": best[0], "steps": best[1], "heroHp": hp, "heroBody": hp}
                        | ({"ally": True} if is_ally else {}))
-    out.sort(key=lambda o: (o["heroBody"], o["steps"], o["hero"]))
+    out.sort(key=lambda o: (o["heroHp"], o["steps"], o["hero"]))
     return out
 
 

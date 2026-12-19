@@ -46,15 +46,15 @@ on them): the special powers of Phantom Blade and Fortune's Longsword. Orc's Ban
 from __future__ import annotations
 
 import copy
-from typing import Any
+from typing import Any, cast
 
 from .. import cards, roster, sets
 from . import CAMPAIGN_SCHEMA, Illegal, equipment
-from .combat import usable_weapon
 from .ending import survivors
 from .figures import The, label, the
-from .schema import Campaign, CampaignHero, GameState, Hero, Quest
+from .schema import Campaign, CampaignHero, EquipmentSlots, GameState, Hero, Quest
 
+ELEMENTAL_SCHOOLS = ("Fire", "Water", "Earth", "Air")
 ARMOR_SLOTS = equipment.ARMOR_SLOTS
 
 
@@ -108,10 +108,23 @@ def quest_rewards(state: GameState, quest: Quest, outcome: str) -> dict[str, Any
 
 
 def fresh_hero(hid: str) -> CampaignHero:
-    """A hero as they start their first quest (or a new character after a death): the starting weapon on
-    their character card (data/heroes.json)."""
-    w = roster.hero(hid).get("weapon")
-    return {"name": None, "gold": 0, "items": [], "weapons": [w] if w else [], "weapon": w, "armor": []}
+    """A hero at Quest 1 start (GDD section 14.2): 0 Gold, basic starting gear in active slots, empty Backpack."""
+    gear = roster.hero_starting_gear(hid)
+    slots: EquipmentSlots = {
+        "mainHand": gear.get("mainHand"),
+        "offHand": gear.get("offHand"),
+        "body": gear.get("body"),
+        "accessory": gear.get("accessory"),
+    }
+    return {
+        "name": None,
+        "gold": 0,
+        "slots": slots,
+        "backpack": [],
+        "items": [],
+        "talismanMode": "accuracy",
+        "spellSchools": roster.spell_schools(hid),
+    }
 
 
 def new_campaign(quest_book: str = sets.BASE, hero_sets: list[str] | None = None,
@@ -203,8 +216,8 @@ def rename(campaign: Campaign, hid: str, name: Any) -> str:
     return f"{was} is now called {ch['name']}." if was != ch["name"] else f"{was} keeps the name."
 
 
-PARTY_MIN, PARTY_MAX = 1, 4      # heroes in a party, each type at most once (Dave, 9 Dec 2026)
-CARD_STATS = ("body", "mind", "attack", "defend")   # what a hero's character card prints
+PARTY_MIN, PARTY_MAX = 1, 4      # heroes in a party, each type at most once
+CARD_STATS = roster.STAT_KEYS    # hp, movement, accuracy, power, evasion, armor
 
 
 def new_campaign_options() -> dict[str, Any]:
@@ -287,63 +300,56 @@ def party(campaign: Campaign | None) -> list[str]:
     return list(campaign.get("party") or campaign["heroes"])
 
 
+def _slots_of(ch: CampaignHero) -> EquipmentSlots:
+    raw = ch.get("slots") or {}
+    return {
+        "mainHand": raw.get("mainHand"),
+        "offHand": raw.get("offHand"),
+        "body": raw.get("body"),
+        "accessory": raw.get("accessory"),
+    }
+
+
+def _backpack_of(ch: CampaignHero) -> list[str]:
+    if "backpack" in ch:
+        return list(ch.get("backpack") or [])
+    return list(ch.get("items") or [])
+
+
 def hero_stats(hid: str, ch: CampaignHero) -> Hero:
-    """Body, Mind, Attack, Defend and flags for a hero from their character card and equipment."""
-    base = roster.hero(hid)
-    weapon = ch.get("weapon")
-    wcard = _card(weapon) if weapon else None
-    attack = int(wcard.get("attack", base["attack"])) if wcard else 1
-    defend = int(base["defend"])
-    worn = []
-    for a in ch.get("armor", []):
-        c = _card(a)
-        if c.get("slot") == "shield" and wcard and "Shield" in (wcard.get("notWith") or []):
-            continue          # no shield with a Battle Axe or a Staff
-        defend += int(c.get("defendBonus") or 0)
-        worn.append(a)
-    worn_art = equipment.artifact_bonus(hid, list(ch.get("items", [])))   # Wizard's Cloak, Ring, Talisman
-    defend += worn_art.get("defend", 0)
-    body, mind = int(base["body"]) + worn_art.get("body", 0), int(base["mind"]) + worn_art.get("mind", 0)
-    out: Hero = {"attack": attack, "defend": defend, "body": body, "maxBody": body, "mind": mind, "maxMind": mind,
-           "weapon": weapon, "armor": ", ".join(worn) or None,
-           "armorPieces": list(ch.get("armor", []))}     # all of them, a shield not counted too (equipment.put_on)
-    if "Plate Mail" in worn:
-        out["moveDice"] = 1                                    # plate mail: 1 red die for movement
-    if wcard and (wcard.get("diagonal") or "diagonally" in wcard.get("text", "")):
-        out["diagonal"] = True     # Staff, Longsword; artifacts say it in their text (Wizard's Staff, Fortune's Longsword)
+    """Compute a Hero record (HP + 5 attributes + slots) from character card and equipped gear."""
+    out: Hero = {
+        "slots": _slots_of(ch),
+        "talismanMode": ch.get("talismanMode", "accuracy"),
+        "spellSchools": list(ch.get("spellSchools") or roster.spell_schools(hid)),
+        "abilities": roster.hero_abilities(hid),
+        "cooldowns": {},
+        "thrownWeapons": [],
+    }
+    equipment.sync_stats(hid, out, full_heal=True)
     return out
 
 
 def apply_to_state(state: GameState, quest: Quest, campaign: Campaign) -> None:
-    """Put the campaign heroes (stats, gold, items, names) into a fresh game/state. At the start of a quest
-    that takes the heroes' equipment (Quest 6), it is then taken (hqgm.rules.equipment); in the armory it is
-    all theirs again."""
+    """Put the campaign heroes (stats, slots, backpack, spell schools, gold, names) into a fresh game/state."""
     state["items"] = {}
     for hid, h in state["heroes"].items():
         ch = campaign["heroes"].get(hid) or fresh_hero(hid)
         h.pop("taken", None)
-        h.pop("moveDice", None)
         h.pop("diagonal", None)
         h.update(hero_stats(hid, ch))
-        # Every weapon carried; any can be used mid-quest. A weapon the hero may use that sits among their
-        # items (a fallen friend's, picked up, in a save from before heirs got weapons) is carried as one too.
-        loose = [it for it in ch.get("items", []) if usable_weapon(hid, it) and it not in ch.get("weapons", [])]
-        h["weapons"] = list(ch.get("weapons", [])) + loose
-        h["gold"] = ch.get("gold", 0)
+        h["gold"] = int(ch.get("gold") or 0)
         h["alive"] = True
         if ch.get("name"):
             h["name"] = ch["name"]
         else:
-            h.pop("name", None)                  # a name cleared in the armory (issue #98)
+            h.pop("name", None)
         if ch.get("titles"):
             h["titles"] = list(ch["titles"])
         h.pop("escaped", None)
-        if not h.get("weapon") and h["weapons"]:
-            h.update(hero_stats(hid, {**ch, "weapon": h["weapons"][0]}))    # nothing in hand: take one up
-        bag = [it for it in ch.get("items", []) if it not in loose]
+        bag = _backpack_of(ch)
         if bag:
             state["items"][hid] = bag
-        h["worn"] = equipment.artifact_bonus(hid, bag)      # counted by hero_stats; equipment.wear tracks changes
     if state.get("phase") == "heroes":
         equipment.take(state, quest)
 
@@ -353,7 +359,7 @@ def carried_treasure(campaign: Campaign) -> dict[str, int]:
     deck_names = set(cards.names("treasure"))
     out: dict[str, int] = {}
     for ch in campaign["heroes"].values():
-        for it in ch.get("items", []):
+        for it in _backpack_of(ch):
             if it in deck_names:
                 out[it] = out.get(it, 0) + 1
     return out
@@ -392,54 +398,51 @@ def end_quest(campaign: Campaign, state: GameState, quest: Quest, outcome: str,
 
 
 def _bring_home(campaign: Campaign, state: GameState, quest: Quest, hid: str) -> None:
-    """Copy what hero ``hid`` ends the quest with into their campaign record: gold, items, armor and weapons,
-    without what was never theirs to keep (a carried chest, a quest token) or what was lost for good."""
+    """Copy what hero ``hid`` ends the quest with into their campaign record: gold, active slots, backpack."""
     sh = state["heroes"][hid]
     ch = campaign["heroes"].setdefault(hid, fresh_hero(hid))
     ch["gold"] = int(sh.get("gold") or 0)
-    own = equipment.kit(state, hid)            # Quest 6: equipment never collected still goes home
-    ch["items"] = list(own["items"])
-    if own["armor"] is not None:
-        ch["armor"] = list(own["armor"])       # armor put on mid-quest (equipment.put_on) goes home
-    if sh.get("carrying") in ch["items"]:
-        ch["items"].remove(sh["carrying"])     # Quest 4: the King's chests are not the heroes' to keep
-    # A quest item that is only carried (no "do": Quest 12's Star of the West) is handed in, not kept.
+    own = equipment.kit(state, hid)
+    bag = list(own["backpack"])
+    if sh.get("carrying") in bag:
+        bag.remove(sh["carrying"])
     tokens = {n for n, spec in (quest.get("questItems") or {}).items() if "do" not in spec}
-    ch["items"] = [i for i in ch["items"] if i not in tokens]
-    weapons_kept = sh.get("weapons") is not None
-    if weapons_kept:
-        # The quest's list is the whole truth: it started as the campaign's, gained what was found or
-        # handed over (Quest 3's staff, even a second one), and lost what was thrown or rusted. Copies are
-        # kept: a Wizard who finds a staff owns two.
-        ch["weapons"] = list(own["weapons"])
-    lost = (state.get("lostItems") or {}).get(hid, [])
-    for name in lost:                                     # Rust, thrown: gone for good
-        if not weapons_kept and name in ch["weapons"]:    # (an old save without a quest weapons list)
-            ch["weapons"].remove(name)
-        if name in ch["armor"]:
-            ch["armor"].remove(name)
-    ch["weapon"] = own["weapon"] if own["weapon"] in ch["weapons"] else (ch["weapons"][0] if ch["weapons"] else None)
+    bag = [i for i in bag if i not in tokens]
+    slots: EquipmentSlots = dict(own["slots"])  # type: ignore[assignment]
+    for name in (state.get("lostItems") or {}).get(hid, []):
+        for s in equipment.ACTIVE_SLOTS:
+            if slots.get(s) == name:
+                slots[s] = None  # type: ignore[literal-required]
+                break
+        else:
+            if name in bag:
+                bag.remove(name)
+    ch["slots"] = slots
+    ch["backpack"] = bag
+    ch["items"] = list(bag)
+    ch["talismanMode"] = own.get("talismanMode", "accuracy")
+    if sh.get("spellSchools"):
+        ch["spellSchools"] = list(sh["spellSchools"])
 
 
 def _hand_on(campaign: Campaign, state: GameState, hid: str, heir: str | None) -> dict[str, Any]:
-    """A fallen hero's things and gold go to ``heir`` (a living hero), or with no heir the monsters claim them and
-    their artifacts are lost (``lostArtifacts``). Returns the fallen hero's line of the summary."""
+    """A fallen hero's gear and gold go to ``heir``'s Backpack, or monsters claim them (artifacts -> lostArtifacts)."""
     ch = campaign["heroes"][hid]
-    things = ch["weapons"] + ch["armor"] + ch["items"]
+    slots = _slots_of(ch)
+    slots_d = cast(dict[str, str | None], slots)
+    equipped = [str(slots_d[s]) for s in equipment.ACTIVE_SLOTS if slots_d.get(s)]
+    things = equipped + _backpack_of(ch)
     if not heir:
         stolen = [t for t in things if cards.find(t, "artifacts")]
         campaign["lostArtifacts"] = campaign.get("lostArtifacts", []) + stolen
         return {"died": True, "claimedByMonsters": things, "gold": ch["gold"], "artifactsToReturn": stolen}
-    if heir not in survivors(state):           # alive, or out by the stairs (Quests 6, 9 and 10)
+    if heir not in survivors(state):
         raise Illegal(f"{heir!r} cannot pick up {the(hid, state)}'s things (not a living hero).")
     hh = campaign["heroes"][heir]
-    hh["gold"] += ch["gold"]
-    # Weapons the heir may use join their weapons (any can be used next quest); armor and the rest go
-    # into their items, to put on in the armory or during the next quest (equipment.put_on). A second
-    # copy of a weapon they own, or one they may not use, goes into items too.
-    usable = [w for w in ch["weapons"] if usable_weapon(heir, w) and w not in hh["weapons"]]
-    hh["weapons"] += usable
-    hh["items"] += [w for w in ch["weapons"] if w not in usable] + ch["armor"] + ch["items"]
+    hh["gold"] = int(hh.get("gold") or 0) + int(ch.get("gold") or 0)
+    bag = _backpack_of(hh) + things
+    hh["backpack"] = bag
+    hh["items"] = list(bag)
     return {"died": True, "pickedUpBy": heir, "things": things, "gold": ch["gold"]}
 
 
@@ -500,64 +503,101 @@ def to_armory(state: GameState, quest: Quest, campaign: Campaign) -> None:
 
 
 def buy(campaign: Campaign, hid: str, item: str) -> str:
-    """Buy one armory item. Returns a log line. Raises Illegal (not enough gold, not for this hero, ...)."""
+    """Buy one Armory or Alchemist Shop item (GDD section 14.3). Active-slot gear auto-equips if that slot
+    is empty and compatible with 2-Hand rules; otherwise goes into the hero's uncapped Backpack."""
     in_play = sets.enabled(campaign)
     c = next((x for x in cards.all_cards().get("armory", []) if x["name"] == item and cards.in_play(x, in_play)), None)
     if not c:
-        raise Illegal(f"The armory has no {item!r} (it sells the cards of {', '.join(in_play)}).")
+        raise Illegal(f"The armory has no {item!r}.")
     ch = campaign["heroes"][hid]
     cost = int(c.get("cost") or 0)
     if hid in (c.get("notFor") or []):
         raise Illegal(f"{The(hid, campaign)} may not use {item}.")
     if ch["gold"] < cost:
         raise Illegal(f"{item} costs {cost} gold; {the(hid, campaign)} has {ch['gold']}.")
+    bag = _backpack_of(ch)
+    if item == "Toolkit" and "Toolkit" in bag:
+        raise Illegal(f"{The(hid, campaign)} already owns a Toolkit.")
+
     slot = c.get("slot")
-    if slot == "weapon":
-        if item in ch["weapons"]:
-            raise Illegal(f"{The(hid, campaign)} already owns a {item}.")
-        ch["weapons"].append(item)
-    elif slot in ARMOR_SLOTS:
-        worn = {(_card(a).get("slot")): a for a in ch["armor"]}
-        if slot in worn:
-            raise Illegal(f"{The(hid, campaign)} already wears {worn[slot]} ({slot}).")
-        held = ch.get("weapon")
-        if slot == "shield" and held and "Shield" in (_card(held).get("notWith") or []):
-            raise Illegal(f"No shield with a {ch['weapon']}. Pick another weapon first.")
-        ch["armor"].append(item)
-    else:
-        ch["items"].append(item)
+    slots = _slots_of(ch)
+    auto_equipped = False
+    if slot in equipment.ACTIVE_SLOTS and not slots.get(slot):
+        blocked_2h = (
+            (slot == "mainHand" and equipment.is_two_handed(item) and bool(slots.get("offHand")))
+            or (slot == "offHand" and equipment.is_two_handed(slots.get("mainHand")))
+        )
+        if not blocked_2h:
+            slots[slot] = item  # type: ignore[literal-required]
+            ch["slots"] = slots
+            auto_equipped = True
+    if not auto_equipped:
+        bag.append(item)
+        ch["backpack"] = bag
+        ch["items"] = list(bag)
     ch["gold"] -= cost
-    return f"{The(hid, campaign)} buys {item} for {cost} gold ({ch['gold']} left)."
+    where = f" and equips it ({slot})" if auto_equipped else " (added to Backpack)"
+    return f"{The(hid, campaign)} buys {item} for {cost} gold{where} ({ch['gold']} left)."
 
 
 def equip(campaign: Campaign, hid: str, item: str) -> str:
-    """Fight with an owned weapon, or put on armor the hero carries (an artifact like Borin's Armor, or a
-    dead friend's things picked up). The piece it replaces goes back into the hero's items. A shield and a
-    Battle Axe or Staff may both be owned; the shield just does not count while that weapon is in use."""
+    """Equip ``item`` from the hero's Backpack into its active slot between quests (free in Armory).
+    Handles 2-Hand / Off-Hand swaps automatically."""
     ch = campaign["heroes"][hid]
     c = _card(item)
     if hid in (c.get("notFor") or []):
         raise Illegal(f"{The(hid, campaign)} may not use {item}.")
     slot = c.get("slot")
-    if slot == "weapon":
-        if item not in ch["weapons"]:
-            if item not in ch["items"]:
-                raise Illegal(f"{The(hid, campaign)} does not own a {item}.")
-            ch["items"].remove(item)
-            ch["weapons"].append(item)
-        ch["weapon"] = item
-        return f"{The(hid, campaign)} takes up the {item}."
-    if slot in ARMOR_SLOTS:
-        if item not in ch["items"]:
-            raise Illegal(f"{The(hid, campaign)} does not carry {item}.")
-        for a in list(ch["armor"]):
-            if _card(a).get("slot") == slot:
-                ch["armor"].remove(a)
-                ch["items"].append(a)
-        ch["items"].remove(item)
-        ch["armor"].append(item)
-        return f"{The(hid, campaign)} puts on {item}."
-    raise Illegal(f"{item} is not a weapon or armor; it works while carried.")
+    if slot not in equipment.ACTIVE_SLOTS:
+        raise Illegal(f"{item} cannot be equipped in an active slot.")
+    bag = _backpack_of(ch)
+    if item not in bag:
+        raise Illegal(f"{The(hid, campaign)} does not have {item} in their Backpack.")
+    slots = _slots_of(ch)
+    slots_d = cast(dict[str, str | None], slots)
+    displaced: list[str] = []
+    bag.remove(item)
+    if slots_d.get(slot):
+        displaced.append(str(slots_d[slot]))
+    slots_d[slot] = item
+    if slot == "mainHand" and equipment.is_two_handed(item) and slots.get("offHand"):
+        displaced.append(str(slots["offHand"]))
+        slots["offHand"] = None
+    elif slot == "offHand" and equipment.is_two_handed(slots.get("mainHand")):
+        displaced.append(str(slots["mainHand"]))
+        slots["mainHand"] = None
+    bag.extend(displaced)
+    ch["slots"] = slots
+    ch["backpack"] = bag
+    ch["items"] = list(bag)
+    tail = f" (moved {', '.join(displaced)} to Backpack)" if displaced else ""
+    return f"{The(hid, campaign)} equips {item}{tail}."
+
+
+def set_spell_schools(campaign: Campaign, hid: str, schools: list[str]) -> str:
+    """Choose a caster's elemental spell schools for the next quest (Wizard: 3, Elf: 1; GDD section 12.1)."""
+    ch = campaign["heroes"].get(hid)
+    if ch is None:
+        raise Illegal(f"{hid!r} is not in the party.")
+    need = roster.spell_school_count(hid)
+    if need == 0:
+        raise Illegal(f"{The(hid, campaign)} does not cast spells.")
+    clean = list(dict.fromkeys(schools))
+    if len(clean) != need or any(s not in ELEMENTAL_SCHOOLS for s in clean):
+        raise Illegal(f"{The(hid, campaign)} must choose {need} distinct school(s) from {', '.join(ELEMENTAL_SCHOOLS)}.")
+    ch["spellSchools"] = clean
+    return f"{The(hid, campaign)} selects spell school(s): {', '.join(clean)}."
+
+
+def set_talisman_mode(campaign: Campaign, hid: str, mode: str) -> str:
+    """Toggle Arcane Talisman mode in the Armory between ``"accuracy"`` and ``"power"``."""
+    ch = campaign["heroes"].get(hid)
+    if ch is None:
+        raise Illegal(f"{hid!r} is not in the party.")
+    if mode not in ("accuracy", "power"):
+        raise Illegal('Arcane Talisman mode must be "accuracy" or "power".')
+    ch["talismanMode"] = mode
+    return f"{The(hid, campaign)} sets Arcane Talisman mode to {mode}."
 
 
 def snapshot(campaign: Campaign) -> Campaign:
