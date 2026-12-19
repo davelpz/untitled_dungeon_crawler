@@ -23,6 +23,7 @@ The rules themselves:
 * ``search``: resolving a hero's request (treasure, secret doors, traps, questions).
 * ``traps``: springing, jumping and disarming traps, and fighting from a pit.
 * ``spells``: hero spells and Dread spells, as their cards say.
+* ``abilities``: hero active, passive, and triggered abilities and cooldowns.
 * ``items``: potions and usable artifacts, and handing items over.
 * ``equipment``: equipment taken away until it is found (Quest 6).
 * ``teleport``: doors that teleport the hero who goes through them (Quest 10).

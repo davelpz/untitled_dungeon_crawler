@@ -187,8 +187,8 @@ async def test_resolve_a_search_cast_a_dread_spell_and_get_a_ruling(live_server)
             await s.call_tool("place_monster", {"type": "orc", "at": [3, 17], "monster_id": "or8"})
             before = payload(await s.call_tool("get_doc", {"path": "game/state"}))
             refused = payload(await s.call_tool("cast_spell", {"caster": "or8", "spell": "Summon Specters"}))
-            assert refused["ok"] is False and "not in the game sets" in refused["message"], refused
-            assert "Summon Orcs" in refused["message"] and "Dreadlights" not in refused["message"]
+            assert refused["ok"] is False and "not a Dread spell" in refused["message"], refused
+            assert "Summon Orcs" in refused["message"]
             after = payload(await s.call_tool("get_doc", {"path": "game/state"}))
             assert after["version"] == before["version"]
 

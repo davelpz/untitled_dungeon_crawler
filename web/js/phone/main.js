@@ -185,7 +185,7 @@ async function walkTo(k, ally) {
       follow(ally ? (S.allies || {})[r.id] : S.heroes[hid]);
       render();
       if (ally ? !(S.turn && S.turn.allyLeft > 0) || S.turn.allyLeaveBlock
-        : S.active !== hid || !S.turn || !(S.turn.moveLeft > 0) || S.turn.leaveBlock) break;
+        : S.active !== hid || !S.turn || !((S.turn.moveLeft || 0) + (S.turn.freeSteps || 0) > 0) || S.turn.leaveBlock) break;
       await new Promise(res => setTimeout(res, STEP_PAUSE));
     }
   } finally { phone.walking = false; onState(); }
@@ -306,6 +306,9 @@ function onState() {
       if (phone.throw) phone.throw.destroy();
       startThrow(ev.d.id, ev, ev);
     }
+    // Passive-defense monster attack on one of my heroes: alert the player when struck.
+    const matk = (fx.ev || []).find(e => e.type === "mattack" && e.d20 != null && e.d && e.d.k === "h" && phone.mine.includes(e.d.id));
+    if (matk && matk.hit) alertPlayer("attack");
     // One of my heroes attacked: the Attack screen's dice land on the roll, or a fresh one throws them by itself.
     const at = (fx.ev || []).find(e => e.type === "attack" && e.a && e.a.k === "h" && phone.mine.includes(e.a.id) && e.d && e.d.k === "m");
     if (at && phone.throw instanceof AttackThrow && !phone.throw.done && phone.throw.hid === at.a.id) phone.throw.resolve(at);
@@ -440,9 +443,22 @@ function turnClick(a, b) {
   }
   if (!myTurn()) return false;
   const sheet = phone.sheet;
-  const SEND = { roll: ["roll_move"], undo: ["undo_move"], end: ["end_turn"], throughdoor: ["through_door"], takegold: ["take_gold"], dropgold: ["drop_gold"] };
+  const SEND = { roll: ["start_move"], undo: ["undo_move"], end: ["end_turn"], throughdoor: ["through_door"], takegold: ["take_gold"], dropgold: ["drop_gold"] };
+  if (a === "startmove") {
+    sendIntent("start_move", { hero: hid }).then(ok => { if (ok && myTurn() && S.turn && (S.turn.moveLeft || 0) > 0) { openMap(); render(); } });
+    return true;
+  }
   if (a === "roll") phone.mapAfterRoll = true;
   if (SEND[a]) { sendIntent(SEND[a][0], { hero: hid }); return true; }
+  if (a === "ability") {
+    const ab = ((OPT().heroes || {})[hid] && OPT().heroes[hid].abilities || []).find(x => x.name === d.ab);
+    if (ab && ab.target === "self") { turnAct("use_ability", { hero: hid, ability: d.ab }); return true; }
+    phone.sheet = { kind: "ability", ability: d.ab };
+    render(); return true;
+  }
+  if (a === "abilitygo") { turnAct("use_ability", { hero: hid, ability: d.ab, target: d.target }); return true; }
+  if (a === "talisman") { sendIntent("set_talisman_mode", { hero: hid, mode: d.mode }); return true; }
+  if (a === "equipgear") { turnAct("equip_gear", { hero: hid, item: ((S.items || {})[hid] || [])[+d.i] }); return true; }
   if (a === "disarm") { sendIntent("disarm", { hero: hid, trap: [+d.x, +d.y] }); return true; }
   if (a === "free") { sendIntent("free_hero", { hero: hid, target: d.hero }); return true; }
   if (a === "pickup") { sendIntent("pick_up", { hero: hid, furniture: d.f }); return true; }
@@ -451,7 +467,7 @@ function turnClick(a, b) {
   else if (a === "weapon" && sheet) sheet.weapon = d.w;
   else if (a === "attackgo") {
     const way = waysToAttack(d.mid).find(w => w.weapon === d.w);
-    if (way) startAttack(hid, { mid: d.mid, weapon: way.weapon, how: way.how, dice: way.dice }, null);
+    if (way) startAttack(hid, { mid: d.mid, weapon: way.weapon, how: way.how, dice: way.power ?? way.dice, power: way.power ?? way.dice, accuracy: way.accuracy }, null);
   }
   else if (a === "spells" || a === "items" || a === "search" || a === "ask") phone.sheet = { kind: a };
   else if (a === "spell" && sheet) { sheet.spell = d.name; sheet.msg = ""; }

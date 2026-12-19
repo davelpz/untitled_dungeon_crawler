@@ -19,11 +19,11 @@ def test_names_match_with_either_apostrophe():
 
 
 def test_card_properties_come_from_cards_json():
-    assert all(cards.flag(s, "rusts", "armory") for s in ("Broadsword", "Shortsword", "Longsword"))
+    assert all(cards.flag(s, "rusts", "armory") for s in ("Broadsword", "Shortsword"))
     assert not cards.flag("Dagger", "rusts") and not cards.flag("Spirit Blade", "rusts")
-    assert cards.flag("Spell Ring", "passive") and cards.flag("Wizard's Cloak", "passive")
+    assert cards.find("Wizard's Cloak", "artifacts")["slot"] == "body"
     assert not cards.flag("Ring of Return", "passive")
-    assert {c["name"] for c in cards.all_cards()["spells"] if c.get("atDeath")} == {"Heal Body", "Water of Healing"}
+    assert cards.flag("Potion of Healing", "atDeath", "treasure")
     assert not cards.flag(None, "passive") and not cards.flag("No Such Card", "passive")
 
 
@@ -53,7 +53,7 @@ def test_every_usable_item_in_play_has_a_handler():
 def test_a_passive_card_is_refused_whatever_the_apostrophe():
     s = turn_of("wizard")
     s["items"] = {"wizard": ["Wizard’s Cloak"]}
-    with pytest.raises(Illegal, match="works all the time"):
+    with pytest.raises(Illegal, match="equip it into an active slot"):
         use_item(s, QUEST, "wizard", "Wizard’s Cloak", None, 1, 0)
 
 

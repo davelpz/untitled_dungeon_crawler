@@ -120,8 +120,15 @@ def question_brief(state: GameState, quest: Quest, request: dict[str, Any]) -> s
     """The report for one question: the table, what everybody carries, the cards that may matter, the question."""
     hid, text = request["hero"], str(request.get("text") or "")
     gear = [f"- {label(h, state)}: {', '.join(_gear(state, h)) or 'nothing'}" for h in state["heroes"]]
-    stats = {m["t"]: f"- {monster_type_name(m['t'])}: Move {m['move']}, Attack {m['attack']}, Defend {m['defend']}, "
-                     f"Body {m.get('maxBody', m['body'])}" for m in (state.get("monsters") or {}).values()}
+    stats = {
+        m["t"]: (
+            f"- {monster_type_name(m['t'])}: Move {m.get('movement', m.get('move', 0))}, "
+            f"Acc +{m.get('accuracy', 0)}, Power {m.get('power', m.get('attack', 1))}d6, "
+            f"Evasion {m.get('evasion', 10)}, Armor {m.get('armor', 0)}, "
+            f"HP {m.get('maxHp', m.get('hp', m.get('maxBody', m.get('body', 1))))}"
+        )
+        for m in (state.get("monsters") or {}).values()
+    }
     return "\n\n".join([*_table(state, quest),
                         "## What the heroes carry, and the spells they have left\n" + "\n".join(gear),
                         "## Monster cards\n" + ("\n".join(stats.values()) or "No monster is on the board."),
@@ -140,11 +147,16 @@ def _table(state: GameState, quest: Quest, rounds: int = 1) -> list[str]:
 
 
 def _gear(state: GameState, hid: str) -> list[str]:
-    """Weapons, armor, items and the spells not cast yet, by card name."""
+    """Equipped active-slot gear, Backpack items, and spells/abilities by card name."""
     h = state["heroes"][hid]
-    weapons = h.get("weapons") or [str(h.get("weapon") or "")]
-    return [str(x) for x in [*weapons, *str(h.get("armor") or "").split(", "), *(state.get("items") or {}).get(hid, []),
-                             *(c["name"] for c in spellbook(state, hid) if not c["used"])] if x]
+    slots = h.get("slots") or {}
+    equipped = (
+        [str(v) for v in slots.values() if v] if slots
+        else [str(x) for x in (h.get("weapons") or [h.get("weapon") or ""]) if x]
+    )
+    legacy_armor = str(h["armor"]).split(", ") if isinstance(h.get("armor"), str) and h.get("armor") else []
+    ready_spells = [c["name"] for c in spellbook(state, hid) if not c.get("used")]
+    return [str(x) for x in [*equipped, *legacy_armor, *(state.get("items") or {}).get(hid, []), *ready_spells] if x]
 
 
 def _card_lines(state: GameState, hid: str, text: str) -> list[str]:
@@ -172,7 +184,9 @@ def _hero_line(state: GameState, hid: str) -> str:
         return text + "got away by the stairs"
     if not h.get("alive", True):
         return text + "fallen"
-    text += f"Body {h['body']} of {h['maxBody']}"
+    hp = h.get("hp", h.get("body", 0))
+    max_hp = h.get("maxHp", h.get("maxBody", hp))
+    text += f"HP {hp} of {max_hp}"
     spells = sorted({str(e.get("src")) for e in fx_.effects(h) if e.get("src")})
     return text + (f", under {', '.join(spells)}" if spells else "")
 
@@ -187,7 +201,9 @@ def _monster_lines(state: GameState, quest: Quest) -> list[str]:
             kind = monster_type_name(m["t"])
             crowd[kind] = crowd.get(kind, 0) + 1
             continue
-        text = f"- {monster_name(m)} (id {mid}, {monster_type_name(m['t'])}): Body {m['body']} of {m.get('maxBody', m['body'])}"
+        m_hp = m.get("hp", m.get("body", 1))
+        m_max = m.get("maxHp", m.get("maxBody", m_hp))
+        text = f"- {monster_name(m)} (id {mid}, {monster_type_name(m['t'])}): HP {m_hp} of {m_max}"
         if spells:
             seen = _in_sight(state, quest, m)
             text += f"; spells left: {', '.join(spells)}; sees {', '.join(seen) or 'no hero'}"
@@ -202,7 +218,7 @@ def _castable(state: GameState, mid: str) -> list[str]:
 
 def _in_sight(state: GameState, quest: Quest, m: Monster) -> list[str]:
     return [hid for hid, h in state["heroes"].items()
-            if h.get("alive", True) and can_see(state, quest, (m["x"], m["y"]), (h["x"], h["y"]))]
+            if h.get("alive", True) and can_see(state, quest, (m["x"], m["y"]), (h["x"], h["y"]), viewer_side="monster")]
 
 
 def _news(state: GameState, rounds: int = 1) -> list[str]:

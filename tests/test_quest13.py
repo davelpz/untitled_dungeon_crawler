@@ -39,11 +39,11 @@ def test_quest_13_is_valid():
 
 def test_a_4_on_the_red_die_costs_1_body_and_the_hero_walks_on(rig):
     s = walking()
-    body = s["heroes"]["barbarian"]["body"]
+    hp = s["heroes"]["barbarian"]["hp"]
     rig(reds=(4,))
     apply_action(s, Q13, "step", {"to": [9, 11]}, FX)
     b = s["heroes"]["barbarian"]
-    assert b["body"] == body - 1 and (b["x"], b["y"]) == (9, 11)
+    assert b["hp"] == hp - 1 and (b["x"], b["y"]) == (9, 11)
     assert s["active"] == "barbarian" and s["turn"]["moveLeft"] == 5      # the move goes on
     assert s["note"]["title"] == "Falling rubble!" and "rolls a 4 on the red die" in s["note"]["text"]
     assert (s.get("dice") or {}).get("label") != "Loose ceiling"          # the movement tray keeps the move
@@ -54,25 +54,25 @@ def test_a_4_on_the_red_die_costs_1_body_and_the_hero_walks_on(rig):
 
 def test_a_3_does_nothing_and_every_step_onto_it_rolls_again(rig):
     s = walking()
-    body = s["heroes"]["barbarian"]["body"]
+    hp = s["heroes"]["barbarian"]["hp"]
     rig(reds=(3, 5))
     apply_action(s, Q13, "step", {"to": [9, 11]}, FX)
-    assert s["heroes"]["barbarian"]["body"] == body
+    assert s["heroes"]["barbarian"]["hp"] == hp
     assert s["note"]["title"] == "Loose ceiling" and "rolls a 3" in s["note"]["text"]   # a miss is told too
     apply_action(s, Q13, "step", {"to": [9, 10]}, FX)
     apply_action(s, Q13, "step", {"to": [9, 11]}, FX)
-    assert s["heroes"]["barbarian"]["body"] == body - 1                       # the 5, the second time
+    assert s["heroes"]["barbarian"]["hp"] == hp - 1                       # the 5, the second time
 
 
 def test_a_helmet_turns_everything_but_a_6(rig):
-    s = walking(armorPieces=["Helmet"])
-    body = s["heroes"]["barbarian"]["body"]
+    s = walking(slots={"mainHand": "Shortsword", "offHand": None, "body": "Plate Mail", "accessory": None})
+    hp = s["heroes"]["barbarian"]["hp"]
     rig(reds=(5, 6))
     apply_action(s, Q13, "step", {"to": [9, 11]}, FX)
-    assert s["heroes"]["barbarian"]["body"] == body
+    assert s["heroes"]["barbarian"]["hp"] == hp
     apply_action(s, Q13, "step", {"to": [9, 10]}, FX)
     apply_action(s, Q13, "step", {"to": [9, 11]}, FX)
-    assert s["heroes"]["barbarian"]["body"] == body - 1
+    assert s["heroes"]["barbarian"]["hp"] == hp - 1
 
 
 def test_monsters_are_not_affected_and_a_search_does_not_find_them():

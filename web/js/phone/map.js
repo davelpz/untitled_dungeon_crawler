@@ -9,7 +9,7 @@
 // pans and zooms, from data-act on the map's parts), or decide what is allowed. The gold squares, doors, jumps and
 // attacks come from S.options.turn (hqgm/rules/options.py), the same lists the big screen draws; what is drawn is only
 // what game/state holds, so the fog hides what the heroes have not seen (the quest map never reaches a browser).
-import { CS, esc, exploredSet, FURN_LABEL, HERO_META, K, knownTraps, parseDoor, reg, S, TOPT, TRAP_NAME, W, H } from "../board/core.js";
+import { CS, esc, exploredSet, FURN_LABEL, HERO_META, hpOf, K, knownTraps, maxHpOf, parseDoor, reg, S, TOPT, TRAP_NAME, W, H } from "../board/core.js";
 import { isWallEdge } from "../layout.js";
 import { heroArt, icon, monsterArt, portraitId } from "./art.js";
 
@@ -149,16 +149,17 @@ function token(fig, art, ring, { glow = false, body = null, gone = false, act = 
     + `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${ring}" stroke-width="2.5"/>${bar}<title>${esc(art.name || "")}</title></g>`;
 }
 function figures(to, picked) {
-  const near = new Set((to && to.near) || []), strike = S.turn && (!S.turn.actionDone || (to && to.again));
+  const near = new Set((to && to.near) || []);
+  const strike = S.turn && ((S.turn.actionsLeft ?? (!S.turn.actionDone ? 1 : 0)) > 0 || (S.turn.freeAttacks || 0) > 0 || (to && to.again));
   const out = [];
   for (const m of Object.values(S.monsters || {})) {
     const hot = to && strike && near.has(m.id);
     const ring = picked === m.id ? "#f0cf78" : hot ? "#ff5a4f" : "#7a2a2a";
-    out.push(token(m, monsterArt(m), ring, { body: m.maxBody > 1 ? [m.body, m.maxBody] : [m.body ?? 1, m.maxBody || 1], act: hot ? ` data-act="maptarget" data-mid="${esc(m.id)}" class="hot"` : "" }));
+    out.push(token(m, monsterArt(m), ring, { body: [hpOf(m), maxHpOf(m) || 1], act: hot ? ` data-act="maptarget" data-mid="${esc(m.id)}" class="hot"` : "" }));
   }
   for (const a of Object.values(S.allies || {})) {
     const art = { src: `portraits/${portraitId(a.id)}.webp`, color: a.color || "#8a6d1f", name: a.name || a.id };
-    out.push(token(a, art, "#d9b25a", { gone: a.alive === false, body: a.alive === false ? null : [a.body, a.maxBody] }));
+    out.push(token(a, art, "#d9b25a", { gone: a.alive === false, body: a.alive === false ? null : [hpOf(a), maxHpOf(a) || 1] }));
   }
   const order = (S.order || Object.keys(S.heroes || {})).filter(id => S.heroes[id] && !S.heroes[id].escaped);
   for (const id of order) {
@@ -219,7 +220,8 @@ function pickPanel(pick, busy) {
   const t = S.turn || {}, to = TOPT() || {};
   if (!pick) {
     const hint = t.allyRoll != null ? "Tap a gold square to move your companion there."
-      : (to.move && to.move.ends.length) ? "Tap a gold square to walk there." : t.moveRoll ? "No more squares to walk this turn." : "Roll to move first, on your turn's screen.";
+      : (to.move && to.move.ends.length) ? (to.move.willSpendAction ? "Tap a gold square to start moving (1 Action)." : "Tap a gold square to walk there.")
+      : "No more movement left this turn.";
     return `<div class="panel pick idle">${icon("boot", 22, "#c9bca6")}<span>${hint}</span></div>`;
   }
   const btn = (label, act, cls = "brass") => `<button type="button" class="btn ${cls} go" data-act="${act}" ${busy ? "disabled" : ""}>${label}</button>`;
@@ -227,30 +229,33 @@ function pickPanel(pick, busy) {
     const r = pick.kind === "ally" ? to.ally : to.move;
     const who = pick.kind === "ally" ? (S.allies || {})[to.ally.id] : S.heroes[S.active];
     const n = r && who ? pathTo(r.prev, K(who.x, who.y), pick.k).length : 0;
-    const left = pick.kind === "ally" ? (t.allyLeft || 0) - n : (t.moveLeft || 0) - n;
+    const budget = pick.kind === "ally" ? (t.allyLeft || 0) : ((t.moveLeft || 0) + (t.freeSteps || 0) || (r && r.budget) || 0);
+    const left = budget - n;
     return `<div class="panel pick"><span class="num">${n}</span><div class="pt"><b>${pick.kind === "ally" ? "Move your companion here" : `Walk ${n} square${n === 1 ? "" : "s"}`}</b>
       <small>${left > 0 ? `${left} left after` : "That ends your move"}</small></div>${btn("Walk", "mapwalk")}</div>`;
   }
   if (pick.kind === "jump") {
     return `<div class="panel pick"><span class="num jump">${icon("next", 20, "#fff")}</span><div class="pt"><b>Jump the trap</b>
-      <small>2 squares of your move. A skull and you fall in.</small></div>${btn("Jump", "mapgo")}</div>`;
+      <small>2 squares of your move. 2–6 on d6 clears; 1 triggers it.</small></div>${btn("Jump", "mapgo")}</div>`;
   }
   if (pick.kind === "trap") {
     const tr = ((S.traps || {})[pick.k]) || {};
     return `<div class="panel pick"><span class="num trap">${icon("tool", 20, "#fff")}</span><div class="pt"><b>Disarm the ${esc(TRAP_NAME[tr.kind] || "trap")}</b>
-      <small>Your action this turn.${(TOPT() || {}).jumps && TOPT().jumps.length ? " Or tap a blue square to jump it." : ""}</small></div>${btn("Disarm", "mapgo")}</div>`;
+      <small>1 Action (d6 check).${(TOPT() || {}).jumps && TOPT().jumps.length ? " Or tap a blue square to jump it." : ""}</small></div>${btn("Disarm", "mapgo")}</div>`;
   }
   return "";
 }
 
 // The Map screen. ``view``: main.js's view {cx, cy, zoom}; ``aspect``: the map box's height over width; ``pick``: what
-// is picked; ``mine``: my turn (else just a map); ``faces``: the move's red dice.
-function mapScreen(hid, view, aspect, pick, mine, busy, faces) {
-  const t = S.turn || {}, hm = HERO_META[hid] || {};
-  const dice = mine && t.moveRoll ? (faces || [t.moveRoll]).map(v => `<span class="rdie sm">${v}</span>`).join("") : "";
+// is picked; ``mine``: my turn (else just a map).
+function mapScreen(hid, view, aspect, pick, mine, busy) {
+  const t = S.turn || {}, hm = HERO_META[hid] || {}, h = (S.heroes || {})[hid] || {};
+  const stepsLeft = (t.moveLeft || 0) + (t.freeSteps || 0);
+  const dice = mine && stepsLeft > 0 ? `<span class="rdie sm">${stepsLeft}</span>` : "";
   const sub = !mine ? (S.phase === "heroes" && S.active && HERO_META[S.active] ? `${HERO_META[S.active].label}'s turn` : "Watching the dungeon")
     : t.allyRoll != null ? `Your companion: ${t.allyLeft || 0} square${t.allyLeft === 1 ? "" : "s"} left`
-    : t.moveRoll ? `<b>${t.moveLeft || 0}</b> of ${t.moveRoll} squares left` : "Not rolled yet";
+    : stepsLeft > 0 ? `<b>${stepsLeft}</b> square${stepsLeft === 1 ? "" : "s"} left`
+    : `Move ${h.movement ?? 0} (${t.actionsLeft ?? 0}A left)`;
   return `<section class="screen map${mine ? " mine" : ""}">
     <header class="mhead"><button type="button" class="iconbtn" data-act="mapclose" aria-label="Back">${icon("back", 22)}</button>
       <span class="medal" style="--sz:46px;--c:${hm.color || "#8a6d1f"}" data-letter="${esc(hm.init || "?")}"><img src="${esc(heroArt(hid).src)}" alt="" draggable="false"></span>

@@ -5,29 +5,38 @@
 // What it owns: turning game/state (S, read only) and the phone's own choices (which heroes it plays) into markup.
 // What it does not: send anything, keep any state, or decide which screen is up (main.js). It computes no rules:
 // what a hero may do comes from S.options, like everything the big board offers.
-import { esc, FX_BAD, FX_LABEL, HERO_META, heroOpt, S, theHero } from "../board/core.js";
+import { esc, FX_BAD, FX_LABEL, HERO_META, heroOpt, hpOf, maxHpOf, S, theHero } from "../board/core.js";
 import { cardSrc } from "../board/cardfiles.js";
-import { gems, hearts, heroArt, icon, medal, portraitBox, zargonArt } from "./art.js";
+import { hearts, heroArt, icon, medal, portraitBox, zargonArt } from "./art.js";
 
 // ---------- pieces ----------
-function moveLabel(h) { return h.moveDice === 1 ? "1 die" : "2d6"; }
+function moveLabel(h) { return `${h.movement ?? h.move ?? 0} sq`; }
 function statTile(ic, color, value, label, cls = "") {
   return `<div class="stat ${cls}">${icon(ic, 20, color)}<b>${esc(value)}</b><small>${label}</small></div>`;
 }
-// A hero's cards, in the hero popup's order: weapons (the one in use first), armor, then items.
+// A hero's cards: 4 active equipment slots (Main Hand, Off-Hand, Body, Accessory), then Backpack items.
 function heroCards(hid) {
   const h = S.heroes[hid], out = [];
-  const owned = (h.weapons || [h.weapon]).filter(Boolean);
-  const held = h.weapon ? owned.indexOf(h.weapon) : -1;
-  const weapons = held >= 0 ? [owned[held], ...owned.filter((_, i) => i !== held)] : owned;
-  weapons.forEach(w => out.push({ name: w, deck: "armory", cap: "Weapon" }));
-  (h.armor || "").split(",").map(s => s.trim()).filter(Boolean).forEach(a => out.push({ name: a, deck: "armory", cap: "Armor" }));
+  const thrown = new Set(h.thrownWeapons || []);
+  const slots = h.slots || {};
+  const slotDefs = [["mainHand", "Main Hand"], ["offHand", "Off-Hand"], ["body", "Body"], ["accessory", "Accessory"]];
+  if (Object.keys(slots).length) {
+    for (const [k, cap] of slotDefs) {
+      if (slots[k]) out.push({ name: slots[k], deck: "armory", cap, stamp: thrown.has(slots[k]) ? "Thrown" : "" });
+    }
+  } else {
+    const owned = (h.weapons || [h.weapon]).filter(Boolean);
+    owned.forEach(w => out.push({ name: w, deck: "armory", cap: "Weapon", stamp: thrown.has(w) ? "Thrown" : "" }));
+  }
   ((S.items || {})[hid] || []).forEach(it => out.push({ name: it, deck: null, cap: "Item" }));
   ((S.itemsUsed || {})[hid] || []).forEach(it => out.push({ name: it, deck: null, cap: "Used", stamp: "Used" }));
   return out;
 }
 function spellCards(hid) {
-  return (heroOpt(hid).spells || []).map(c => ({ name: c.name, deck: "spells", cap: c.school, stamp: c.used ? "Cast" : "" }));
+  return (heroOpt(hid).spells || []).map(c => {
+    const cd = c.cooldownLeft || 0;
+    return { name: c.name, deck: "spells", cap: c.school, stamp: cd > 0 ? `CD ${cd}T` : (c.used ? "CD" : "") };
+  });
 }
 function cardImg(c, cls = "") {
   const src = cardSrc(c.name, c.deck);
@@ -45,8 +54,8 @@ function heroFeed(hid, n = 4) {
   return lines.slice(-n).reverse().map(e => {
     const t = e.m;
     let ic = "dice", col = "#c9bca6", tag = "";
-    const lost = t.match(/loses (\d+) Body/), gold = t.match(/(\d+) gold/i);
-    if (lost) { ic = "sword"; col = "#ff8f86"; tag = `<b class="neg">-${lost[1]}</b>`; }
+    const lost = t.match(/= (\d+) dmg|loses (\d+) (?:HP|Body)/), gold = t.match(/(\d+) gold/i);
+    if (lost) { ic = "sword"; col = "#ff8f86"; tag = `<b class="neg">-${lost[1] || lost[2]}</b>`; }
     else if (gold) { ic = "coin"; col = "#f0cf78"; tag = `<b class="gold">+${gold[1]}</b>`; }
     else if (/trap/i.test(t)) { ic = "tool"; col = "#8fd19a"; }
     else if (/potion|heal|drinks/i.test(t)) { ic = "flask"; col = "#8fd19a"; }
@@ -83,7 +92,7 @@ function joinScreen(picks, mine = []) {
       ${portraitBox(heroArt(id))}
       ${on ? `<span class="tick">${icon("check", 16, "#2a1d06", 3)}</span>` : ""}
       <span class="jfoot"><span class="jname"><b>${esc(m.label || id)}</b>${m.label !== m.type ? `<em>${esc(m.type || "")}</em>` : ""}</span>
-        <span class="jstats"><span>${hearts(1, 1, 14)}${h.maxBody ?? h.body}</span><span>${gems(1, 1, 13)}${h.maxMind ?? h.mind}</span><span>${icon("sword", 13, "#ff8f86")}${h.attack}</span></span></span>
+        <span class="jstats"><span>${hearts(1, 1, 14)}${maxHpOf(h)}</span><span>${icon("sword", 13, "#ff8f86")}+${h.accuracy ?? 0} · ${h.power ?? h.attack ?? 1}d6</span><span>${icon("shield", 13, "#e8dbbd")}${h.evasion ?? 10}</span></span></span>
     </button>`;
   }).join("");
   const names = order.filter(id => picks.has(id)).map(id => (HERO_META[id] || {}).label || id);
@@ -140,8 +149,12 @@ function heroTabs(hid, mine) {
 function heroScreen(hid, mine, notice) {
   const h = S.heroes[hid], m = HERO_META[hid] || {};
   const tabs = heroTabs(hid, mine);
-  const spells = spellCards(hid), left = spells.filter(c => !c.stamp).length;
+  const spells = spellCards(hid), ready = spells.filter(c => !c.stamp).length;
+  const abilities = heroOpt(hid).abilities || [];
   const feed = heroFeed(hid);
+  const hp = hpOf(h), maxHp = maxHpOf(h);
+  const acc = h.accuracy ?? 0, pwr = h.power ?? h.attack ?? 1, eva = h.evasion ?? 10;
+  const arm = typeof h.armor === "number" ? h.armor : 0;
   return `<section class="screen hero">
     <div class="col">
       ${tabs}
@@ -151,17 +164,20 @@ function heroScreen(hid, mine, notice) {
       ${notice ? `<div class="notice">${notice}</div>` : ""}
       ${turnBanner(hid)}
       <div class="panel sheet">
-        <div class="pips"><span class="row">${hearts(h.body, h.maxBody, 22)}</span><span class="num"><b class="body">${h.body}</b> / ${h.maxBody} Body</span></div>
-        <div class="pips"><span class="row">${gems(h.mind, h.maxMind, 20)}</span><span class="num"><b class="mind">${h.mind}</b> / ${h.maxMind} Mind</span></div>
-        <div class="stats">${statTile("sword", "#ff8f86", h.bonusAttack ? `${h.attack}+${h.bonusAttack}` : h.attack, "Attack")}${statTile("shield", "#e8dbbd", h.defend, "Defend")}
+        <div class="pips"><span class="row">${hearts(hp, maxHp, 18)}</span><span class="num"><b class="body">${hp}</b> / ${maxHp} HP</span></div>
+        <div class="stats">${statTile("sword", "#ff8f86", `+${acc} / ${pwr}d6`, "Acc / Pwr")}${statTile("shield", "#e8dbbd", `${eva} / ${arm}`, "Eva / Arm")}
           ${statTile("boot", "#c9bca6", moveLabel(h), "Move")}${statTile("coin", "#f0cf78", h.gold || 0, "Gold", "gold")}</div>
         ${fxChips(h)}
       </div>
     </div>
     <div class="col">
-      <div class="orn">Carrying</div>
+      ${abilities.length ? `<div class="orn">Abilities</div><ul class="feed">${abilities.map(ab => {
+        const badge = ab.passive ? "Passive" : ab.trigger ? "Trigger" : ab.cooldownLeft > 0 ? `CD ${ab.cooldownLeft}T` : "Ready";
+        return `<li><span class="txt"><b>${esc(ab.name)}</b> — ${esc(ab.text || "")}</span><b class="gold">${esc(badge)}</b></li>`;
+      }).join("")}</ul>` : ""}
+      <div class="orn">Equipment &amp; Backpack</div>
       ${cardStrip(heroCards(hid), "kit")}
-      ${spells.length ? `<div class="orn">Spells · ${left} left</div>${cardStrip(spells, "spells")}` : ""}
+      ${spells.length ? `<div class="orn">Spells · ${ready}/${spells.length} ready</div>${cardStrip(spells, "spells")}` : ""}
       ${feed ? `<div class="orn">What happened to you</div><ul class="feed">${feed}</ul>` : ""}
     </div>
   </section>`;
@@ -171,7 +187,8 @@ function heroScreen(hid, mine, notice) {
 // ``give``: on the owner's own turn, a weapon or an unused item can be handed over (S.options.turn.giveTo, the heroes
 // hqgm.rules.items.give_item takes): {to: [hero ids], open: the heroes are showing, busy, msg}, or null.
 function giveBlock(c, give) {
-  if (!give || !give.to.length || !(c.cap === "Weapon" || c.cap === "Item")) return "";
+  const givable = ["Main Hand", "Off-Hand", "Body", "Accessory", "Weapon", "Item"].includes(c.cap);
+  if (!give || !give.to.length || !givable) return "";
   if (!give.open) return `<button type="button" class="btn stone givebtn" data-act="giveopen" ${give.busy ? "disabled" : ""}>${icon("swap", 20)}Give to another hero</button>`;
   return `<div class="give"><b>Give the ${esc(c.name)} to</b><div class="givewho">${give.to.map(id =>
     `<button type="button" class="givehero" data-act="giveto" data-hero="${esc(id)}" ${give.busy ? "disabled" : ""}>${medal(heroArt(id), 58)}<span>${esc(HERO_META[id] ? HERO_META[id].label : id)}</span></button>`).join("")}</div>

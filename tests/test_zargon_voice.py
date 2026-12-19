@@ -229,9 +229,10 @@ def test_his_words_and_his_grudge_go_into_the_turn():
     async def run():
         fake = Fake(said(line="Your axe is mine, Dwarf.", grudge="dwarf", remember=["The Dwarf owes me an axe."]))
         store, auto = await table(fake)
-        await until(lambda: game(store).get("pending"))
+        await until(lambda: game(store).get("round") == 2)
         s = game(store)
-        assert s["speech"]["text"] == "Your axe is mine, Dwarf." and s["pending"][0]["hero"] == "dwarf"
+        assert s["speech"]["text"] == "Your axe is mine, Dwarf."
+        assert any(e.get("type") == "mattack" and e["d"]["id"] == "dwarf" for e in (s.get("fx") or {}).get("ev") or [])
         memory = store.get(MEMORY).data
         assert memory["notes"] == ["The Dwarf owes me an axe."] and (memory["calls"], memory["cost"]) == (1, 0.006)
         assert len(fake.prompts) == 1
@@ -242,7 +243,7 @@ def test_his_words_and_his_grudge_go_into_the_turn():
 def test_a_slow_answer_never_holds_up_the_monsters_and_is_said_when_it_comes():
     async def run():
         store, auto = await table(Fake(said(line="At last, words."), wait=0.3), limit=0.05)
-        await until(lambda: game(store).get("pending"))
+        await until(lambda: game(store).get("round") == 2)
         assert "speech" not in game(store) or not game(store)["speech"]
         await until(lambda: logged(store, "At last, words."))
         assert game(store)["speech"]["text"] == "At last, words."
@@ -254,13 +255,13 @@ def test_a_slow_answer_never_holds_up_the_monsters_and_is_said_when_it_comes():
 def test_without_an_answer_the_turn_is_silent_and_the_table_is_told_once(trouble):
     async def run():
         store, auto = await table(Fake(trouble))
-        await until(lambda: game(store).get("pending"))
+        await until(lambda: game(store).get("round") == 2)
         await until(lambda: logged(store, "Zargon is silent"))
         assert game(store)["autoZargon"] is True
         s = zturn(orc("or1", 3, 15)) | {"autoZargon": True, "zargonVoice": "opus", "round": 2, "rev": game(store)["rev"],
                                         "log": game(store)["log"]}
         await store.set("game/state", s)
-        await until(lambda: game(store).get("pending"))
+        await until(lambda: game(store).get("round") == 3)
         await asyncio.sleep(0.05)
         assert logged(store, "Zargon is silent") == 1
         await auto.stop()
@@ -272,7 +273,7 @@ def test_with_no_voice_chosen_claude_is_never_asked(off):
     async def run():
         fake = Fake()
         store, auto = await table(fake, **off)
-        await until(lambda: game(store).get("pending"))
+        await until(lambda: game(store).get("round") == 2)
         assert fake.prompts == [] and store.get(MEMORY) is None
         await auto.stop()
     asyncio.run(run())
@@ -283,7 +284,7 @@ def test_the_fall_of_a_hero_gets_one_extra_line_a_round():
         fake = Fake(said(line="One down."))
         store, auto = await table(fake, phase="heroes", active="dwarf")
         for hid in ("elf", "wizard"):
-            await store.merge("game/state", {"heroes": {hid: {"alive": False, "body": 0}}})
+            await store.merge("game/state", {"heroes": {hid: {"alive": False, "hp": 0}}})
             await asyncio.sleep(0.05)
         assert logged(store, "One down.") == 1 and len(fake.prompts) == 1 and "Elf just fell" in fake.prompts[0]
         await auto.stop()
@@ -293,7 +294,7 @@ def test_the_fall_of_a_hero_gets_one_extra_line_a_round():
 def test_a_line_for_a_game_that_is_gone_is_not_said(tmp_path):
     async def run():
         store, auto = await table(Fake(said(line="Too late."), wait=0.2), limit=0.0)
-        await until(lambda: game(store).get("pending"))
+        await until(lambda: game(store).get("round") == 2)
         await store.switch(tmp_path / "other.json")                  # another campaign is opened
         await start_quest(store, 1, "zargon")
         await asyncio.sleep(0.3)

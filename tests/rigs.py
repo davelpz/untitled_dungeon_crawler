@@ -34,8 +34,13 @@ class Dice:
 
 
 def orc(mid, x, y, **kw):
-    return {"id": mid, "t": "orc", "x": x, "y": y, "name": None, "body": 1, "maxBody": 1, "attack": 3, "defend": 2,
-            "move": 8, "mind": 2, **kw}
+    m = {"id": mid, "t": "orc", "x": x, "y": y, "name": None,
+         "hp": 7, "maxHp": 7, "movement": 6, "accuracy": 2, "power": 2, "evasion": 11, "armor": 2}
+    if "move" in kw:
+        kw = {**kw, "movement": kw["move"]}
+    if "body" in kw:
+        kw = {**kw, "hp": kw["body"], "maxHp": kw.get("maxBody", kw.get("maxHp", kw["body"]))}
+    return {**m, **kw}
 
 
 def turn_of(hero: str, *monsters, moves: int = 0) -> dict:

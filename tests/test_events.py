@@ -41,8 +41,8 @@ def check(s: dict, q: dict) -> list[dict]:
 
 
 def witch_lord(x: int, y: int, **kw) -> dict:
-    return {"id": "wl", "t": "dread_warrior", "x": x, "y": y, "name": "Witch Lord", "body": 4, "maxBody": 4,
-            "attack": 2, "defend": 6, "move": 1, "mind": 6, "harmedOnlyBy": "Spirit Blade", **kw}
+    return {"id": "wl", "t": "dread_warrior", "x": x, "y": y, "name": "Witch Lord", "hp": 18, "maxHp": 18,
+            "movement": 1, "accuracy": 3, "power": 3, "evasion": 12, "armor": 3, "harmedOnlyBy": "Spirit Blade", **kw}
 
 
 # ----- Quest 2: the alarm now plays by itself -----
@@ -81,8 +81,8 @@ def test_no_treasure_search_in_the_cell():
 
 def statue_state(q: dict) -> dict:
     s = new_game(q)
-    s["monsters"]["ga1"] = {"id": "ga1", "t": "gargoyle", "x": 2, "y": 12, "name": None, "body": 3, "maxBody": 3,
-                            "attack": 4, "defend": 5, "move": 6, "mind": 4, "statue": "asleep"}
+    s["monsters"]["ga1"] = {"id": "ga1", "t": "gargoyle", "x": 2, "y": 12, "name": None, "hp": 14, "maxHp": 14,
+                            "movement": 5, "accuracy": 3, "power": 3, "evasion": 12, "armor": 3, "statue": "asleep"}
     return s
 
 
@@ -93,7 +93,7 @@ def test_a_statue_wakes_when_its_door_opens_and_is_unharmed_until_it_acts():
     s = statue_state(q)
     assert fx_.damage_monster(s, "ga1", 3, "Test") == 0                        # stone
     s.update(phase="zargon", active=None, turn=None)
-    with pytest.raises(Illegal, match="stone statue"):
+    with pytest.raises(Illegal, match="statue"):
         rz.zargon_turn(copy.deepcopy(s), q, [{"monster": "ga1", "to": [2, 11]}], "", FX)
     s["doors"]["V:1:11"] = "open"
     check(s, q)
@@ -112,9 +112,9 @@ def test_a_trapped_chest_can_wake_a_statue_that_attacks_the_searcher(rig):
     s = statue_state(q)
     s["heroes"]["elf"].update(x=3, y=12)
     s["requests"] = [{"hero": "elf", "kind": "treasure", "round": 1, "x": 3, "y": 12}]
-    rig(faces=("skull",))
+    rig(reds=(18, 4, 4, 4))
     out, _ = resolve_request(s, q, None, None, None, 6, 0, FX)
-    assert out["trapSprung"]["effects"][1]["skulls"] == 4 and s["pending"][0]["hero"] == "elf"
+    assert out["trapSprung"]["effects"][1]["hit"] is True and out["trapSprung"]["effects"][1]["damage"] > 0
     assert "statue" not in s["monsters"]["ga1"]                                # it attacked: it can be hurt now
 
 
@@ -131,7 +131,7 @@ def test_entering_the_tomb_raises_the_witch_lord_with_a_read_aloud_scroll():
     s["heroes"]["dwarf"].update(x=9, y=15)                                     # into room Q
     played = check(s, q)
     assert played[0]["event"] == "T" and s["monsters"]["wl"]["harmedOnlyBy"] == "Spirit Blade"
-    assert s["note"]["title"] == "The seal is broken" and s["monsters"]["wl"]["move"] == 1
+    assert s["note"]["title"] == "The seal is broken" and s["monsters"]["wl"]["movement"] == 1
 
 
 def test_only_the_spirit_blade_harms_him_but_the_rod_of_telekinesis_holds_him(rig):
@@ -144,19 +144,24 @@ def test_only_the_spirit_blade_harms_him_but_the_rod_of_telekinesis_holds_him(ri
         cast_hero_spell(s, Q1, "wizard", "Tempest", "wl", FX)                   # no damage, still blocked
     s["items"] = {"wizard": ["Rod of Telekinesis"]}
     rig(reds=(1,))                                                             # no 6: he does not resist
-    assert use_item(s, Q1, "wizard", "Rod of Telekinesis", "wl", 5, 0)["trapped"] is True
+    use_item(s, Q1, "wizard", "Rod of Telekinesis", "wl", 5, 0)
+    assert s["monsters"]["wl"]["actionsPenalty"] == 1
     s2 = turn_of("barbarian", witch_lord(3, 15))
-    s2["heroes"]["barbarian"].update(x=3, y=14, weapons=["Broadsword", "Spirit Blade"])
-    rig(faces=("skull",))
+    s2["heroes"]["barbarian"].update(x=3, y=14, weapon="Spirit Blade")
+    s2["heroes"]["barbarian"]["slots"]["mainHand"] = "Spirit Blade"
+    rig(reds=(18, 5, 5, 5))
     combat.attack(s2, "barbarian", "wl", FX, weapon="Spirit Blade")
-    assert s2["monsters"]["wl"]["body"] < 4
+    assert "wl" not in s2["monsters"] or s2["monsters"]["wl"]["hp"] < 18
 
 
 def test_the_board_offers_only_the_weapon_that_can_harm_him():
     s = turn_of("barbarian", witch_lord(3, 15))
-    s["heroes"]["barbarian"].update(x=3, y=14, weapons=["Broadsword", "Spirit Blade"])
-    assert turn_options(s)["attacks"]["wl"] == [{"weapon": "Spirit Blade", "how": "melee", "dice": 3}]
-    s["heroes"]["barbarian"]["weapons"] = ["Broadsword"]
+    s["heroes"]["barbarian"].update(x=3, y=14, weapon="Spirit Blade")
+    s["heroes"]["barbarian"]["slots"]["mainHand"] = "Spirit Blade"
+    opts = turn_options(s)["attacks"]["wl"]
+    assert len(opts) == 1 and opts[0]["weapon"] == "Spirit Blade" and opts[0]["how"] == "melee"
+    s["heroes"]["barbarian"]["slots"]["mainHand"] = "Broadsword"
+    s["heroes"]["barbarian"]["weapon"] = "Broadsword"
     assert "wl" not in turn_options(s)["attacks"]
 
 
@@ -165,9 +170,9 @@ def test_fire_spells_do_not_affect_balur():
     s = turn_of("wizard", balur)
     s["heroes"]["wizard"].update(x=2, y=15)
     with pytest.raises(Illegal, match="no Fire magic"):
-        cast_hero_spell(s, Q1, "wizard", "Ball of Flame", "balur", FX)
+        cast_hero_spell(s, Q1, "wizard", "Fireball", "balur", FX)
     cast_hero_spell(s, Q1, "wizard", "Tempest", "balur", FX)                    # Air works
-    assert s["monsters"]["balur"]["skipRound"] == s["round"]
+    assert s["monsters"]["balur"]["actionsPenalty"] == 1
 
 
 def test_a_monster_with_its_own_spell_list_casts_only_those_as_often_as_the_quest_says():
@@ -194,9 +199,9 @@ def test_a_prize_goes_to_the_hero_who_kills_the_monster():
                            "do": [{"do": "give", "item": "Orc's Bane", "to": "killer", "monster": "or1"},
                                   {"do": "give", "item": "Wizard's Cloak", "to": "wizard"}]}})
     s = turn_of("elf", orc("or1", 3, 15))
-    fx_.damage_monster(s, "or1", 1, "Test", by="elf")
+    fx_.damage_monster(s, "or1", 99, "Test", by="elf")
     check(s, q)
-    assert "Orc's Bane" in s["heroes"]["elf"]["weapons"] and "Wizard's Cloak" in s["items"]["wizard"]
+    assert "Orc's Bane" in s["items"]["elf"] and "Wizard's Cloak" in s["items"]["wizard"]
 
 
 def test_treasure_found_only_once_its_guardian_is_destroyed():

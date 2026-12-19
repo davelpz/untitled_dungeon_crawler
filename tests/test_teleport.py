@@ -97,11 +97,11 @@ def test_a_monster_with_1_body_landed_on_is_destroyed(rig):
 def test_landing_on_a_hero_hurts_them_and_sends_them_on(rig):
     s = at_the_stairway_door()
     s["heroes"]["dwarf"].update(x=15, y=9)
-    body = s["heroes"]["dwarf"]["body"]
+    hp = s["heroes"]["dwarf"]["hp"]
     rig(reds=(3, 4, 5, 5))                                                    # Barbarian 7 onto the Dwarf; Dwarf 10
     teleport.through_door(s, Q10, "barbarian")
     d = s["heroes"]["dwarf"]
-    assert d["body"] == body - 1 and (d["x"], d["y"]) == (22, 13)
+    assert d["hp"] == hp - 1 and (d["x"], d["y"]) == (22, 13)
 
 
 def test_the_mine_room_offers_its_gold_which_forbids_attacking_and_defending(rig):
@@ -114,16 +114,16 @@ def test_the_mine_room_offers_its_gold_which_forbids_attacking_and_defending(rig
     assert t["takeGold"] is True and t["dropGold"] is False
     intents.take_gold(s, "barbarian")
     assert h["mineGold"] == 5000 and op.turn_options(s)["dropGold"] is True
-    s["monsters"]["zz"] = {"id": "zz", "t": "zombie", "x": 15, "y": 4, "body": 2, "maxBody": 2, "attack": 2,
-                           "defend": 3, "move": 5, "mind": 0}
+    s["monsters"]["zz"] = {"id": "zz", "t": "zombie", "x": 15, "y": 4, "hp": 8, "maxHp": 8, "movement": 4,
+                           "accuracy": 1, "power": 2, "evasion": 9, "armor": 1}
     assert op.turn_options(s)["attacks"] == {}
     with pytest.raises(Illegal, match="may not attack"):
         combat.attack(s, "barbarian", "zz", FX)
-    s["pending"] = [{"id": "p1", "mid": "zz", "hero": "barbarian", "hits": 1}]
-    rig(faces=("white",))
-    combat.defend(s, "p1", FX)
-    assert s["fx"]["ev"][0]["def"] == [] and s["fx"]["ev"][0]["dmg"] == 1       # no Defend dice at all
-    s["pending"] = []
+    # Carrying the gold drops Evasion to 1 and Armor to 0 (defenseless):
+    rig(reds=(2, 3, 4))
+    before = h["hp"]
+    res, _, _ = combat.resolve_monster_attack(s, "zz", "barbarian")
+    assert res["hit"] is True and res["evasion"] == 1 and res["armor"] == 0 and h["hp"] == before - 7
     intents.drop_gold(s, "barbarian")
     assert "mineGold" not in h
 
@@ -169,13 +169,10 @@ def test_the_quest_is_not_won_while_the_heroes_stand_on_the_stairway_at_the_star
 
 
 def test_the_defend_button_names_no_dice_for_a_hero_carrying_the_gold():
-    """Dave, 11 Dec 2026: the Barbarian carried the gold and the battle panel still said "roll 5 Defend dice" (the
-    server rolled none). The count now comes from S.options."""
+    """Defense is passive (GDD v1.4): carrying mine gold leaves defendDice empty / 0."""
     s = new_game(Q10)
-    s["pending"] = [{"id": "p1", "mid": "or1", "hero": "barbarian", "hits": 2}]
-    assert op.hero_options(s)["defendDice"] == {"p1": s["heroes"]["barbarian"]["defend"]}
     s["heroes"]["barbarian"]["mineGold"] = 5000
-    assert op.hero_options(s)["defendDice"] == {"p1": 0}
+    assert op.hero_options(s).get("defendDice", {}) == {}
 
 
 def test_an_escaped_hero_is_not_fallen_and_cannot_be_healed_back():

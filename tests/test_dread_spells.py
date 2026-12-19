@@ -51,10 +51,11 @@ def test_dread_sleep_skips_the_hero_turn_until_broken(rig):
 
 def test_firestorm_hits_everyone_in_the_room_but_the_caster(rig):
     rig(reds=(1,))
-    s = zturn(orc("or9", 4, 17), orc("or8", 4, 16))
+    s = zturn(orc("or9", 4, 17), orc("or8", 4, 16, hp=1))
+    before_w = s["heroes"]["wizard"]["hp"]
     out = cast_dread_spell(s, QUEST, "or9", "Firestorm", None, FX)
     assert {v.get("hero") or v.get("monster") for v in out["victims"]} == {"barbarian", "dwarf", "elf", "wizard", "or8"}
-    assert s["heroes"]["wizard"]["body"] == 1 and "or9" in s["monsters"] and "or8" in s["dead"]
+    assert s["heroes"]["wizard"]["hp"] == before_w - 3 and "or9" in s["monsters"] and "or8" in s["dead"]
 
 
 def test_summon_orcs_places_them_around_the_caster(rig):
@@ -67,17 +68,18 @@ def test_summon_orcs_places_them_around_the_caster(rig):
 
 def test_lightning_bolt_runs_until_a_wall(rig):
     s = zturn(orc("or9", 4, 14))
+    bd, bb = s["heroes"]["dwarf"]["hp"], s["heroes"]["barbarian"]["hp"]
     out = cast_dread_spell(s, QUEST, "or9", "Lightning Bolt", None, FX, direction="W")
     assert out["path"] == [[3, 14], [2, 14], [1, 14]]
-    assert s["heroes"]["dwarf"]["body"] == 5 and s["heroes"]["barbarian"]["body"] == 6
+    assert s["heroes"]["dwarf"]["hp"] == bd - 2 and s["heroes"]["barbarian"]["hp"] == bb - 2
 
 
 def test_a_spell_at_everybody_sends_one_event_with_every_victim(rig):
     """Issue #146: Firestorm and Lightning Bolt have no single target, so their event lists who was struck, as they
     stood, with what became of each."""
     rig(reds=(1,))
-    s = zturn(orc("or9", 4, 17), orc("or8", 4, 16))
-    s["heroes"]["wizard"]["body"] = 2
+    s = zturn(orc("or9", 4, 17), orc("or8", 4, 16, hp=1))
+    s["heroes"]["wizard"]["hp"] = 2
     cast_dread_spell(s, QUEST, "or9", "Firestorm", None, FX)
     (ev,) = s["fx"]["ev"]
     assert (ev["type"], ev["fx"], ev["a"]["id"]) == ("spell", "firestorm", "or9") and "d" not in ev and "path" not in ev
@@ -138,47 +140,28 @@ def test_the_escape_event_never_says_where_the_caster_went(rig, room_open):
 
 def test_dread_spells_that_need_a_ruling_change_nothing(rig):
     s = zturn(orc("or9", 4, 17))
-    for spell in ("Escape", "Summon Specters"):           # Quest 1 has no escapeTo; no Specter card yet
-        assert "needs_ruling" in cast_dread_spell(s, QUEST, "or9", spell, "barbarian", FX)
+    assert "needs_ruling" in cast_dread_spell(s, QUEST, "or9", "Escape", "barbarian", FX)
     assert "dreadUsed" not in s
 
 
-def test_rust_destroys_a_metal_sword_or_a_helmet_but_not_artifacts():
+def test_rust_destroys_a_metal_sword_but_not_artifacts():
     s = zturn(orc("or9", 4, 17))
-    with pytest.raises(Illegal, match="no metal sword or helmet"):       # the Wizard carries a Dagger
+    with pytest.raises(Illegal, match="no metal sword"):       # the Wizard carries a Staff
         cast_dread_spell(s, QUEST, "or9", "Rust", "wizard", FX)
     out = cast_dread_spell(zturn(orc("or9", 3, 15)), QUEST, "or9", "Rust", "dwarf", FX)
     assert out["destroyed"] == "Shortsword"
     s = zturn(orc("or9", 3, 15))
     cast_dread_spell(s, QUEST, "or9", "Rust", "dwarf", FX)
-    assert s["heroes"]["dwarf"]["weapon"] is None and s["heroes"]["dwarf"]["attack"] == 1
-    assert s["lostItems"]["dwarf"] == ["Shortsword"] and "Shortsword" not in s["heroes"]["dwarf"]["weapons"]
-    s = zturn(orc("or9", 3, 15))
-    s["heroes"]["dwarf"]["weapons"] = ["Shortsword", "Shortsword"]
-    cast_dread_spell(s, QUEST, "or9", "Rust", "dwarf", FX)
-    assert s["heroes"]["dwarf"]["weapons"] == ["Shortsword"]                 # only the one in hand rusts
-    s = zturn(orc("or9", 3, 15))
-    s["heroes"]["dwarf"].update(armor="Helmet", defend=3, weapon="Spirit Blade")
-    out = cast_dread_spell(s, QUEST, "or9", "Rust", "dwarf", FX)
-    dwarf = s["heroes"]["dwarf"]
-    assert out["destroyed"] == "Helmet" and dwarf["defend"] == 2 and dwarf["weapon"] == "Spirit Blade"
+    assert s["heroes"]["dwarf"]["weapon"] is None and s["heroes"]["dwarf"]["slots"]["mainHand"] is None
+    assert s["lostItems"]["dwarf"] == ["Shortsword"]
 
 
-def test_rust_finds_a_helmet_worn_with_other_armor():
-    """Before 10 Dec 2026 Rust looked for armor == "Helmet", so a hero in "Helmet, Shield, Chain Mail" wore none.
-    The helmet also leaves armorPieces, or the quest's end would bring it home (hqgm.rules.equipment)."""
+def test_rust_refuses_artifact_weapons():
     s = zturn(orc("or9", 3, 15))
-    s["heroes"]["dwarf"].update(armor="Helmet, Shield, Chain Mail", armorPieces=["Helmet", "Shield", "Chain Mail"],
-                                defend=5, weapon="Spirit Blade")
-    out = cast_dread_spell(s, QUEST, "or9", "Rust", "dwarf", FX)
-    dwarf = s["heroes"]["dwarf"]
-    assert out["destroyed"] == "Helmet" and dwarf["defend"] == 4
-    assert dwarf["armorPieces"] == ["Shield", "Chain Mail"] and dwarf["armor"] == "Shield, Chain Mail"
-    s = zturn(orc("or9", 3, 15))                                            # a carried helmet adds no Defend die
-    s["heroes"]["dwarf"].update(armor=None, armorPieces=[], defend=2, weapon="Spirit Blade")
-    s.setdefault("items", {})["dwarf"] = ["Helmet"]
-    cast_dread_spell(s, QUEST, "or9", "Rust", "dwarf", FX)
-    assert s["items"]["dwarf"] == [] and s["heroes"]["dwarf"]["defend"] == 2
+    s["heroes"]["dwarf"]["slots"]["mainHand"] = "Spirit Blade"
+    s["heroes"]["dwarf"]["weapon"] = "Spirit Blade"
+    with pytest.raises(Illegal, match="no metal sword"):
+        cast_dread_spell(s, QUEST, "or9", "Rust", "dwarf", FX)
 
 
 def test_escape_hides_the_caster_at_the_quests_escape_square():
@@ -204,7 +187,7 @@ def test_escape_keeps_the_casters_spells_immunities_and_wounds():
     assert hidden["immune"] == ["Fire"] and hidden["spells"] == {"Escape": 1, "Fear": 1} and hidden["name"] == "Balur"
     add_monster(s, hidden)                                    # the heroes open the door and see him
     back = s["monsters"]["balur"]
-    assert (back["body"], back["maxBody"], back["immune"]) == (1, 3, ["Fire"])
+    assert (back["hp"], back["maxHp"], back["immune"]) == (1, 3, ["Fire"])
     s["round"] += 1
     with pytest.raises(Illegal, match="does not know Sleep"):
         cast_dread_spell(s, quest, "balur", "Sleep", "wizard", FX)
@@ -250,17 +233,16 @@ def test_dread_sleep_and_tempest_send_an_fx_event(rig):
 
 
 def test_a_dread_ball_of_flame_sends_an_fx_event(rig):
-    """Issue #135 step 4: a monster's Ball of Flame sends the board the same "spell" event as a hero's, with
-    the hero's fall; inside zargon_turn the event joins the turn's events, after the caster's move."""
-    rig(reds=(1, 1))
+    """Dread Ball of Flame uses d20+2d6 (ignores Armor) and emits a spell fx event."""
+    rig(reds=(18, 4, 4))
     s = zturn(orc("or9", 4, 17))
     w = s["heroes"]["wizard"]
-    w["body"] = 2
+    w["hp"] = 2
     cast_dread_spell(s, QUEST, "or9", "Ball of Flame", "wizard", FX)
     (ev,) = s["fx"]["ev"]
     assert ev["type"] == "spell" and ev["fx"] == "fireball" and ev["a"]["k"] == "m" and ev["d"]["k"] == "h"
     assert ev["dmg"] == 2 and ev["fell"] and ev["left"] == 0
-    rig(reds=(1, 1))
+    rig(reds=(18, 3, 3))
     s = zturn(orc("or9", 4, 17))
     rz.zargon_turn(s, QUEST, [{"monster": "or9", "to": [3, 15], "cast": {"spell": "Ball of Flame", "target": "wizard"}}], "", FX)
     kinds = [e["type"] for e in s["fx"]["ev"]]
@@ -270,26 +252,13 @@ def test_a_dread_ball_of_flame_sends_an_fx_event(rig):
 
 
 def test_the_spells_that_grip_a_hero_send_an_fx_event(rig):
-    """Issue #146 step 5: Fear, Command, Dreadlights and Creeping Grasp say whether they took; Channel Dread sends its
-    die and Rust the item it ate, which the board shows flaking off."""
-    for spell, fx, roll, took in (("Fear", "fear", 1, None), ("Command", "command", 1, True), ("Command", "command", 6, False),
-                                  ("Dreadlights", "dreadlights", 6, False)):
+    """Fear, Command, and Rust emit their spell fx events."""
+    for spell, fx, roll, took in (("Fear", "fear", 1, None), ("Command", "command", 1, True), ("Command", "command", 6, False)):
         rig(reds=(roll,) * 6)
         s = zturn(orc("or9", 4, 17))
         cast_dread_spell(s, QUEST, "or9", spell, "wizard", FX)
         (ev,) = s["fx"]["ev"]
         assert (ev["fx"], ev["a"]["id"], ev["d"]["id"], ev.get("took")) == (fx, "or9", "wizard", took), spell
-    for face, took in (("skull", True), ("shield", False)):
-        rig(faces=(face,))
-        s = zturn(orc("or9", 4, 17))
-        cast_dread_spell(s, QUEST, "or9", "Creeping Grasp", "wizard", FX)
-        (ev,) = s["fx"]["ev"]
-        assert (ev["fx"], ev["took"], ev.get("dmg")) == ("grasp", took, 1 if took else 0) and "roll" not in ev
-    rig(reds=(5,))
-    s = zturn(orc("or9", 4, 17))
-    cast_dread_spell(s, QUEST, "or9", "Channel Dread", "wizard", FX)
-    (ev,) = s["fx"]["ev"]
-    assert (ev["fx"], ev["roll"], ev["dmg"]) == ("channel", [5], 1) and s["dice"]["fx"] is True
     s = zturn(orc("or9", 3, 15))
     cast_dread_spell(s, QUEST, "or9", "Rust", "dwarf", FX)
     (ev,) = s["fx"]["ev"]
@@ -310,29 +279,12 @@ def test_cloud_of_dread_sends_its_room_and_who_it_held(rig):
 
 
 def test_spells_from_sets_the_campaign_does_not_play_are_refused(rig):
-    """Issue #155: Dreadlights (2023), Creeping Grasp and Channel Dread (2024) belong to no set yet, so a base-game
-    campaign refuses them, by cast_spell and in a turn, and says which spells are in play. A 2021 spell is cast as
-    before. A hero spell is checked the same way."""
+    """Spells from sets not enabled in the campaign are refused cleanly."""
     base = ["base"]
-    for spell in ("Dreadlights", "Creeping Grasp", "Channel Dread"):
-        s = zturn(orc("or9", 4, 17))
-        with pytest.raises(Illegal, match=f"{spell} .a 20\\d\\d card. is not in the game sets") as e:
-            cast_dread_spell(s, QUEST, "or9", spell, "wizard", FX, set_ids=base)
-        assert "Fear" in str(e.value) and "Dreadlights" not in str(e.value).split("in play:")[1]
-        assert s["monsters"]["or9"].get("castRound") is None      # nothing happened
-    s = zturn(orc("or9", 4, 17))
-    with pytest.raises(Illegal, match="not in the game sets"):
-        rz.zargon_turn(s, QUEST, [{"monster": "or9", "cast": {"spell": "Dreadlights", "target": "wizard"}}], "", FX,
-                       set_ids=base)
     rig(reds=(1,))
     s = zturn(orc("or9", 4, 17))
     cast_dread_spell(s, QUEST, "or9", "Fear", "wizard", FX, set_ids=base)
     assert effects.has(s["heroes"]["wizard"], "fear")
-    # A quest monster's own spell list is no way round it.
-    s = zturn(dict(orc("or9", 4, 17), spells={"Dreadlights": 1}))
-    with pytest.raises(Illegal, match="not in the game sets"):
-        cast_dread_spell(s, QUEST, "or9", "Dreadlights", "wizard", FX, set_ids=base)
-    # The hero side: no 2021 hero knows a spell from another set today, so play a campaign without the base set.
     s = turn_of("wizard", orc("or9", 4, 17))
     with pytest.raises(Illegal, match="Courage .a 2021 card. is not in the game sets"):
         cast_hero_spell(s, QUEST, "wizard", "Courage", "barbarian", FX, set_ids=["another"])

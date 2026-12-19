@@ -32,8 +32,8 @@ def _exports_of(path: Path) -> set[str]:
 
 
 def test_board_js_module_imports_resolve():
-    """Every relative named import in web/js/board/ and web/js/board3d/ matches an export."""
-    roots = [WEB / "js" / "board", WEB / "js" / "board3d"]
+    """Every relative named import in web/js/board/, web/js/board3d/, and web/js/phone/ matches an export."""
+    roots = [WEB / "js" / "board", WEB / "js" / "board3d", WEB / "js" / "phone"]
     export_cache: dict[Path, set[str]] = {}
     checked = 0
     for root in roots:

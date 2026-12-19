@@ -586,7 +586,8 @@ class DreadCast:
         t = self.state["heroes"].get(self.target or "")
         if not t or not t.get("alive"):
             raise Illegal(f"{self.spell} needs a living hero as the target.")
-        if self.card.get("lineOfSight") and not can_see(self.state, self.quest, self.me, (t["x"], t["y"])):
+        if self.card.get("lineOfSight") and not can_see(self.state, self.quest, self.me, (t["x"], t["y"]),
+                                                        viewer_side="monster"):
             raise Illegal(f"{The_monster(self.m)} cannot see {the(self.target, self.state)}.")
         return str(self.target), t
 
@@ -792,7 +793,7 @@ def _dread_ball_of_flame(c: DreadCast) -> None:
     dmg = fx_.damage_hero(c.state, tid, int(res["damage"]), "Ball of Flame") if res["hit"] else 0
     if not res["hit"]:
         log(c.state, f"Ball of Flame misses {the(tid, c.state)}.", True)
-    c.result.update(target=tid, **res, damage=dmg)
+    c.result.update({**res, "target": tid, "damage": dmg})
     c.caption += f" at {the(tid, c.state)}"
 
 

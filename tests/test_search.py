@@ -24,16 +24,16 @@ def test_quest_note_treasure_once_then_nothing():
 
 
 def test_deck_draws_gold_potion_hazard_wandering(rig):
-    for card, check in [("Gold!", lambda s, o: s["heroes"]["elf"]["gold"] == 25),
+    for card, check in [("Gold Coins (25)", lambda s, o: s["heroes"]["elf"]["gold"] == 25),
                         ("Potion of Healing", lambda s, o: s["items"]["elf"] == ["Potion of Healing"]),
-                        ("Hazard! (pit)", lambda s, o: s["heroes"]["elf"]["body"] == 5 and s["active"] != "elf"),
-                        ("Wandering Monster", lambda s, o: s["monsters"][o["monster"]]["t"] == "orc" and s["pending"])]:
-        rig(faces=("skull",))
+                        ("Hazard! (pit)", lambda s, o: s["heroes"]["elf"]["hp"] == 9 and s["active"] != "elf"),
+                        ("Wandering Monster", lambda s, o: (
+                            s["monsters"][o["monster"]]["t"] == "orc" and s["fx"]["ev"][0]["type"] == "mattack"))]:
         s = search_state("elf", 2, 16)                  # room O has no quest note
         s["active"] = "elf"
         d = {"quest": 1, "remaining": {card: 1}, "drawn": []}
         prev = dice._rng
-        dice.set_rng(type("One", (), {"choice": lambda self, seq: seq[0], "randint": lambda self, a, b: 1})())
+        dice.set_rng(type("One", (), {"choice": lambda self, seq: seq[0], "randint": lambda self, a, b: 18 if b == 20 else 4})())
         try:
             out, patch = resolve_request(s, QUEST, d, None, None, 9, 0, FX)
         finally:
@@ -52,14 +52,11 @@ def test_board_intents_for_spells_and_items(rig):
     rig(reds=(1,))
     s = turn_of("wizard", orc("or9", 4, 17))
     apply_action(s, QUEST, "cast_spell", {"spell": "Tempest", "target": "or9"}, FX)
-    assert s["monsters"]["or9"]["skipRound"] == 1
+    assert s["monsters"]["or9"]["actionsPenalty"] == 1
     s = turn_of("elf")
     s["items"] = {"elf": ["Potion of Defense"]}
     apply_action(s, QUEST, "give_item", {"item": "Potion of Defense", "to": "dwarf"}, FX)
     assert s["items"]["dwarf"] == ["Potion of Defense"]
-    s["items"]["elf"] = ["Potion of Battle"]
-    with pytest.raises(Illegal, match="right after your attack roll"):
-        apply_action(s, QUEST, "use_item", {"item": "Potion of Battle"}, FX)
 
 
 def test_full_deck_still_works_with_draw():
@@ -75,26 +72,25 @@ def _one_card(card: str) -> dict:
 
 
 def test_a_board_search_resolves_at_once_with_a_deck_draw():
-    """Dave, 8 Dec 2026: Claude only relayed searches. The request action now resolves them: the card is drawn,
-    its gold paid, the deck patch handed back for act() to store, and nothing waits for Claude."""
+    """The request action resolves treasure searches immediately on the server."""
     s = turn_of("elf")
     s["heroes"]["elf"].update(x=2, y=16)               # room O has no quest note: a deck draw
-    out = apply_action(s, QUEST, "request", {"kind": "treasure"}, FX, deck=_one_card("Gold!"))
-    assert s["requests"] == [] and s["turn"]["actionDone"]
+    out = apply_action(s, QUEST, "request", {"kind": "treasure"}, FX, deck=_one_card("Gold Coins (25)"))
+    assert s["requests"] == [] and s["turn"]["actionsLeft"] == 1
     assert s["heroes"]["elf"]["gold"] == 25
-    assert out["deck"]["drawn"][-1]["card"] == "Gold!"
+    assert out["deck"]["drawn"][-1]["card"] == "Gold Coins (25)"
     assert not any("Type go" in e["m"] for e in s["log"])
 
 
 def test_a_board_search_uses_the_quest_note_and_finds_traps():
     s = turn_of("elf")
     s["heroes"]["elf"].update(x=10, y=3)               # room E: note D, 84 gold
-    out = apply_action(s, QUEST, "request", {"kind": "treasure"}, FX, deck=_one_card("Gold!"))
+    out = apply_action(s, QUEST, "request", {"kind": "treasure"}, FX, deck=_one_card("Gold Coins (25)"))
     assert s["heroes"]["elf"]["gold"] == 84 and s["note"]["gold"] == 84 and "deck" not in out
     s = turn_of("dwarf")
     s["heroes"]["dwarf"].update(x=2, y=16)
-    apply_action(s, QUEST, "request", {"kind": "traps"}, FX)
-    assert s["requests"] == [] and s["note"]["title"] == "Traps"
+    apply_action(s, QUEST, "request", {"kind": "traps_and_secrets"}, FX)
+    assert s["requests"] == [] and "Traps" in s["note"]["title"]
 
 
 def test_a_hazard_on_the_last_heros_search_passes_an_empty_zargon_turn():
@@ -145,19 +141,18 @@ def test_no_treasure_search_with_a_monster_in_the_room():
     assert not s["turn"].get("actionDone") and not s.get("searched")
 
 
-def test_each_hero_searches_a_room_for_treasure_once():
-    """p.15: "each individual hero may only search the room once". Another hero still may."""
+def test_each_room_is_searched_for_treasure_once_by_the_party():
+    """GDD v1.4 section 11.2: Treasure search is once per room for the entire party."""
     s = turn_of("elf")
     s["heroes"]["elf"].update(x=2, y=16)
-    apply_action(s, QUEST, "request", {"kind": "treasure"}, FX, deck=_one_card("Gold!"))
+    apply_action(s, QUEST, "request", {"kind": "treasure"}, FX, deck=_one_card("Gold Coins (25)"))
     assert s["searched"] == {"O": ["elf"]}
-    s["turn"]["actionDone"] = False                    # as if it were the Elf's next turn
-    with pytest.raises(Illegal, match="already searched this room"):
-        apply_action(s, QUEST, "request", {"kind": "treasure"}, FX, deck=_one_card("Gold!"))
+    with pytest.raises(Illegal, match="already been searched"):
+        apply_action(s, QUEST, "request", {"kind": "treasure"}, FX, deck=_one_card("Gold Coins (25)"))
     s["active"] = "dwarf"
-    s["turn"].update(hero="dwarf", actionDone=False)
-    apply_action(s, QUEST, "request", {"kind": "treasure"}, FX, deck=_one_card("Gold!"))
-    assert s["searched"] == {"O": ["elf", "dwarf"]}
+    s["turn"].update(hero="dwarf", actionsLeft=2, actionDone=False)
+    with pytest.raises(Illegal, match="already been searched"):
+        apply_action(s, QUEST, "request", {"kind": "treasure"}, FX, deck=_one_card("Gold Coins (25)"))
 
 
 @pytest.mark.parametrize("kind", ["secret", "traps"])
@@ -170,7 +165,7 @@ def test_no_door_or_trap_search_with_a_monster_in_sight(kind):
         apply_action(s, QUEST, "request", {"kind": kind}, FX)
     s["doors"] = {"H:3:18": "closed"}
     apply_action(s, QUEST, "request", {"kind": kind}, FX)
-    assert s["turn"]["actionDone"] and s["requests"] == []
+    assert s["turn"]["actionsLeft"] == 1 and s["requests"] == []
 
 
 def test_a_wandering_monster_appears_past_the_heroes_around_the_searcher():

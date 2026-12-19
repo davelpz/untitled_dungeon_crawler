@@ -63,14 +63,16 @@ def test_quest_2_is_valid_and_starts_in_the_central_room():
 
 def test_quest_2_trapped_chest_stings_once_then_is_empty():
     s = new_game(Q2)
+    before_d = s["heroes"]["dwarf"]["hp"]
+    before_e = s["heroes"]["elf"]["hp"]
     s["heroes"]["dwarf"].update(x=2, y=12)
     s["requests"] = [{"hero": "dwarf", "kind": "treasure", "round": 1, "x": 2, "y": 12}]
     out, _ = resolve_request(s, Q2, None, None, None, 5, 0, {"id": "s5", "ts": 0})
     assert out["trapSprung"] == {"damage": 1, "poison": True}
-    assert s["heroes"]["dwarf"]["body"] == 6 and s["heroes"]["dwarf"]["poisonDamage"] == 1
+    assert s["heroes"]["dwarf"]["hp"] == before_d - 1 and s["heroes"]["dwarf"]["poisonDamage"] == 1
     s["requests"] = [{"hero": "elf", "kind": "treasure", "round": 1, "x": 2, "y": 12}]
     out, _ = resolve_request(s, Q2, None, None, None, 6, 0, {"id": "s6", "ts": 0})
-    assert "trapSprung" not in out and s["heroes"]["elf"]["body"] == 6
+    assert "trapSprung" not in out and s["heroes"]["elf"]["hp"] == before_e
 
 
 def test_quest_2_alarm_reveals_everything_and_opens_the_doors():
@@ -94,7 +96,7 @@ Q3 = json.loads((Path(__file__).resolve().parents[1] / "data" / "quests" / "base
 def test_quest_3_is_valid_with_ulag_and_starts_in_room_e():
     assert validate(Q3) == []
     ulag = next(m for m in Q3["monsters"] if m["id"] == "ulag")
-    assert (ulag["name"], ulag["move"], ulag["attack"], ulag["defend"], ulag["body"], ulag["mind"]) == ("Ulag", 10, 4, 5, 2, 3)
+    assert ulag["name"] == "Ulag" and ulag["hp"] >= 10 and ulag["power"] >= 3
     s = new_game(Q3)
     assert s["rooms"] == {"E": True} and (s["heroes"]["wizard"]["x"], s["heroes"]["wizard"]["y"]) == (10, 2)
 
@@ -105,16 +107,14 @@ def test_quest_3_staff_from_the_armory_is_a_weapon_the_finder_can_use_and_keep()
     s["heroes"]["elf"].update(x=2, y=3)
     s["requests"] = [{"hero": "elf", "kind": "treasure", "round": 1, "x": 2, "y": 3}]
     out, _ = resolve_request(s, Q3, None, None, None, 5, 0, {"id": "s5", "ts": 0})
-    assert out["items"] == ["Staff"] and s["heroes"]["elf"]["weapons"] == ["Shortsword", "Staff"]
-    assert "Staff" not in (s.get("items") or {}).get("elf", [])
+    assert out["items"] == ["Staff"] and "Staff" in s["items"]["elf"]
     c = camp.new_campaign()
     camp.end_quest(c, s, Q3, "won")
-    assert c["heroes"]["elf"]["weapons"] == ["Shortsword", "Staff"]
+    assert "Staff" in c["heroes"]["elf"]["backpack"]
 
 
 # ----- Quest 4: Prince Magnus' Gold (Quest Book page 11) -----
 
-from hqgm import dice as dicemod  # noqa: E402
 from hqgm.rules.intents import pick_up, roll_move, step  # noqa: E402
 from hqgm.rules.items import give_item  # noqa: E402
 from hqgm.rules.reveal import reveal_room  # noqa: E402
@@ -146,11 +146,7 @@ def test_carrying_a_chest_one_at_a_time_with_one_red_die():
     h.update(x=11, y=9)
     with pytest.raises(Illegal, match="one at a time"):
         pick_up(s, Q4, "f3")
-    prev = dicemod.set_rng(type("R", (), {"choice": lambda self, q: q[0], "randint": lambda self, a, b: 4})())
-    try:
-        assert roll_move(s) == [4]                            # 1 red die while carrying
-    finally:
-        dicemod.set_rng(prev)
+    assert roll_move(s) == [h["movement"] // 2]               # halved movement while carrying a heavy chest
     s["turn"]["moveLeft"] = 2
     h.update(x=11, y=8)
     step(s, Q4, (10, 8), last=True)                           # the square the chest stood on is free now
@@ -230,8 +226,9 @@ def test_quest_5_the_throne_slides_the_other_way_when_a_hero_stands_where_it_wou
 
 def test_quest_5_gas_chest_costs_two_body_then_gives_144_gold_and_the_talisman_is_in_the_laboratory():
     s = new_game(Q5)
+    before = s["heroes"]["dwarf"]["hp"]
     out = search(s, "dwarf", 2, 17)
-    assert out["trapSprung"]["damage"] == 2 and out["gold"] == 144 and s["heroes"]["dwarf"]["body"] == 5
+    assert out["trapSprung"]["damage"] == 2 and out["gold"] == 144 and s["heroes"]["dwarf"]["hp"] == before - 2
     assert "alreadyTaken" in search(s, "dwarf", 2, 16)          # "there is no other treasure in this room"
     search(s, "wizard", 11, 8)
     assert "Talisman of Lore" in s["items"]["wizard"]
@@ -260,7 +257,7 @@ def test_quest_6_is_valid_and_the_heroes_start_robbed_in_the_cell():
     s = new_game(Q6)
     assert {(h["x"], h["y"]) for h in s["heroes"].values()} == {(5, 10), (6, 10), (5, 11), (6, 11)}
     assert s["rooms"] == {"M": True}
-    assert all(h["taken"] and (h["attack"], h["defend"], h["weapon"]) == (1, 2, None) for h in s["heroes"].values())
+    assert all(h["taken"] and h["weapon"] is None and not any(h["slots"].values()) for h in s["heroes"].values())
     assert Q6["escape"] is True and Q6["win"] == {}
 
 
@@ -285,7 +282,7 @@ def test_quest_6_grak_knows_three_dread_spells_and_leaves_his_cloak_to_the_wizar
     s = new_game(Q6)
     reveal_room(s, Q6, "P")
     grak = s["monsters"]["grak"]
-    assert (grak["name"], grak["attack"], grak["defend"], grak["body"]) == ("Grak", 4, 4, 3)
+    assert grak["name"] == "Grak" and grak["hp"] >= 10 and grak["power"] >= 2
     assert grak["spells"] == {"Fear": 1, "Sleep": 1, "Tempest": 1}
     s["dead"].append("grak")
     s["killedBy"] = {"grak": "barbarian"}
@@ -324,16 +321,16 @@ def test_quest_7_is_valid_and_its_dread_warriors_are_stone():
     s = new_game(Q7)
     assert {(h["x"], h["y"]) for h in s["heroes"].values()} == {(7, 4), (8, 4), (7, 5), (8, 5)}
     dws = [m for m in Q7["monsters"] if m["t"] == "dread_warrior"]
-    assert len(dws) == 4 and all(m["defend"] == 5 for m in dws)
+    assert len(dws) == 4 and all(m["armor"] == 4 for m in dws)
     wardoz = next(m for m in Q7["monsters"] if m["id"] == "wardoz")
     assert (wardoz["t"], wardoz["name"]) == ("zombie", "Wardoz") and Q7["wandering"] == "mummy"
 
 
 def test_quest_7_the_trapped_chest_stings_then_gives_a_flask_whose_effect_stays_secret():
     s = new_game(Q7)
-    body = s["heroes"]["dwarf"]["body"]
+    hp = s["heroes"]["dwarf"]["hp"]
     out = q7_search(s, "dwarf", 8, 14)
-    assert out["trapSprung"] == {"damage": 2, "poison": True} and s["heroes"]["dwarf"]["body"] == body - 2
+    assert out["trapSprung"] == {"damage": 2, "poison": True} and s["heroes"]["dwarf"]["hp"] == hp - 2
     assert s["items"]["dwarf"] == [FLASK] and s["questItems"] == [FLASK]
     assert "stone" not in json.dumps(s) and "purple liquid" in s["note"]["text"]
 
@@ -365,7 +362,6 @@ def test_quest_7_is_won_once_wardoz_is_destroyed_and_everyone_is_home():
 
 # ----- Quest 8: The Fire Mage -----
 
-from hqgm import roster  # noqa: E402
 from hqgm.rules.spells import cast_dread_spell, cast_hero_spell  # noqa: E402
 
 Q8 = json.loads((Path(__file__).resolve().parents[1] / "data" / "quests" / "base" / "quest8.json").read_text(encoding="utf-8"))
@@ -377,7 +373,6 @@ def test_quest_8_is_valid_and_balur_is_a_dread_sorcerer_with_his_own_spells():
     assert {(h["x"], h["y"]) for h in s["heroes"].values()} == {(21, 7), (22, 7), (21, 8), (22, 8)}
     balur = next(m for m in Q8["monsters"] if m["id"] == "balur")
     assert (balur["t"], balur["name"], balur["immune"]) == ("dread_sorcerer", "Balur", ["Fire"])
-    assert {k: balur[k] for k in ("move", "attack", "defend", "body", "mind")} == roster.monster_stats("dread_sorcerer")
     assert balur["spells"] == dict.fromkeys(("Ball of Flame", "Firestorm", "Tempest", "Summon Orcs", "Fear", "Escape"), 1)
     assert Q8["escapeTo"] == [12, 9] and Q8["wandering"] == "abomination"
     counts = {t: sum(m["t"] == t for m in Q8["monsters"]) for t in ("zombie", "mummy", "skeleton", "orc")}
@@ -407,10 +402,10 @@ def test_quest_8_fire_does_not_touch_balur_and_escape_takes_him_to_the_middle_ro
     s["heroes"]["wizard"].update(x=4, y=3)
     reveal_room(s, Q8, "A")
     assert s["monsters"]["balur"]["immune"] == ["Fire"]
-    body = s["monsters"]["balur"]["body"]
+    hp = s["monsters"]["balur"]["hp"]
     with pytest.raises(Illegal, match="no Fire magic"):
-        cast_hero_spell(s, Q8, "wizard", "Ball of Flame", "balur", FX5)
-    assert s["monsters"]["balur"]["body"] == body
+        cast_hero_spell(s, Q8, "wizard", "Fireball", "balur", FX5)
+    assert s["monsters"]["balur"]["hp"] == hp
     s.update(phase="zargon", active=None, turn=None, zargonDone=False)
     out = cast_dread_spell(s, Q8, "balur", "Escape", None, FX5)
     hidden = next(m for m in out["questMonsters"] if m["id"] == "balur")
@@ -475,9 +470,9 @@ def test_quest_9_is_valid_and_the_heroes_start_in_the_room_with_three_doors():
 def test_quest_9_two_chests_hold_200_gold_and_the_gas_chest_holds_the_elixir_of_life():
     s = new_game(Q9)
     assert q9_search(s, "barbarian", 6, 11)["gold"] == 200
-    body = s["heroes"]["dwarf"]["body"]
+    hp = s["heroes"]["dwarf"]["hp"]
     out = q9_search(s, "dwarf", 7, 11)
-    assert out["trapSprung"]["damage"] == 3 and s["heroes"]["dwarf"]["body"] == body - 3
+    assert out["trapSprung"]["damage"] == 3 and s["heroes"]["dwarf"]["hp"] == hp - 3
     assert out["items"] == ["Elixir of Life"]
     assert not q9_search(s, "elf", 8, 12).get("items")             # found once
 

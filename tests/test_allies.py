@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from hqgm import actions, dice, migrations
-from hqgm.rules import Illegal, allies, combat
+from hqgm.rules import Illegal, allies
 from hqgm.rules import zargon as rz
 from hqgm.rules.intents import hero_end_turn, new_game, roll_move, step
 from hqgm.rules.movement import attack_options, monster_reach
@@ -138,22 +138,18 @@ def test_monsters_cannot_walk_through_him_and_may_attack_him():
     assert "Ally Sir Ragnar (ragnar) at 5,11" in rz.situation(s, Q2)["summary"]
 
 
-def test_an_orc_attacks_him_he_defends_and_falls(rig):
-    rig(face="skull")                                    # every die a skull: 3 hits, no blocks
+def test_an_orc_attacks_him_and_he_falls(rig):
+    rig(reds=(18, 4, 4))                                 # hits Ragnar's Evasion and deals lethal damage
     s = found_ragnar("barbarian")
     rz.place_monster(s, Q2, "orc", [5, 12], mid="wx1")
     rz.place_monster(s, Q2, "goblin", [5, 10], mid="wx2")
     s.update(phase="zargon", active=None, turn=None)
-    out = rz.zargon_turn(s, Q2, [{"monster": "wx1", "attack": "ragnar"}, {"monster": "wx2", "attack": "ragnar"}], "", FX)
-    assert [p["hero"] for p in s["pending"]] == ["ragnar", "ragnar"] and all(p["ally"] for p in s["pending"])
-    assert out["defensesWaiting"][0]["hero"] == "ragnar"
-    assert s["fx"]["ev"][0]["d"] == {"k": "a", "id": "ragnar", "name": "Sir Ragnar", "x": 5, "y": 11}
-    combat.defend(s, None, {"id": "s2", "ts": 0})
+    rz.zargon_turn(s, Q2, [{"monster": "wx1", "attack": "ragnar"}], "", FX)
     r = s["allies"]["ragnar"]
     assert r["body"] == 0 and r["alive"] is False
-    assert s["pending"] == []                            # the goblin's blow lands on a fallen foe
     assert any("reward is lost" in e["m"] for e in s["log"])
-    assert s["phase"] == "heroes"                         # the last defense ended Zargon's turn
+    assert s["fx"]["ev"][0]["d"] == {"k": "a", "id": "ragnar", "name": "Sir Ragnar", "x": 5, "y": 11}
+    assert s["phase"] == "heroes"                         # passive defense: turn ends immediately
 
 
 def test_zargon_can_hand_him_to_a_new_escort():
@@ -238,7 +234,7 @@ def test_a_falling_block_makes_him_step_off_before_the_turn_ends(rig):
 
 
 def test_a_trap_can_kill_him(rig):
-    rig(reds=(3,), face="skull")
+    rig(reds=(3, 5, 5))                                  # move roll 3, falling block 2d6 -> lethal
     q = q2_with("block")
     s = found_ragnar("barbarian")
     allies.roll(s, "ragnar")

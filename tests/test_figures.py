@@ -105,9 +105,11 @@ def test_can_see_along_an_open_corridor_but_not_through_a_figure():
     assert not fg.can_see(s, Q1, (12, 12), (15, 12))
 
 
-def test_sir_ragnar_blocks_line_of_sight_like_a_hero():
+def test_sir_ragnar_does_not_block_hero_los_but_blocks_monster_los():
+    """GDD v1.4 section 5.3: Allies do not block hero Line of Sight; enemies do."""
     s = corridor_state()
     s["allies"] = ally(13, 12)
-    assert not fg.can_see(s, Q1, (12, 12), (15, 12))
-    s["allies"]["ragnar"]["alive"] = False          # a fallen ally does not
-    assert fg.can_see(s, Q1, (12, 12), (15, 12))
+    assert fg.can_see(s, Q1, (12, 12), (15, 12), viewer_side="hero")
+    assert not fg.can_see(s, Q1, (12, 12), (15, 12), viewer_side="monster")
+    s["allies"]["ragnar"]["alive"] = False          # a fallen ally blocks nobody
+    assert fg.can_see(s, Q1, (12, 12), (15, 12), viewer_side="monster")

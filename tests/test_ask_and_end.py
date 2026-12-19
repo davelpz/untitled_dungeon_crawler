@@ -81,7 +81,7 @@ def test_the_report_for_a_question_has_the_cards_and_no_secrets():
     s["items"] = {"dwarf": ["Flask of Purple Liquid"], "elf": ["Potion of Healing"]}
     secret = {**QUEST, "notes": {"A": {"text": "SECRET"}}, "monsters": [{**orc("hidden", 20, 2), "name": "SECRET"}]}
     text = brief.question_brief(s, secret, s["requests"][0])
-    assert "- Crossbow: " in text and "You may fire at any monster that you can see" in text
+    assert "- Crossbow: " in text and "requires clear line of sight" in text
     assert "- Flask of Purple Liquid: no card; nobody knows" in text and "- Potion of Healing: " in text
     assert "SECRET" not in text and "Your notes" not in text
     assert "asks: Can the Dwarf use" in text.splitlines()[-1]
@@ -91,9 +91,9 @@ def test_the_report_for_a_question_has_the_whole_partys_cards():
     s = asking("How much damage does magic do?", **VOICE)
     s["items"] = {"dwarf": ["Heroic Brew"]}
     text = brief.question_brief(s, QUEST, s["requests"][0])
-    for card in ("Ball of Flame", "Fire of Wrath", "Heroic Brew", "Broadsword"):       # the Wizard's, the Dwarf's, ...
+    for card in ("Fireball", "Firebolt", "Heroic Brew", "Shortsword"):       # the Wizard's, the Dwarf's, ...
         assert text.count(f"- {card}: ") == 1 and "nobody knows" not in text
-    assert "you can make two attacks" in text
+    assert "free Attack Action" in text
 
 
 def test_every_task_has_its_text():
@@ -215,9 +215,9 @@ def test_a_step_taken_meanwhile_does_not_lose_the_answer():
     async def run():
         store, auto = await at_table(asking(**VOICE), Fake({"answer": "No."}, wait=0.1))
         await asyncio.sleep(0.03)
-        await actions.act(store, "adjust_body", {"hero": "elf", "delta": -1})
+        await actions.act(store, "adjust_hp", {"hero": "elf", "delta": -1})
         await until(lambda: not game(store)["requests"])
-        assert game(store)["note"]["text"] == "No." and game(store)["heroes"]["elf"]["body"] == 5
+        assert game(store)["note"]["text"] == "No." and game(store)["heroes"]["elf"]["hp"] == 9
         await auto.stop()
     asyncio.run(run())
 

@@ -1,4 +1,4 @@
-"""Potions, artifacts and armory items used or given during a quest."""
+"""Potions, artifacts, and Backpack item handing (GDD v1.4 section 10)."""
 
 from __future__ import annotations
 
@@ -10,126 +10,80 @@ from hqgm.rules import Illegal, combat, effects
 from hqgm.rules.items import give_item, use_item
 
 
-def test_potions(rig):
-    rig(reds=(4,))
-    s = turn_of("barbarian")
-    s["items"] = {"elf": ["Potion of Healing", "Potion of Strength"]}
-    s["heroes"]["elf"].update(body=0, alive=False)
+def test_potions_healing_strength_and_defense():
+    s = turn_of("elf")
+    s["items"] = {"elf": ["Potion of Healing", "Potion of Strength", "Potion of Defense"]}
+    s["heroes"]["elf"].update(hp=0, alive=False)
     with pytest.raises(Illegal, match="Only a Potion of Healing"):
         use_item(s, QUEST, "elf", "Potion of Strength", None, 9, 0)
-    use_item(s, QUEST, "elf", "Potion of Healing", None, 9, 0)          # at the moment of death, any phase
-    assert s["heroes"]["elf"]["alive"] and s["heroes"]["elf"]["body"] == 4
+    # Emergency 0-HP save (free, restores 4 HP):
+    use_item(s, QUEST, "elf", "Potion of Healing", None, 9, 0)
+    assert s["heroes"]["elf"]["alive"] and s["heroes"]["elf"]["hp"] == 4
+    assert s["turn"]["actionsLeft"] == 2
     assert s["itemsUsed"]["elf"] == ["Potion of Healing"] and s["reveal"]["card"] == "Potion of Healing"
+    # Free potions on hero's own turn:
     use_item(s, QUEST, "elf", "Potion of Strength", None, 9, 0)
-    assert effects.get(s["heroes"]["elf"], "attackDice")[0]["n"] == 2
+    assert effects.get(s["heroes"]["elf"], "powerBonus")[0]["n"] == 2
+    use_item(s, QUEST, "elf", "Potion of Defense", None, 9, 0)
+    assert effects.get(s["heroes"]["elf"], "defenseBuff")[0]["evasion"] == 2
+    assert s["turn"]["actionsLeft"] == 2
 
 
-def test_heroic_brew_gives_two_attacks(rig):
-    rig(faces=("white",))
-    s = turn_of("barbarian", orc("or9", 1, 16, body=3, maxBody=3))
+def test_heroic_brew_gives_a_free_attack_action(rig):
+    rig(reds=(18, 2, 2, 2))
+    s = turn_of("barbarian", orc("or9", 1, 16, hp=30))
     s["heroes"]["barbarian"].update(x=1, y=17)
     s["items"] = {"barbarian": ["Heroic Brew"]}
     use_item(s, QUEST, "barbarian", "Heroic Brew", None, 9, 0)
+    assert s["turn"]["actionsLeft"] == 2 and s["turn"]["freeAttacks"] == 1
+    # 3 attacks in one turn!
     combat.attack(s, "barbarian", "or9", FX)
-    assert not s["turn"]["actionDone"]
+    assert s["turn"]["freeAttacks"] == 0 and s["turn"]["actionsLeft"] == 2
     combat.attack(s, "barbarian", "or9", FX)
-    assert s["turn"]["actionDone"]
+    assert s["turn"]["actionsLeft"] == 1
+    combat.attack(s, "barbarian", "or9", FX)
+    assert s["turn"]["actionsLeft"] == 0 and s["turn"]["actionDone"]
 
 
-def test_holy_water_and_give(rig):
-    s = turn_of("dwarf", {"id": "sk9", "t": "skeleton", "x": 3, "y": 14, "name": None, "body": 1, "maxBody": 1,
-                          "attack": 2, "defend": 2, "move": 6, "mind": 0})
-    s["items"] = {"dwarf": ["Holy Water", "Potion of Defense"]}
-    use_item(s, QUEST, "dwarf", "Holy Water", "sk9", 9, 0)
-    assert "sk9" in s["dead"] and s["turn"]["actionDone"]
+def test_rod_of_telekinesis_and_give():
+    s = turn_of("dwarf", {"id": "sk9", "t": "skeleton", "x": 3, "y": 14, "name": None,
+                          "hp": 6, "maxHp": 6, "movement": 5, "accuracy": 1, "power": 2, "evasion": 10, "armor": 1})
+    s["items"] = {"dwarf": ["Rod of Telekinesis", "Potion of Defense"]}
+    use_item(s, QUEST, "dwarf", "Rod of Telekinesis", "sk9", 9, 0)
+    assert s["monsters"]["sk9"]["actionsPenalty"] == 1 and s["turn"]["actionsLeft"] == 1
     give_item(s, "dwarf", "wizard", "Potion of Defense")
     assert s["items"]["wizard"] == ["Potion of Defense"] and s["items"]["dwarf"] == []
     with pytest.raises(Illegal, match="giver's own turn"):
         give_item(s, "wizard", "elf", "Potion of Defense")
 
 
-def test_passive_items_are_not_used():
+def test_gear_cannot_be_consumed_with_use_item():
     s = turn_of("barbarian")
     s["items"] = {"barbarian": ["Talisman of Lore"]}
-    with pytest.raises(Illegal, match="works all the time"):
+    with pytest.raises(Illegal, match="equip it into an active slot"):
         use_item(s, QUEST, "barbarian", "Talisman of Lore", None, 9, 0)
 
 
-def test_potion_of_battle_rerolls_between_the_attack_roll_and_the_defense(rig):
-    s = turn_of("barbarian", orc("or9", 1, 16, body=3, maxBody=3))
-    s["heroes"]["barbarian"].update(x=1, y=17)
-    s["items"] = {"barbarian": ["Potion of Battle"]}
-    rig(faces=("white",))
-    combat.attack(s, "barbarian", "or9", FX)                      # 3 blanks: the attack waits for the choice
-    assert s["turn"]["attackRoll"]["atk"] == ["white"] * 3 and "fx" not in s
-    with pytest.raises(Illegal, match="Finish the attack"):
-        apply_action(s, QUEST, "end_turn", {}, FX)
-    other = turn_of("barbarian")
-    other["items"] = {"barbarian": ["Potion of Battle"]}
-    with pytest.raises(Illegal, match="right after your attack roll"):     # no attack roll waiting
-        use_item(other, QUEST, "barbarian", "Potion of Battle", None, 9, 0)
-    rig(faces=("skull", "skull", "skull", "white", "white"))   # the reroll: 3 skulls; the orc rolls 2 whites
-    apply_action(s, QUEST, "finish_attack", {"reroll": True}, FX)
-    assert s["fx"]["ev"][0]["atk"] == ["skull"] * 3 and "or9" in s["dead"]
-    assert s["itemsUsed"]["barbarian"] == ["Potion of Battle"] and s["turn"]["actionDone"]
-    assert "attackRoll" not in s["turn"]
+def test_elixir_of_life_revives_a_fallen_ally():
+    s = turn_of("elf")
+    s["items"] = {"elf": ["Elixir of Life"]}
+    with pytest.raises(Illegal, match="fallen hero"):
+        use_item(s, QUEST, "elf", "Elixir of Life", "dwarf", 9, 0)
+    s["heroes"]["dwarf"].update(hp=0, alive=False)
+    use_item(s, QUEST, "elf", "Elixir of Life", "dwarf", 9, 0)
+    assert s["heroes"]["dwarf"]["alive"] and s["heroes"]["dwarf"]["hp"] == s["heroes"]["dwarf"]["maxHp"]
 
 
-def test_keeping_the_roll_keeps_the_potion(rig):
-    s = turn_of("barbarian", orc("or9", 1, 16, body=3, maxBody=3))
-    s["heroes"]["barbarian"].update(x=1, y=17)
-    s["items"] = {"barbarian": ["Potion of Battle"]}
-    rig(faces=("skull",))
-    combat.attack(s, "barbarian", "or9", FX)
-    apply_action(s, QUEST, "finish_attack", {"reroll": False}, FX)
-    assert s["items"]["barbarian"] == ["Potion of Battle"] and s["fx"]["ev"][0]["hits"] == 3
-
-
-def test_venom_antidote_heals_only_counted_poison_damage():
+def test_giving_backpack_and_equipped_gear():
     s = turn_of("barbarian")
-    s["items"] = {"elf": ["Venom Antidote", "Venom Antidote"]}
-    with pytest.raises(Illegal, match="has none"):
-        use_item(s, QUEST, "elf", "Venom Antidote", None, 9, 0)
-    s["heroes"]["elf"].update(body=2, poisonDamage=3)
-    use_item(s, QUEST, "elf", "Venom Antidote", None, 9, 0)
-    assert s["heroes"]["elf"]["body"] == 4 and s["heroes"]["elf"]["poisonDamage"] == 1
-
-
-def test_a_weapon_given_is_ready_to_fight_with():
-    """Dave, 4 Dec 2026: the Dwarf gave the Wizard a Staff and it sat in his items, useless in a fight."""
-    s = turn_of("dwarf")
-    s["items"] = {"dwarf": ["Staff", "Broadsword"]}
-    s["heroes"]["wizard"].update(weapons=[], weapon=None)
-    give_item(s, "dwarf", "wizard", "Staff")
-    assert s["heroes"]["wizard"]["weapons"] == ["Staff"] and s["heroes"]["wizard"]["weapon"] == "Staff"
-    assert s["heroes"]["wizard"]["attack"] == 1 and s["heroes"]["wizard"]["diagonal"] is True
-    assert "wizard" not in s["items"] or "Staff" not in s["items"]["wizard"]
-    give_item(s, "dwarf", "wizard", "Broadsword")                 # not for the Wizard: carried as an item
-    assert s["items"]["wizard"] == ["Broadsword"] and s["heroes"]["wizard"]["weapons"] == ["Staff"]
-
-
-def test_a_hero_gives_away_a_weapon_they_carry():
-    """Dave, 12 Dec 2026: the Barbarian found the Wizard's Staff (Quest 12), which only the Wizard can use, and
-    nothing could pass it on. Weapons are given like items, on the giver's own turn."""
-    s = turn_of("barbarian")
-    b = s["heroes"]["barbarian"]
-    b.update(weapons=["Broadsword", "Wizard\u2019s Staff"], weapon="Broadsword", attack=3)
-    s["heroes"]["wizard"].update(weapons=["Dagger"], weapon="Dagger", attack=1)
+    s["items"] = {"barbarian": ["Wizard\u2019s Staff"]}
     apply_action(s, QUEST, "give_item", {"item": "Wizard\u2019s Staff", "to": "wizard"}, FX)
-    assert b["weapons"] == ["Broadsword"] and b["weapon"] == "Broadsword" and b["attack"] == 3
-    w = s["heroes"]["wizard"]
-    assert w["weapons"] == ["Dagger", "Wizard\u2019s Staff"] and w["weapon"] == "Dagger"   # ready, not yet in hand
-    assert not s["turn"].get("actionDone")                                                 # giving is free
-
-
-def test_giving_the_weapon_in_hand_takes_up_the_next_or_bare_hands():
-    s = turn_of("barbarian")
-    b = s["heroes"]["barbarian"]
-    b.update(weapons=["Broadsword", "Dagger"], weapon="Broadsword", attack=3)
-    give_item(s, "barbarian", "dwarf", "Broadsword")
-    assert b["weapons"] == ["Dagger"] and b["weapon"] == "Dagger" and b["attack"] == 1
-    give_item(s, "barbarian", "dwarf", "Dagger")
-    assert b["weapons"] == [] and b["weapon"] is None and b["attack"] == 1                 # bare hands: 1 die
-    assert s["heroes"]["dwarf"]["weapons"][-2:] == ["Broadsword", "Dagger"]
+    assert "Wizard\u2019s Staff" in s["items"]["wizard"]
+    assert s["turn"]["actionsLeft"] == 2
+    # Giving currently equipped mainHand clears the slot and syncs stats:
+    give_item(s, "barbarian", "dwarf", "Shortsword")
+    assert s["heroes"]["barbarian"]["slots"]["mainHand"] is None
+    assert s["heroes"]["barbarian"]["weapon"] is None
+    assert "Shortsword" in s["items"]["dwarf"]
     with pytest.raises(Illegal, match="does not carry"):
-        give_item(s, "barbarian", "dwarf", "Broadsword")
+        give_item(s, "barbarian", "dwarf", "Shortsword")

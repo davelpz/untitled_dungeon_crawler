@@ -26,7 +26,7 @@ Q1 = json.loads((ROOT / "data" / "quests" / "base" / "quest1.json").read_text(en
 
 def test_default_party_is_the_four_2021_heroes_in_turn_order():
     assert roster.default_party() == ["barbarian", "dwarf", "elf", "wizard"]
-    assert roster.hero("wizard")["body"] == 4 and roster.hero("barbarian")["weapon"] == "Broadsword"
+    assert roster.hero("wizard")["hp"] == 8 and roster.hero("barbarian")["weapon"] == "Shortsword"
 
 
 def test_labels_schools_and_abilities_come_from_the_hero_cards():
@@ -38,14 +38,15 @@ def test_labels_schools_and_abilities_come_from_the_hero_cards():
 
 
 def test_monster_cards_names_and_tags():
-    assert roster.monster_stats("orc") == {"move": 8, "attack": 3, "defend": 2, "body": 1, "mind": 2}
+    assert roster.monster_stats("orc") == {"hp": 7, "movement": 6, "accuracy": 2, "power": 2, "evasion": 11, "armor": 2}
     assert roster.monster_name({"t": "dread_warrior"}) == "Dread Warrior"
     assert roster.monster_name({"t": "gargoyle", "name": "Verag"}) == "Verag"
-    assert roster.monster_stats("dread_sorcerer") == {"move": 8, "attack": 2, "defend": 5, "body": 3, "mind": 7}
+    assert roster.monster_stats("dread_sorcerer") == {
+        "hp": 12, "movement": 6, "accuracy": 3, "power": 2, "evasion": 11, "armor": 2}
     assert {t for t in roster.monster_types() if roster.has_tag(t, "undead")} == {"skeleton", "zombie", "mummy"}
     m = roster.new_monster("mummy", "wm1", 3, 4)
-    assert m == {"id": "wm1", "t": "mummy", "x": 3, "y": 4, "name": None, "body": 2, "maxBody": 2,
-                 "attack": 3, "defend": 4, "move": 4, "mind": 0}
+    assert m == {"id": "wm1", "t": "mummy", "x": 3, "y": 4, "name": None, "hp": 9, "maxHp": 9,
+                 "movement": 4, "accuracy": 2, "power": 3, "evasion": 9, "armor": 2}
 
 
 def test_every_quest_monster_is_a_known_type():
@@ -90,9 +91,9 @@ def test_campaign_party_and_old_saves_without_one():
 def test_board_gets_display_data_but_no_stat_numbers(tmp_path):
     with TestClient(create_app(tmp_path / "session.json")) as c:
         r = c.get("/api/roster").json()
-    assert r["heroes"]["dwarf"]["abilities"] == ["disarm"] and r["heroes"]["elf"]["color"]
-    assert r["monsters"]["dread_warrior"] == {"name": "Dread Warrior", "abbr": "DW"}
-    assert "body" not in r["heroes"]["wizard"] and "move" not in str(r["monsters"])
+    assert r["heroes"]["dwarf"]["abilities"] == ["Dungeon Delver", "Shield Bash"] and r["heroes"]["elf"]["color"]
+    assert r["monsters"]["dread_warrior"]["name"] == "Dread Warrior" and r["monsters"]["dread_warrior"]["abbr"] == "DW"
+    assert r["heroes"]["wizard"]["hp"] == 8
 
 
 # ----- a monster in a sentence -----

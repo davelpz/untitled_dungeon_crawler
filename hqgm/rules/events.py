@@ -128,9 +128,9 @@ def _place_monster(e: dict[str, Any], c: Ctx) -> dict[str, Any]:
         return {"placed": None, "note": f"{mid} is already on the board or dead."}
     st = monster_stats(spec["t"])
     rec: dict[str, Any] = {"id": mid, "t": spec["t"], "x": int(spec["x"]), "y": int(spec["y"]), "name": spec.get("name")}
-    for k in ("move", "attack", "defend", "body", "mind"):
+    for k in ("hp", "movement", "accuracy", "power", "evasion", "armor"):
         rec[k] = int(spec.get(k, st[k]))
-    rec["maxBody"] = rec["body"]
+    rec["maxHp"] = rec["hp"]
     for k in QUEST_MONSTER_FIELDS:
         if spec.get(k) is not None:
             rec[k] = spec[k]

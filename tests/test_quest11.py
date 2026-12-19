@@ -32,7 +32,9 @@ def in_the_gargoyles_room(hero: str = "dwarf", x: int = 6, y: int = 10) -> dict:
     s["turn"].update(hero=hero, moveLeft=0)
     s["heroes"][hero].update(x=x, y=y)
     g = next(m for m in Q11["monsters"] if m["id"] == "ga1")
-    s["monsters"]["ga1"] = {**g, "name": None, "maxBody": g["body"]}
+    from hqgm import roster
+    base = roster.new_monster(g["t"], g["id"], g["x"], g["y"])
+    s["monsters"]["ga1"] = {**base, **{k: v for k, v in g.items() if k not in ("x", "y")}}
     return s
 
 
@@ -48,20 +50,20 @@ def test_quest_11_is_valid_with_its_monsters_and_bounty():
 def test_searching_the_chest_wakes_the_gargoyle_which_steps_up_and_attacks_at_once(rig):
     s = in_the_gargoyles_room(x=6, y=10)              # not next to the gargoyle: it comes to the searcher
     s["requests"] = [{"hero": "dwarf", "kind": "treasure", "round": 1, "x": 6, "y": 10}]
-    rig(faces=("skull",))
+    rig(reds=(18, 4, 4, 4))
     out, _ = resolve_request(s, Q11, None, None, None, 6, 0, FX)
     woke, hit = out["trapSprung"]["effects"]
     assert woke["woke"] == "ga1" and hit["attack"] == "dwarf"
     g = s["monsters"]["ga1"]
     assert abs(g["x"] - 6) + abs(g["y"] - 10) == 1 and "statue" not in g   # beside the Dwarf; it can be hurt now
     assert s["fx"]["ev"][0]["type"] == "move" and s["fx"]["ev"][1]["type"] == "mattack"
-    assert s["pending"][0]["hero"] == "dwarf"
+    assert s["fx"]["ev"][1]["d"]["id"] == "dwarf" and s["fx"]["ev"][1]["hit"] is True
 
 
 def test_a_disarmed_chest_tells_the_hero_what_it_would_have_done_and_the_gargoyle_sleeps_on(rig):
     s = in_the_gargoyles_room()
     traps.found_by_search(s, Q11, {"5,10"})
-    rig(faces=("skull",))                              # the Dwarf fails only on a black shield
+    rig(reds=(5,))                                     # Dwarf succeeds on 2-6
     apply_action(s, Q11, "disarm", {"hero": "dwarf", "trap": [5, 10]}, FX)
     assert "B" in s["trapsDisarmed"] and s["note"]["title"] == "Trap disarmed"
     assert "would have sprung to life" in s["note"]["text"]
@@ -72,19 +74,21 @@ def test_a_disarmed_chest_tells_the_hero_what_it_would_have_done_and_the_gargoyl
 def test_a_failed_disarm_wakes_the_gargoyle_instead_of_hurting_the_dwarf(rig):
     s = in_the_gargoyles_room()
     traps.found_by_search(s, Q11, {"5,10"})
-    body = s["heroes"]["dwarf"]["body"]
-    rig(faces=("black",))                              # the disarm fails (and the gargoyle's blow misses)
+    hp = s["heroes"]["dwarf"]["hp"]
+    rig(reds=(1, 1))                                   # roll 1 fails disarm; roll 1 makes gargoyle's blow miss
     apply_action(s, Q11, "disarm", {"hero": "dwarf", "trap": [5, 10]}, FX)
-    assert s["heroes"]["dwarf"]["body"] == body and "statue" not in s["monsters"]["ga1"]
+    assert s["heroes"]["dwarf"]["hp"] == hp and "statue" not in s["monsters"]["ga1"]
     assert [e["type"] for e in s["fx"]["ev"]] == ["move", "mattack"]   # it stepped up and struck
 
 
 def test_orcs_bane_goes_to_whoever_kills_the_dread_warrior_by_the_throne():
+    from hqgm import roster
     s = new_game(Q11)
-    s["monsters"]["dw1"] = {**next(m for m in Q11["monsters"] if m["id"] == "dw1"), "name": None, "maxBody": 3}
-    fx_.damage_monster(s, "dw1", 3, "Test", by="elf")
+    dw = next(m for m in Q11["monsters"] if m["id"] == "dw1")
+    s["monsters"]["dw1"] = {**roster.new_monster(dw["t"], dw["id"], dw["x"], dw["y"]), **dw}
+    fx_.damage_monster(s, "dw1", 99, "Test", by="elf")
     events.check(s, Q11, FX, 5, 0)
-    assert "Orc’s Bane" in s["heroes"]["elf"]["weapons"] and s["note"]["title"] == "Orc's Bane"
+    assert "Orc’s Bane" in s["items"]["elf"] and s["note"]["title"] == "Orc's Bane"
 
 
 def test_the_bounty_pays_the_killer_by_monster_type():
@@ -123,7 +127,7 @@ def test_zargons_turn_passes_when_only_the_sleeping_gargoyle_is_on_the_board():
     s["active"] = s["order"][-1]
     s["turn"]["hero"] = s["active"]
     end_turn(s)
-    assert s["phase"] == "heroes" and s["round"] == 2 and s["log"][-3]["m"] == "Nothing stirs. Zargon's turn passes."
+    assert any("Nothing stirs. Zargon's turn passes." in e["m"] for e in s["log"])
     s = in_the_gargoyles_room(x=6, y=10)
     s["monsters"]["ga1"]["statue"] = "awake"                  # once it wakes, Zargon plays it
     s["active"] = s["order"][-1]

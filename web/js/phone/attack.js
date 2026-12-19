@@ -11,7 +11,7 @@
 // choice, sent through ``act``) and checks everything; the dice land on the server's "attack" event in S.fx (ev.atk,
 // ev.def, ev.hits, ev.dmg, ev.kill, ev.left), or on turn.attackRoll.atk while the potion's choice waits. An attack
 // rolled with the mouse on the big screen throws these dice by themselves, so the player still sees their roll.
-import { esc, HERO_META, S } from "../board/core.js";
+import { esc, HERO_META, hpOf, maxHpOf, S } from "../board/core.js";
 import { die, hearts, heroArt, icon, medal, monsterArt } from "./art.js";
 import { diceSound } from "./dice3d.js";
 import { theMonster } from "./defend.js";
@@ -41,9 +41,12 @@ class AttackThrow extends ThrowScreen {
     const m = (S.monsters || {})[this.mid];
     const ref = replay ? replay.d : m;
     this.mon = ref ? { t: ref.t, name: ref.name, titled: ref.titled } : null;
-    this.n = replay ? (replay.atk || []).length : att.dice;
-    this.maxBody = (m && (m.maxBody || m.body)) || 1;
-    this.body = replay ? Math.min(this.maxBody, (replay.left ?? 0) + (replay.dmg || 0)) : (m ? m.body : 1);
+    this.n = replay ? ((replay.d6 || []).length || (replay.atk || []).length || 1) : (att.power ?? att.dice ?? 1);
+    this.accuracy = replay ? (replay.accuracy ?? 0) : (att.accuracy ?? ((S.heroes[hid] || {}).accuracy ?? 0));
+    this.evasion = m ? (m.evasion ?? 10) : (replay ? (replay.evasion ?? 10) : 10);
+    this.armor = m ? (m.armor ?? 0) : (replay ? (replay.armor ?? 0) : 0);
+    this.maxBody = (m && maxHpOf(m)) || 1;
+    this.body = replay ? Math.min(this.maxBody, (replay.left ?? 0) + (replay.dmg || 0)) : (m ? hpOf(m) : 1);
     this.defend = m ? m.defend : null;
     this.landed = null;               // the dice on the table once thrown (kept for the potion's choice)
     this.build();
@@ -62,8 +65,8 @@ class AttackThrow extends ThrowScreen {
         <div class="foedice" aria-label="Its Defend dice"></div></header>
       <div class="tray" aria-label="Your Attack dice"><div class="trayhint"></div><div class="pop" aria-live="polite"></div></div>
       <footer class="me">${medal(heroArt(this.hid), 46)}<div class="who"><b>${esc(hm.label || this.hid)}</b>
-          <small>${icon("sword", 14, "#ff8f86")} ${esc(what)} · ${this.n} ${this.n === 1 ? "die" : "dice"}</small></div>
-        <button type="button" class="btn blood rollbtn" data-act="throw" disabled>Roll ${this.n}</button></footer>
+          <small>${icon("sword", 14, "#ff8f86")} ${esc(what)} · 1d20+${this.accuracy} · ${this.n}d6</small></div>
+        <button type="button" class="btn blood rollbtn" data-act="throw" disabled>Strike</button></footer>
     </section>`;
     this.hint("");
   }
@@ -119,9 +122,44 @@ class AttackThrow extends ThrowScreen {
     if (this.state === "done" || this.resolving) return;
     this.resolving = true;
     if (this.state !== "throwing") this.setState("throwing");
+    if (ev.d20 != null) {
+      await this.outcomeGdd(ev);
+      return;
+    }
     const landed = this.landed || await this.tray.throw(ev.atk || [], this.flick);
     if (this.state === "done") return;
     await this.outcome(landed, ev);
+  }
+
+  async outcomeGdd(ev) {
+    this.state = "outcome";
+    const box = this.$(".foedice");
+    if (box) {
+      const d6s = (ev.d6 || []).map(v => `<span class="rdie sm">${v}</span>`).join("");
+      box.innerHTML = `<span class="rdie wide">${ev.d20}</span>${d6s}`;
+    }
+    diceSound("clack", 0.8);
+    await wait(320);
+    if (!this.app.isConnected) return;
+    const who = cap(theMonster(this.mon));
+    const row = this.$(".foe .hearts");
+    if (ev.hit && ev.dmg > 0) {
+      const after = Math.max(0, ev.left ?? (this.body - ev.dmg));
+      if (row) row.innerHTML = hearts(after, this.maxBody, 18, Math.min(ev.dmg, this.maxBody - after));
+      diceSound("hit"); buzz(50);
+      this.shake();
+    }
+    const rollInfo = `d20(${ev.d20})+${ev.accuracy}=${ev.hitTotal} vs Eva ${ev.evasion}`;
+    if (!ev.hit) {
+      this.result("Missed!", rollInfo, false);
+    } else if (ev.kill) {
+      const m = this.$(".foe .medal"); if (m) m.classList.add("gone");
+      this.result(ev.crit ? "Critical Kill!" : "Slain!", `${esc(who)} destroyed (${ev.dmg} dmg)`, false);
+      diceSound("block");
+    } else {
+      const armTxt = ev.crit ? "ignores Armor" : (ev.armor ? `-${ev.armor} Arm` : "");
+      this.result(ev.crit ? `CRIT -${ev.dmg}` : `-${ev.dmg} HP`, `${rollInfo}${armTxt ? " · " + armTxt : ""} · ${ev.left} left`, true);
+    }
   }
 
   // What the dice did. The hero's skulls glow; the monster's Defend dice drop in, each black shield flies at a skull and

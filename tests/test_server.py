@@ -134,11 +134,7 @@ def test_no_quest_secrets_in_game_state_after_reveals(tmp_path):
 
 def test_act_step_moves_reveals_and_refuses_illegal_moves(tmp_path):
     with client(tmp_path) as c, c.websocket_connect("/ws") as ws:
-        ws.send_json({"op": "act", "id": 1, "action": "step", "to": [2, 14]})
-        err = ws.receive_json()
-        assert err["code"] == "illegal" and "Roll to move" in err["message"]
-
-        gm_merge(c, {"turn": {"moveRoll": 4, "moveLeft": 4}})
+        # With fixed movement (GDD v1.4), stepping auto-starts Move (1 Action -> moveLeft = 6 - 1 = 5):
         ws.send_json({"op": "get", "id": 2, "path": "game/state"})
         state = ws.receive_json()["data"]
 
@@ -151,7 +147,7 @@ def test_act_step_moves_reveals_and_refuses_illegal_moves(tmp_path):
         ok = ws.receive_json()
         assert ok["op"] == "ok"
         hero, turn = ok["data"]["heroes"]["barbarian"], ok["data"]["turn"]
-        assert (hero["x"], hero["y"]) == (2, 14) and turn["moveLeft"] == 3 and turn["moved"] is True
+        assert (hero["x"], hero["y"]) == (2, 14) and turn["moveLeft"] == 5 and turn["actionsLeft"] == 1 and turn["moved"] is True
         assert ok["data"]["rev"] == state["rev"] + 1 and ok["data"]["by"] == "server"
 
 
@@ -167,38 +163,29 @@ def test_browser_cannot_write_game_state_any_more(tmp_path):
 
 
 def test_a_hero_turn_through_intents(tmp_path):
-    """Roll, take the turn's action, end the turn: every step is an intent and the dice come from the server."""
+    """Fixed Move (1A), combined Traps & Secret Doors search (1A), 0 actions left, end turn."""
     with client(tmp_path) as c, c.websocket_connect("/ws") as ws:
-        ws.send_json({"op": "act", "id": 1, "action": "roll_move"})
-        rolled = ws.receive_json()["data"]
-        a, b = rolled["dice"]["red"]
-        assert rolled["turn"]["moveRoll"] == a + b == rolled["turn"]["moveLeft"]
-        ws.send_json({"op": "act", "id": 2, "action": "roll_move"})
-        assert "already rolled" in ws.receive_json()["message"]
-        ws.send_json({"op": "act", "id": 3, "action": "request", "kind": "secret"})
+        ws.send_json({"op": "act", "id": 1, "action": "start_move"})
+        moved = ws.receive_json()["data"]
+        assert moved["turn"]["moveLeft"] == moved["heroes"]["barbarian"]["movement"] == 6
+        assert moved["turn"]["actionsLeft"] == 1
+        ws.send_json({"op": "act", "id": 3, "action": "request", "kind": "traps_and_secrets"})
         req = ws.receive_json()["data"]
-        # The search resolved on the spot (8 Dec 2026): no open request, a scroll with the result.
-        assert not req["requests"] and req["turn"]["actionDone"] and req["note"]["title"] == "Secret doors"
-        ws.send_json({"op": "act", "id": 4, "action": "attack", "monster": "sk1"})
-        assert "already taken your action" in ws.receive_json()["message"]
+        assert not req["requests"] and req["turn"]["actionsLeft"] == 0 and req["turn"]["actionDone"]
+        ws.send_json({"op": "act", "id": 4, "action": "start_move"})
+        assert "no Actions left" in ws.receive_json()["message"]
         ws.send_json({"op": "act", "id": 5, "action": "end_turn"})
         ended = ws.receive_json()["data"]
-        assert ended["active"] == "dwarf" and ended["turn"]["moveRoll"] is None
+        assert ended["active"] == "dwarf" and ended["turn"]["actionsLeft"] == 2
 
 
 def test_defend_and_the_next_round_start_on_the_server(tmp_path):
-    """Zargon attacks (a write like Claude's), the hero defends by intent, and the round advances by itself."""
+    """Defense is passive (GDD v1.4): completing all hero turns with no monsters advances straight to Round 2."""
     with client(tmp_path) as c, c.websocket_connect("/ws") as ws:
-        gm_merge(c, {"phase": "zargon", "active": None, "turn": None, "zargonDone": True,
-                     "monsters": {"sk1": {"id": "sk1", "t": "skeleton", "x": 3, "y": 14, "body": 1, "maxBody": 1,
-                                          "attack": 2, "defend": 2, "move": 6, "mind": 0, "name": None}},
-                     "pending": [{"id": "p1", "mid": "sk1", "hero": "dwarf", "hits": 1}]})
-        ws.send_json({"op": "act", "id": 1, "action": "defend", "pid": "nope"})
-        assert "in order" in ws.receive_json()["message"]
-        ws.send_json({"op": "act", "id": 2, "action": "defend", "pid": "p1"})
-        data = ws.receive_json()["data"]
-        assert data["pending"] == [] and data["round"] == 2 and data["phase"] == "heroes"
-        assert data["fx"]["ev"][0]["type"] == "defend" and data["fx"]["id"] == f"s{data['rev']}"
+        for i in range(4):
+            ws.send_json({"op": "act", "id": i + 1, "action": "end_turn"})
+            data = ws.receive_json()["data"]
+        assert data["round"] == 2 and data["phase"] == "heroes"
 
 
 def test_act_pushes_to_other_tabs(tmp_path):
@@ -239,10 +226,10 @@ def test_a_treasure_search_from_the_board_draws_from_the_deck(tmp_path):
     with client(tmp_path) as c, c.websocket_connect("/ws") as ws:
         # Gold only: a random draw could be a Hazard! (the turn ends) or a wandering monster with no free square
         # beside a hero on the stairway (a ruling for Claude), and the test is about where the card goes
-        c.portal.call(c.app.state.store.set, "zargon/deck", {**deckmod.new_deck(1), "remaining": {"Gold!": 4}})
+        c.portal.call(c.app.state.store.set, "zargon/deck", {**deckmod.new_deck(1), "remaining": {"Gold Coins (25)": 2}})
         ws.send_json({"op": "act", "id": 1, "action": "request", "kind": "treasure"})
         state = ws.receive_json()["data"]
-        assert not state["requests"] and state["turn"]["actionDone"]
+        assert not state["requests"] and state["turn"]["actionsLeft"] == 1
         ws.send_json({"op": "get", "id": 2, "path": "zargon/deck"})
         deck = ws.receive_json()["data"]
         assert len(deck["drawn"]) == 1 and deck["drawn"][0]["hero"] == "barbarian"

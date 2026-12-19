@@ -246,6 +246,16 @@ def give_item(state: GameState, giver: str, to: str, item: str) -> None:
     if not state["heroes"][to].get("alive"):
         raise Illegal(f"{The(to, state)} has fallen.")
     g, r = state["heroes"][giver], state["heroes"][to]
+    if g.get("carrying") == item:
+        if r.get("carrying"):
+            raise Illegal(f"{The(to, state)} already carries a {r['carrying']}.")
+        del g["carrying"]
+        r["carrying"] = item
+        equipment.sync_stats(giver, g)
+        equipment.sync_stats(to, r)
+        log(state, f"{The(giver, state)} gives {item} to {the(to, state)}.")
+        return
+
     bag = equipment.backpack_of(state, giver)
     from_slot = None
     if item in bag:
@@ -258,12 +268,6 @@ def give_item(state: GameState, giver: str, to: str, item: str) -> None:
         slots[from_slot] = None  # type: ignore[literal-required]
         g["slots"] = slots
         equipment.sync_stats(giver, g)
-
-    if g.get("carrying") == item:
-        if r.get("carrying"):
-            raise Illegal(f"{The(to, state)} already carries a {r['carrying']}.")
-        del g["carrying"]
-        r["carrying"] = item
 
     equipment.backpack_of(state, to).append(item)
     log(state, f"{The(giver, state)} gives {item} to {the(to, state)}.")

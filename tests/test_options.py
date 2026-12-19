@@ -68,39 +68,41 @@ def test_fog_keeps_moves_inside_what_the_heroes_have_explored():
 
 def test_attacks_per_weapon():
     s = corridor(orc("or9", 13, 12), orc("or8", 12, 16), moves=0)
-    s["heroes"]["barbarian"]["weapons"] = ["Broadsword", "Crossbow", "Dagger"]
+    h = s["heroes"]["barbarian"]
+    h["slots"]["mainHand"] = "Dagger"
+    h["weapon"] = "Dagger"
+    equipment.sync_stats("barbarian", h)
     t = op.turn_options(s)
-    assert t["near"] == ["or9", "or8"]                 # the crossbow and the dagger reach or8 from here
-    assert t["attacks"]["or9"] == [{"weapon": "Broadsword", "how": "melee", "dice": 3},
-                                   {"weapon": "Dagger", "how": "melee", "dice": 1}]
-    assert t["attacks"]["or8"] == [{"weapon": "Crossbow", "how": "shoot", "dice": 3},
-                                   {"weapon": "Dagger", "how": "throw", "dice": 1}]
+    assert t["near"] == ["or9", "or8"]
+    assert t["attacks"]["or9"][0]["weapon"] == "Dagger" and t["attacks"]["or9"][0]["how"] == "melee"
+    assert t["attacks"]["or8"][0]["weapon"] == "Dagger" and t["attacks"]["or8"][0]["how"] == "throw"
 
 
-def test_each_way_to_attack_says_how_many_dice_the_attack_rolls(rig):
-    # The phone holds this many dice before the throw (web/js/phone/attack.js), so it must be what the attack rolls:
-    # the weapon's dice, plus Courage and potions, only 1 in Fear (hqgm.rules.combat.attack_dice).
+def test_each_way_to_attack_says_accuracy_and_power(rig):
     from rigs import FX
 
     from hqgm.rules import combat, effects
-    rig(faces=("white",))                                  # no skulls: the orc does not defend, the dice are all ours
-    for setup, want in ((lambda h: None, 3),
-                        (lambda h: h.update(bonusAttack=2), 5),
-                        (lambda h: effects.add(h, "attackDice", "Potion of Strength", n=2), 5),
-                        (lambda h: effects.add(h, "fear", "Fear"), 1)):
-        s = corridor(orc("or9", 13, 12), moves=0)
-        h = s["heroes"]["barbarian"]
-        h.update(weapons=["Broadsword"], weapon="Broadsword", attack=3)
-        setup(h)
-        assert op.turn_options(s)["attacks"]["or9"][0]["dice"] == want
-        combat.attack(s, "barbarian", "or9", FX, weapon="Broadsword")
-        assert len(s["dice"]["combat"]) == want
-
-
-def test_bare_hands_when_only_a_crossbow_is_carried():
+    rig(reds=(18, 4, 4, 4, 4, 4))
     s = corridor(orc("or9", 13, 12), moves=0)
-    s["heroes"]["barbarian"].update(weapons=["Crossbow"], weapon="Crossbow")
-    assert op.turn_options(s)["attacks"]["or9"] == [{"weapon": "fists", "how": "fists", "dice": 1}]
+    h = s["heroes"]["barbarian"]
+    h["slots"]["mainHand"] = "Broadsword"
+    equipment.sync_stats("barbarian", h)
+    # Barbarian base acc 2 + Broadsword 1 = 3; base pwr 2 + Broadsword 2 = 4
+    w = op.turn_options(s)["attacks"]["or9"][0]
+    assert w["accuracy"] == 3 and w["power"] == 4
+    effects.add(h, "powerBonus", "Potion of Strength", n=2)
+    combat.attack(s, "barbarian", "or9", FX, weapon="Broadsword")
+    assert len(s["dice"]["d6"]) == 6
+
+
+def test_crossbow_and_fists_offered_when_adjacent():
+    s = corridor(orc("or9", 13, 12), moves=0)
+    h = s["heroes"]["barbarian"]
+    h["slots"]["mainHand"] = "Crossbow"
+    h["weapon"] = "Crossbow"
+    equipment.sync_stats("barbarian", h)
+    opts = op.turn_options(s)["attacks"]["or9"]
+    assert {o["weapon"] for o in opts} == {"Crossbow", "fists"}
 
 
 def test_jumps_and_disarming_a_found_trap():
@@ -148,18 +150,22 @@ def test_no_turn_options_outside_a_hero_turn_or_while_a_defense_waits():
 
 def test_cards_each_hero_holds():
     s = corridor()
-    s["spellsUsed"] = {"wizard": ["Tempest"]}
-    s["items"] = {"elf": ["Potion of Healing", "Wizard’s Cloak", "Holy Water", "Mystery Brew"]}
+    s["heroes"]["wizard"]["cooldowns"] = {"Tempest": 2}
+    s["items"] = {"elf": ["Potion of Healing", "Leather Armor", "Rod of Telekinesis", "Mystery Brew"]}
     o = op.hero_options(s)["heroes"]
     book = o["wizard"]["spells"]
     assert len(book) == 9 and {c["school"] for c in book} == {"Fire", "Water", "Air"}
-    assert [c["name"] for c in book if c["used"]] == ["Tempest"]
-    assert next(c for c in book if c["name"] == "Genie")["target"] == "any"
+    assert [c["name"] for c in book if c["cooldownLeft"] > 0] == ["Tempest"]
+    assert next(c for c in book if c["name"] == "Fireball")["target"] == "monster"
     assert o["barbarian"]["spells"] == []
-    assert o["elf"]["items"] == [{"name": "Potion of Healing", "use": True, "target": None, "worn": False, "wear": False},
-                                 {"name": "Wizard’s Cloak", "use": False, "target": None, "worn": False, "wear": False},
-                                 {"name": "Holy Water", "use": True, "target": "monster", "worn": False, "wear": False},
-                                 {"name": "Mystery Brew", "use": False, "target": None, "worn": False, "wear": False}]
+    assert len(o["barbarian"]["abilities"]) == 2
+    items = o["elf"]["items"]
+    assert [(i["name"], i["use"], i["equip"]) for i in items] == [
+        ("Potion of Healing", True, False),
+        ("Leather Armor", False, True),
+        ("Rod of Telekinesis", True, False),
+        ("Mystery Brew", False, False),
+    ]
 
 
 def test_doors_vines_chests_and_treasure_searches():
@@ -175,7 +181,7 @@ def test_doors_vines_chests_and_treasure_searches():
 
 
 def test_a_hero_whose_equipment_is_taken_is_offered_no_spells_items_or_weapons():
-    """Quest 6 (issue #41, hqgm.rules.equipment): robbed heroes fight bare-handed, cast nothing, use nothing."""
+    """Quest 6 (hqgm.rules.equipment): robbed heroes fight bare-handed, cast nothing, use nothing."""
     q = dict(QUEST, equipmentTaken={"attack": 1, "defend": 2})
     s = corridor(orc("or1", 13, 12), hero="wizard")
     equipment.take(s, q)
@@ -183,38 +189,39 @@ def test_a_hero_whose_equipment_is_taken_is_offered_no_spells_items_or_weapons()
     o = op.hero_options(s)
     assert o["heroes"]["wizard"]["taken"] is True and o["heroes"]["wizard"]["items"][0]["use"] is False
     assert o["turn"]["canCast"] is False
-    assert o["turn"]["attacks"]["or1"] == [{"weapon": "fists", "how": "fists", "dice": 1}]
+    assert o["turn"]["attacks"]["or1"][0]["weapon"] == "fists" and o["turn"]["attacks"]["or1"][0]["how"] == "fists"
     equipment.give_back(s, "wizard")
     o = op.hero_options(s)
     assert o["turn"]["canCast"] is True and o["heroes"]["wizard"]["items"][0]["use"] is True
 
 
-def test_worn_artifacts_are_marked_for_the_equipment_section():
-    """A ring, cloak or talisman the hero may wear is ``worn`` (shown with the equipment); a potion is not, and
-    a cloak the Elf carries for the Wizard is only carried."""
+def test_backpack_gear_is_marked_equippable_for_allowed_heroes():
+    """In GDD v1.4, gear in the Backpack is equippable (`equip: True`) only by heroes allowed to use it."""
     s = corridor(orc("or1", 13, 12), hero="wizard")
-    s["items"] = {"wizard": ["Potion of Healing", "Wizard’s Cloak", "Ring of Fortitude"], "elf": ["Wizard’s Cloak"]}
+    s["items"] = {"wizard": ["Potion of Healing", "Wizard’s Cloak", "Ring of Protection"], "elf": ["Wizard’s Cloak"]}
     o = op.hero_options(s)
-    assert [i["worn"] for i in o["heroes"]["wizard"]["items"]] == [False, True, True]
-    assert o["heroes"]["elf"]["items"][0]["worn"] is False
+    assert [i["equip"] for i in o["heroes"]["wizard"]["items"]] == [False, True, True]
+    assert o["heroes"]["elf"]["items"][0]["equip"] is False
 
 
 def test_searches_the_rules_forbid_are_greyed_out_with_the_reason():
-    """Rulebook pp.15-16 (hqgm.rules.figures.search_refusal): the board gets the server's own reason."""
+    """GDD v1.4 section 11.2: combined traps_and_secrets and party-wide once-per-room treasure search."""
     s = turn_of("dwarf", orc("or1", 3, 18), moves=0)
     s["heroes"]["dwarf"].update(x=3, y=17)
     s["doors"] = {"H:3:18": "open"}
     t = op.turn_options(s)
-    assert t["searchWhy"] == {"treasure": None, "secret": "A monster is in sight.", "traps": "A monster is in sight."}
-    assert t["searchTreasure"] is True
-    s["monsters"]["or1"].update(x=4, y=14)             # now in the room, behind the Barbarian's corner
+    assert t["searchWhy"]["treasure"] == "A monster is in sight."
+    assert t["searchWhy"]["traps_and_secrets"] == "A monster is in sight."
+    assert t["searchTreasure"] is False
+    s["monsters"]["or1"].update(x=4, y=14)
     s["searched"] = {}
     t = op.turn_options(s)
     assert t["searchWhy"]["treasure"] == "A monster is in this room." and t["searchTreasure"] is False
     s["monsters"] = {}
     s["searched"] = {"O": ["dwarf"]}
     t = op.turn_options(s)
-    assert t["searchWhy"] == {"treasure": "You have already searched this room for treasure.", "secret": None, "traps": None}
+    assert t["searchWhy"]["treasure"] == "This room has already been searched for treasure."
+    assert t["searchWhy"]["traps_and_secrets"] is None
     s["heroes"]["dwarf"].update(x=3, y=18)
     assert op.turn_options(s)["searchWhy"]["treasure"] == "Search for treasure inside a room."
 

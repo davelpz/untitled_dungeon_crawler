@@ -24,35 +24,40 @@ FX = {"id": "z9", "ts": 0}
 
 
 class Fixed:
-    """Every combat die shows ``face``; red dice show 1."""
+    """Scripted dice for zargon tests."""
 
-    def __init__(self, face: str):
-        self.face = face
+    def __init__(self, face: str, d20: int = 18, d6: int = 4):
+        self.face, self.d20, self.d6 = face, d20, d6
 
     def choice(self, seq):
         return self.face
 
     def randint(self, a, b):
-        return a
+        if b == 20:
+            return self.d20
+        return self.d6
 
 
 @pytest.fixture
 def skulls():
-    prev = dice.set_rng(Fixed("skull"))
+    prev = dice.set_rng(Fixed("skull", d20=18, d6=4))
     yield
     dice.set_rng(prev)
 
 
 @pytest.fixture
 def blanks():
-    prev = dice.set_rng(Fixed("white"))
+    prev = dice.set_rng(Fixed("white", d20=1, d6=1))
     yield
     dice.set_rng(prev)
 
 
 def orc(mid: str, x: int, y: int, **kw) -> dict:
-    return {"id": mid, "t": "orc", "x": x, "y": y, "name": None, "body": 1, "maxBody": 1, "attack": 3,
-            "defend": 2, "move": 8, "mind": 2, **kw}
+    m = {"id": mid, "t": "orc", "x": x, "y": y, "name": None,
+         "hp": 7, "maxHp": 7, "movement": 6, "accuracy": 2, "power": 2, "evasion": 11, "armor": 2}
+    if "move" in kw:
+        kw = {**kw, "movement": kw["move"]}
+    return {**m, **kw}
 
 
 def zstate(*monsters: dict, doors: dict | None = None) -> dict:
@@ -92,19 +97,18 @@ def test_attack_options_weakest_hero_first():
 
 # ----- zargon_turn -----
 
-def test_zargon_turn_moves_attacks_and_queues_defenses(skulls):
+def test_zargon_turn_moves_attacks_and_resolves_immediately(skulls):
     s = zstate(orc("or9", 4, 16))
+    before = s["heroes"]["wizard"]["hp"]
     out = rz.zargon_turn(s, QUEST, [{"monster": "or9", "to": [3, 15], "attack": "wizard"}], "The orc charges!", FX)
     assert (s["monsters"]["or9"]["x"], s["monsters"]["or9"]["y"]) == (3, 15)
-    assert s["pending"] == [{"id": "z9_1", "mid": "or9", "hero": "wizard", "hits": 3}]
+    assert not s.get("pending")
     move, ev = s["fx"]["ev"]
-    # The move comes first, with the way it went (3D board, phase 5): from its square to the new one.
     assert move["type"] == "move" and move["a"]["id"] == "or9" and (move["a"]["x"], move["a"]["y"]) == (4, 16)
     assert move["to"] == [3, 15] and move["path"][0] == [4, 16] and move["path"][-1] == [3, 15] and len(move["path"]) == 3
-    assert ev["type"] == "mattack" and ev["pid"] == "z9_1" and ev["a"]["x"] == 3 and ev["d"]["id"] == "wizard"
-    assert s["zargonDone"] and not out["nextRoundStarted"]
-    assert [e["m"] for e in s["log"][-2:]] == ["The orc charges!", "Orc attacks the Wizard: 3 skulls."]
-    assert out["defensesWaiting"] == [{"id": "z9_1", "hero": "wizard", "hits": 3}]
+    assert ev["type"] == "mattack" and ev["a"]["x"] == 3 and ev["d"]["id"] == "wizard" and ev["hit"] is True
+    assert s["heroes"]["wizard"]["hp"] < before and out["nextRoundStarted"] and s["round"] == 2
+    assert any("The orc charges!" in e["m"] for e in s["log"])
 
 
 def test_a_route_through_unexplored_squares_is_not_sent(blanks):
@@ -119,7 +123,7 @@ def test_all_misses_start_the_next_round(blanks):
     s = zstate(orc("or9", 3, 15))
     out = rz.zargon_turn(s, QUEST, [{"monster": "or9", "attack": "wizard"}], "", FX)
     assert out["nextRoundStarted"] and s["round"] == 2 and s["phase"] == "heroes"
-    assert s["fx"]["ev"][0]["hits"] == 0 and "pid" not in s["fx"]["ev"][0]
+    assert s["fx"]["ev"][0]["hit"] is False and "pid" not in s["fx"]["ev"][0]
 
 
 def test_later_monsters_move_around_earlier_ones(skulls):
@@ -154,7 +158,7 @@ def test_only_on_zargons_turn_and_only_once():
 
 def test_skip_round_monster_cannot_act_and_the_effect_wears_off(skulls):
     s = zstate(orc("or9", 4, 17, skipRound=1))
-    with pytest.raises(Illegal, match="misses this turn"):
+    with pytest.raises(Illegal, match="no Actions left"):
         rz.zargon_turn(s, QUEST, [{"monster": "or9", "to": [3, 15]}], "", FX)
     rz.zargon_turn(s, QUEST, [], "", FX)
     assert "skipRound" not in s["monsters"]["or9"]
@@ -239,7 +243,7 @@ def test_gm_adjust_rules():
 def test_place_monster_uses_card_stats_and_a_free_square():
     s = zstate()
     m = rz.place_monster(s, QUEST, "orc", [3, 16])
-    assert m["id"] == "wm1" and m["move"] == 8 and m["attack"] == 3 and "wm1" in s["seenM"]
+    assert m["id"] == "wm1" and m["movement"] == 6 and m["power"] == 2 and m["hp"] == 7 and "wm1" in s["seenM"]
     with pytest.raises(Illegal, match="taken"):
         rz.place_monster(s, QUEST, "goblin", [3, 16])
     with pytest.raises(Illegal, match="Unknown monster type"):
@@ -274,14 +278,14 @@ def test_zargon_speaks_his_own_words_only():
 # ----- gm_adjust refuses malformed patches with a reason (issue #119) -----
 
 @pytest.mark.parametrize("patch, msg", [
-    ({"heroes": {"elf": {"body": None}}}, "cannot be cleared"),
-    ({"monsters": {"or9": {"body": None}}}, "cannot be cleared"),
+    ({"heroes": {"elf": {"hp": None}}}, "cannot be cleared"),
+    ({"monsters": {"or9": {"hp": None}}}, "cannot be cleared"),
     ({"heroes": {"elf": 5}}, "must be an object of fields"),
     ({"heroes": [1]}, "heroes must be an object"),
     ({"monsters": "or9"}, "monsters must be an object"),
     ({"doors": ["H:3:18"]}, "doors must be an object"),
-    ({"heroes": {"elf": {"body": True}}}, "whole number"),
-    ({"heroes": {"elf": {"maxBody": -3}}}, "at least 1"),
+    ({"heroes": {"elf": {"hp": True}}}, "whole number"),
+    ({"heroes": {"elf": {"maxHp": -3}}}, "at least 1"),
     ({"heroes": {"elf": {"gold": -1}}}, "at least 0"),
     ({"allies": {"ragnar": {"x": None}}}, "cannot be cleared"),
 ])

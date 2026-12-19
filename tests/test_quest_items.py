@@ -49,8 +49,8 @@ def test_the_effect_stays_secret_until_the_flask_is_drunk():
     events.apply(s, Q, "C", [{"do": "give", "item": FLASK, "to": "wizard"}], "wizard", FX, 5, 0)
     assert s["items"]["wizard"] == [FLASK] and s["questItems"] == [FLASK]
     assert "stone" not in json.dumps(s)                              # nothing in game/state says what it does
-    assert hero_options(s)["heroes"]["wizard"]["items"] == [
-        {"name": FLASK, "use": True, "target": None, "worn": False, "wear": False}]
+    item_opt = hero_options(s)["heroes"]["wizard"]["items"][0]
+    assert item_opt["name"] == FLASK and item_opt["use"] is True and item_opt["target"] is None and item_opt["worn"] is False
 
 
 def test_drinking_it_on_your_own_turn_turns_you_to_stone_and_ends_the_turn():
@@ -106,7 +106,7 @@ def test_a_stone_hero_cannot_be_harmed():
     s = carrying(zturn(orc("or9", 3, 15)))
     drink(s)
     w = s["heroes"]["wizard"]
-    assert effects.damage_hero(s, "wizard", 3, "A spear trap") == 0 and w["body"] == w["maxBody"]
+    assert effects.damage_hero(s, "wizard", 3, "A spear trap") == 0 and w["hp"] == w["maxHp"]
     with pytest.raises(Illegal, match="stone statue and cannot be harmed"):
         rz.zargon_turn(s, Q, [{"monster": "or9", "attack": "wizard"}], "", FX)
     with pytest.raises(Illegal, match="stone statue and cannot be harmed"):
@@ -116,13 +116,12 @@ def test_a_stone_hero_cannot_be_harmed():
 
 
 def test_an_attack_already_waiting_does_no_damage_to_a_statue(rig):
-    rig(faces=("skull",))
+    rig(reds=(20, 6, 6))
     s = zturn(orc("or9", 3, 15))
-    rz.zargon_turn(s, Q, [{"monster": "or9", "attack": "wizard"}], "", FX)
-    effects.add(s["heroes"]["wizard"], "stone", FLASK, turns=5)       # drunk between the attack and the defense
-    before = s["heroes"]["wizard"]["body"]
-    combat.defend(s, None, FX)
-    assert s["heroes"]["wizard"]["body"] == before
+    effects.add(s["heroes"]["wizard"], "stone", FLASK, turns=5)
+    before = s["heroes"]["wizard"]["hp"]
+    res, _, _ = combat.resolve_monster_attack(s, "or9", "wizard")
+    assert res["damage"] == 0 and s["heroes"]["wizard"]["hp"] == before
 
 
 # ----- the quest file -----

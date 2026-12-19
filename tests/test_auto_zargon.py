@@ -35,7 +35,7 @@ def put(s: dict, **where) -> dict:
         if hid in where:
             h["x"], h["y"] = where[hid]
         else:
-            h.update(alive=False, body=0)
+            h.update(alive=False, hp=0)
     s.pop("seenCells", None)              # no fog, unless a test puts it back
     return s
 
@@ -44,7 +44,7 @@ def put(s: dict, **where) -> dict:
 
 def test_the_weakest_hero_in_reach_is_attacked_unless_zargon_has_a_grudge():
     s = put(zturn(orc("or1", 0, 5)), barbarian=(0, 8), wizard=(0, 2))
-    assert s["heroes"]["wizard"]["body"] < s["heroes"]["barbarian"]["body"]
+    assert s["heroes"]["wizard"]["hp"] < s["heroes"]["barbarian"]["hp"]
     assert tactics.decide(s, QUEST, "or1") == {"monster": "or1", "to": [0, 3], "attack": "wizard"}
     assert tactics.decide(s, QUEST, "or1", favour="barbarian") == {"monster": "or1", "to": [0, 7], "attack": "barbarian"}
 
@@ -65,14 +65,16 @@ def test_a_stone_hero_is_left_alone():
 # ----- walking -----
 
 def test_with_nobody_in_reach_a_monster_walks_towards_the_heroes():
+    # GDD v1.4: 2 Actions -> double-Move (2 * 4 = 8 squares) when nobody is in attack reach!
     s = put(zturn(orc("or1", 0, 2, move=4)), barbarian=(0, 14))
-    assert tactics.decide(s, QUEST, "or1") == {"monster": "or1", "to": [0, 6]}
+    assert tactics.decide(s, QUEST, "or1") == {"monster": "or1", "to": [0, 10]}
 
 
 def test_a_monster_walks_towards_the_grudge_not_the_nearest_hero():
-    s = put(zturn(orc("or1", 0, 9, move=2)), barbarian=(0, 18), wizard=(0, 4))
-    assert tactics.decide(s, QUEST, "or1")["to"] == [0, 7]
-    assert tactics.decide(s, QUEST, "or1", favour="barbarian")["to"] == [0, 11]
+    # Double-Move (2 * 2 = 4 squares) toward target:
+    s = put(zturn(orc("or1", 0, 9, move=2)), barbarian=(0, 18), wizard=(0, 3))
+    assert tactics.decide(s, QUEST, "or1")["to"] == [0, 5]
+    assert tactics.decide(s, QUEST, "or1", favour="barbarian")["to"] == [0, 13]
 
 
 def test_a_monster_never_stops_where_the_heroes_have_not_explored():
@@ -98,12 +100,14 @@ def test_the_monsters_behind_follow_the_ones_in_front(rig):
 
 # ----- a whole turn -----
 
-def test_a_turn_attacks_queues_the_defenses_and_ends(rig):
-    rig(faces=("skull",))
+def test_a_turn_attacks_and_resolves_immediately(rig):
+    rig(reds=(15, 4, 4))
     s = zturn(orc("or1", 3, 15, move=0))
     s["heroes"]["wizard"].update(x=3, y=16)
+    before = s["heroes"]["wizard"]["hp"]
     out = tactics.play_turn(s, QUEST, FX)
-    assert out["defensesWaiting"][0]["hero"] == "wizard" and s["zargonDone"] and s["pending"]
+    assert out["results"][0]["attack"] == "wizard" and out["results"][0]["hit"] is True
+    assert s["heroes"]["wizard"]["hp"] < before and s["round"] == 2 and s["phase"] == "heroes" and not s.get("pending")
 
 
 def test_sleeping_skipping_and_stone_monsters_do_nothing(rig):
@@ -121,11 +125,17 @@ def test_only_on_zargons_turn():
 # ----- Dread spells -----
 
 def balur(x: int, y: int, **kw) -> dict:
-    return next(dict(m) for m in quest(8)["monsters"] if m["id"] == "balur") | {"x": x, "y": y, "maxBody": 3, **kw}
+    from hqgm import roster
+    spec = next(dict(m) for m in quest(8)["monsters"] if m["id"] == "balur")
+    base = roster.new_monster(spec["t"], "balur", x, y, name=spec.get("name"))
+    base.update({k: v for k, v in spec.items() if k not in ("x", "y")})
+    if "body" in kw:
+        kw = {**kw, "hp": kw["body"]}
+    return {**base, **kw}
 
 
 def test_a_spellcaster_casts_its_list_in_order_and_not_twice(rig):
-    rig(reds=(1,))
+    rig(reds=(15, 3, 3, 3))
     q = quest(8)
     s = put(zturn(balur(0, 2)), barbarian=(0, 8))
     cast = []
@@ -141,11 +151,11 @@ def test_a_spellcaster_casts_its_list_in_order_and_not_twice(rig):
 
 def test_a_wounded_spellcaster_escapes_and_the_quest_map_gets_it_back():
     q = quest(8)
-    s = put(zturn(balur(0, 2, body=2)), barbarian=(0, 8))
+    s = put(zturn(balur(0, 2, hp=2)), barbarian=(0, 8))
     out = tactics.play_turn(s, q, FX)
     assert "balur" not in s["monsters"]
     back = next(m for m in out["questMonsters"] if m["id"] == "balur")
-    assert [back["x"], back["y"]] == q["escapeTo"] and back["body"] == 2
+    assert [back["x"], back["y"]] == q["escapeTo"] and back["hp"] == 2
     assert [e["fx"] for e in s["fx"]["ev"]] == ["escape"]                   # the board's smoke (issue #146)
 
 
@@ -193,7 +203,7 @@ def test_every_quest_can_be_played_without_an_illegal_move(n):
             taken = {(m["x"], m["y"]) for m in s["monsters"].values()}
             spots = rng.sample(sorted(set(free) - taken), len(s["heroes"]))
             for h, (x, y) in zip(s["heroes"].values(), spots, strict=True):
-                h.update(x=x, y=y, alive=True, body=rng.randint(1, h["maxBody"]), effects=[])
+                h.update(x=x, y=y, alive=True, hp=rng.randint(1, h["maxHp"]), effects=[])
             s.update(phase="zargon", active=None, turn=None, zargonDone=False, pending=[], requests=[], dying=[])
             out = tactics.play_turn(s, q, FX, favour=rng.choice([None, *s["heroes"]]))
             q["monsters"] = out.get("questMonsters", q["monsters"])
@@ -259,14 +269,14 @@ def test_the_last_hero_ends_the_turn_and_the_monsters_play(tmp_path, rig):
     asyncio.run(go())
 
 
-def test_it_stops_for_the_defense_rolls_and_plays_once(tmp_path, rig):
-    rig(faces=("skull",))
+def test_it_plays_once_and_advances_to_round_two(tmp_path, rig):
+    rig(reds=(15, 3, 3))
     async def go():
         store, auto = await table(tmp_path, orc("or1", 3, 15))
         await actions.act(store, "end_turn", {})
         await settled(auto)
         s = store.get("game/state").data
-        assert s["phase"] == "zargon" and s["zargonDone"] and len(s["pending"]) == 1
+        assert s["phase"] == "heroes" and s["round"] == 2 and not s.get("pending")
         rev = s["rev"]
         auto.check()                                         # nothing is due: no second turn
         await settled(auto)
@@ -363,6 +373,6 @@ def test_a_quest_that_is_over_is_not_played():
     s = zturn(orc("or1", 0, 5))
     s["autoZargon"] = True
     for h in s["heroes"].values():
-        h.update(alive=False, body=0)
+        h.update(alive=False, hp=0)
     after_change(s, QUEST, FX)
     assert next_step(s)["auto"] == "end_quest" and not plays_alone(s)

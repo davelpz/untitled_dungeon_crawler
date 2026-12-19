@@ -17,7 +17,7 @@ Q1 = json.loads((ROOT / "data" / "quests" / "base" / "quest1.json").read_text(en
 FX = {"id": "s1", "ts": 0}
 
 # Handled by act() itself, not apply_action: they do more than change game/state.
-STORE_ACTIONS = {"new_game", "buy", "equip", "rename_hero", "start_quest"}
+STORE_ACTIONS = {"new_game", "buy", "equip", "rename_hero", "start_quest", "set_spell_schools"}
 
 
 def test_every_action_has_a_handler_except_the_ones_act_runs():

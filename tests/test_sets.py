@@ -40,10 +40,10 @@ def test_the_base_game_is_a_set_with_its_quest_book_in_data_quests_base():
 
 def test_cards_in_play_follow_the_sets():
     broadsword = cards.find("Broadsword", "armory")
-    bandolier = next(c for c in cards.all_cards()["armory"] if c["year"] == 2022)
     assert cards.in_play(broadsword) and cards.in_play(broadsword, ["base"])
     assert not cards.in_play(broadsword, [])
-    assert not cards.in_play(bandolier) and sets.set_of_card(bandolier) is None   # expansion cards: no set yet
+    future_card = {"name": "Future Card", "year": 2022}
+    assert not cards.in_play(future_card) and sets.set_of_card(future_card) is None
 
 
 def test_the_board_gets_the_card_pictures_of_the_campaigns_sets():
@@ -86,9 +86,9 @@ def test_a_quest_comes_from_the_campaigns_quest_book():
 def test_the_armory_sells_only_the_campaigns_sets():
     c = camp.new_campaign()
     c["heroes"]["barbarian"]["gold"] = 500
-    camp.buy(c, "barbarian", "Helmet")
+    camp.buy(c, "barbarian", "Buckler")
     with pytest.raises(Illegal, match="armory has no"):
-        camp.buy(c, "barbarian", "Bandolier")                              # a 2022 card: in no set yet
+        camp.buy(c, "barbarian", "Bandolier")                              # not in GDD base armory
 
 
 def test_the_new_campaign_screen_is_offered_what_the_server_accepts():
@@ -99,8 +99,8 @@ def test_the_new_campaign_screen_is_offered_what_the_server_accepts():
     assert opts["books"][0]["quests"] >= 7
     base = opts["heroSets"][0]
     assert base["id"] == "base" and [h["id"] for h in base["heroes"]] == ["barbarian", "dwarf", "elf", "wizard"]
-    assert base["heroes"][0] == {"id": "barbarian", "label": "Barbarian", "role": "Mighty Warrior",
-                                 "body": 8, "mind": 2, "attack": 3, "defend": 2}
+    assert base["heroes"][0] == {"id": "barbarian", "label": "Barbarian", "role": "Heavy Brawler",
+                                 "hp": 14, "movement": 6, "accuracy": 2, "power": 2, "evasion": 10, "armor": 0}
     assert opts["party"] == {"min": 1, "max": 4}
     d = opts["default"]
     assert camp.party_refusal(d["questBook"], d["heroSets"], d["party"]) is None

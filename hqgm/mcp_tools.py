@@ -35,9 +35,9 @@ from .store import DocStore, VersionConflict, deep_merge
 # purpose: the procedures live in one place, docs/ZARGON_PROJECT_INSTRUCTIONS.md (pasted into the claude.ai
 # Project), and each tool's own description says how to call it. tests/test_mcp.py checks that the project
 # instructions name every tool and no tool that is gone (issue #78).
-INSTRUCTIONS = """You are Zargon, the game master for a HeroQuest (2021) table running on this local server. The players
-play on a web board served by the same process: the server checks their moves and rolls their dice. These tools
-let you run everything else.
+INSTRUCTIONS = """You are Zargon, the game master for a tabletop dungeon crawler (Untitled Dungeon Crawler v1.4)
+running on this local server. The players play on a web board served by the same process: the server checks their
+moves and rolls their dice (1d20 + Accuracy vs. Evasion, Xd6 - Armor). These tools let you run everything else.
 
 - "go" (ZT and resolve mean the same): call get_situation, then do what its "next" says: resolve, zargon_turn,
   end_quest (with next.outcome and your epilogue), or wait (say why in one line).
@@ -46,8 +46,7 @@ let you run everything else.
 - Never reveal unrevealed parts of the quest map, the quest notes or the treasure deck.
 
 The full procedures (turns, requests, spells, the campaign, quest events, traps) are in the claude.ai Project
-instructions (docs/ZARGON_PROJECT_INSTRUCTIONS.md in the repo) and heroquest-gm-reference.md. Each tool's
-description says how to call it.
+instructions (docs/ZARGON_PROJECT_INSTRUCTIONS.md in the repo). Each tool's description says how to call it.
 """
 
 
@@ -149,13 +148,18 @@ def build_mcp(store: DocStore, cards_path: Path) -> MCPServer:
         return {"docs": [{"path": p, "version": v} for p, v in store.versions().items()]}
 
     @mcp.tool()
-    def roll_dice(combat: int = 0, red: int = 0) -> dict[str, Any]:
-        """Roll dice on the server. combat = number of combat dice (3 skulls, 2 white shields, 1 black shield
-        per die), red = number of red d6. Returns the faces plus skull/white/black counts and the red total.
+    def roll_dice(d20: int = 0, d6: int = 0, combat: int = 0, red: int = 0) -> dict[str, Any]:
+        """Roll dice on the server. d20 = number of 20-sided hit dice, d6 = number of 6-sided damage/check dice.
+        Legacy combat/red parameters are also accepted for backward compatibility.
         """
-        faces = dice.roll_combat(combat)
-        reds = dice.roll_red(red)
-        return {"combat": faces, **dice.tally(faces), "red": reds, "redTotal": sum(reds)}
+        d20s = [dice.roll_d20() for _ in range(max(0, d20))]
+        d6s = dice.roll_d6(max(0, d6))
+        faces = dice.roll_combat(combat) if combat else []
+        reds = dice.roll_red(red) if red else []
+        out: dict[str, Any] = {"d20": d20s, "d6": d6s, "d6Total": sum(d6s)}
+        if combat or red or (not d20 and not d6):
+            out.update({"combat": faces, **dice.tally(faces), "red": reds, "redTotal": sum(reds)})
+        return out
 
     @mcp.tool()
     async def open_door(key: str) -> dict[str, Any]:
@@ -184,9 +188,9 @@ def build_mcp(store: DocStore, cards_path: Path) -> MCPServer:
         request), "zargon_turn" (Zargon's phase, monsters not moved yet), "end_quest" (won or lost, with
         "outcome": the quest file's goal is done and every hero is home, or every hero fell) or "wait", "why": a
         few words for the players}. Also a compact picture of the game: round, phase, each hero
-        (position, Body, buffs, items), each monster on the board (stats, and which heroes it can attack this
-        turn, from which square, in how many steps), defenses waiting, open requests (with the quest note in
-        the searcher's room, private to you). ``summary`` is the same as plain text.
+        (position, HP, Evasion, Armor, buffs, items), each monster on the board (stats, stagger/chill status,
+        and which heroes it can attack this turn, from which square, in how many steps), open requests (with the
+        quest note in the searcher's room, private to you). ``summary`` is the same as plain text.
         """
         return await zg.get_situation(store)
 
@@ -200,21 +204,16 @@ def build_mcp(store: DocStore, cards_path: Path) -> MCPServer:
     @mcp.tool()
     async def zargon_turn(actions: list[dict[str, Any]], narration: str = "",
                           expect_rev: int | None = None) -> dict[str, Any]:
-        """Play Zargon's whole turn in one call. ``actions`` in the order the monsters move, for example
-        [{"monster": "or2", "to": [8, 9], "attack": "elf"}, {"monster": "go1", "to": [3, 4]}].
-        "to" is optional (stay put), "attack" is optional (a hero id next to the monster after its move).
-        A spellcaster may "cast" instead of attacking: {"monster": "dw1", "to": [5, 5], "cast": {"spell":
-        "Fear", "target": "elf"}} (move, then cast).
+        """Play Zargon's whole turn in one call. Each monster has 2 Actions (max 1 Attack per turn; staggered
+        monsters have 1 Action): Move+Attack ({"monster": "or2", "to": [8, 9], "attack": "elf"}), Attack+Move
+        ({"monster": "or2", "attack": "elf", "afterTo": [6, 9]}), double-Move ({"monster": "go1", "to": [x, y]}
+        up to 2x Movement), or Move+Cast ({"monster": "dw1", "to": [5, 5], "cast": {"spell": "Fear", "target": "elf"}}).
         Monsters you leave out do nothing. Later monsters move around the new positions of earlier ones.
 
-        The server checks every move (Move value, walls, closed doors, furniture, figures) and attack
-        (adjacent, no wall between), rolls the attacks, queues the defenses on the board with their
-        animations, writes your ``narration`` and the results to the log and marks the turn done. If any
+        The server checks every move and attack, resolves 1d20 + Accuracy vs. Evasion and Xd6 - Armor immediately
+        (defense is passive), writes your ``narration`` and the results to the log, and advances the round. If any
         action is illegal nothing is applied and the message says which one and why.
-        Returns each monster's result (roll, skulls) and the defenses the players must roll.
-        ``expect_rev``: optional, the ``rev`` from your last get_situation. The call is refused, with nothing
-        applied, if the game changed since: use it to call again after an error that says the call MAY have
-        been applied, so it never happens twice.
+        ``expect_rev``: optional, the ``rev`` from your last get_situation.
         """
         return await zg.zargon_turn(store, actions, narration, expect_rev)
 
@@ -234,15 +233,12 @@ def build_mcp(store: DocStore, cards_path: Path) -> MCPServer:
     @mcp.tool()
     async def gm_adjust(patch: dict[str, Any], reason: str, expect_rev: int | None = None) -> dict[str, Any]:
         """Apply a ruling the other tools do not cover, with a reason the players see in the log.
-        patch keys: "heroes" {id: {x, y, body, maxBody, mind, maxMind, attack, defend, gold, alive,
-        bonusAttack, rockSkin, weapon, armor}}, "monsters" {id: {x, y, body, attack, defend, move, mind,
-        name, skipRound} or {"__delete__": true}}, and top-level won, items, itemsUsed, spellsUsed,
-        notesTaken, requests, doors. Body 0 fells a hero (above 0 revives); a monster at 0 Body is removed.
-        Use null to clear a field (for example "bonusAttack": null); position, Body, Mind, attack, defend,
-        move and alive cannot be cleared. Numbers are whole numbers (maxBody at least 1).
-        ``expect_rev``: optional, the ``rev`` from your last get_situation. The call is refused, with nothing
-        applied, if the game changed since: use it to call again after an error that says the call MAY have
-        been applied, so it never happens twice.
+        patch keys: "heroes" {id: {x, y, hp, maxHp, movement, accuracy, power, evasion, armor, gold, alive,
+        slots, talismanMode, spellSchools}}, "monsters" {id: {x, y, hp, maxHp, movement, accuracy, power,
+        evasion, armor, name, skipRound, actionsPenalty, movePenalty} or {"__delete__": true}}, and top-level
+        won, items, itemsUsed, notesTaken, requests, doors. HP 0 fells a hero (above 0 revives); a monster at
+        0 HP is removed. Use null to clear an optional field.
+        ``expect_rev``: optional, the ``rev`` from your last get_situation.
         """
         return await zg.gm_adjust(store, patch, reason, expect_rev)
 
@@ -357,7 +353,7 @@ def build_mcp(store: DocStore, cards_path: Path) -> MCPServer:
 
     @mcp.tool()
     def lookup_card(name: str) -> dict[str, Any]:
-        """Find card text by name in every deck (treasure, spells, dreadSpells, armory, artifacts).
+        """Find card text by name in every deck (treasure, spells, abilities, dreadSpells, armory, artifacts).
         Matching ignores case. Returns every match with its deck.
         """
         key = name.lower().strip()

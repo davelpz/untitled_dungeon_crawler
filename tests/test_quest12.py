@@ -39,17 +39,17 @@ def test_quest_12_is_valid():
     assert Q12["traps"][0] == {"x": 0, "y": 0, "kind": "block", "auto": True}
     assert Q12["questItems"] == {"Star of the West": {}} and Q12["wandering"] == "skeleton"
     wl = Q12["notes"]["D"]["do"][0]["monster"]
-    assert (wl["move"], wl["attack"], wl["harmedOnlyBy"]) == (1, 2, "Spirit Blade")
+    assert (wl["movement"], wl["power"], wl["harmedOnlyBy"]) == (1, 3, "Spirit Blade")
 
 
 # ----- note C: the block that drops behind the heroes -----
 
 def test_the_block_is_not_sprung_by_a_hero_stepping_onto_it(rig):
     s = turn_of(new_game(Q12), "barbarian", 0, 1)
-    body = s["heroes"]["barbarian"]["body"]
+    hp = s["heroes"]["barbarian"]["hp"]
     rig()
     apply_action(s, Q12, "step", {"to": [0, 0]}, FX)
-    assert s["heroes"]["barbarian"]["body"] == body and s["turn"]["moveLeft"] == 5     # no roll, he walks on
+    assert s["heroes"]["barbarian"]["hp"] == hp and s["turn"]["moveLeft"] == 5     # no roll, he walks on
     assert "0,0" not in (s.get("traps") or {}) and s["trapWatch"] == {"0,0": ["barbarian"]}
 
 

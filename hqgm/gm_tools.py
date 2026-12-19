@@ -227,7 +227,7 @@ def close_quest(d: Draft, outcome: str, reward_each: int = 0, give: dict[str, st
     camp.to_armory(d.state, d.quest, campaign)
     for line in summary["rewards"]:
         log(d.state, line, True)
-    log(d.state, f"Quest {d.quest['id']} is over ({outcome}). Body, Mind and spells are restored. The armory is open.", True)
+    log(d.state, f"Quest {d.quest['id']} is over ({outcome}). HP and cooldowns are restored. The armory is open.", True)
     d.state["note"] = camp.ending_note(d.quest, outcome, summary, epilogue, f"end{d.quest['id']}-{d.rev}", d.fx["ts"], d.state)
     d.write("campaign", campaign, "set")
     return {**summary, "lostArtifacts": campaign.get("lostArtifacts", [])}
