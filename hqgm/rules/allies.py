@@ -1,26 +1,24 @@
-"""Allies: figures on the heroes' side that are not heroes (Quest 2's Sir Ragnar). Playtest, 28 Nov 2026.
+"""Allies: figures on the heroes' side that are not heroes (Quest 2's Sir Ragnar).
 
 What it owns:
-* ``game/state.allies`` = {id: {"id", "name", "x", "y", "body", "maxBody", "defend", "moveDice", "escort",
-  "alive", "safe"?}}. ``escort`` is the hero who moves the ally (the one who opened Sir Ragnar's cell);
-  ``safe`` is set once the ally stands on the stairway.
+* ``game/state.allies`` = {id: {"id", "name", "x", "y", "hp", "maxHp", "movement", "evasion", "armor",
+  "escort", "alive", "safe"?}}. ``escort`` is the hero who moves the ally (the one who opened Sir Ragnar's
+  cell); ``safe`` is set once the ally stands on the stairway.
 * :func:`add_ally`: put an ally on the board, from a quest event note's ``ally`` (Quest 2's X).
-* :func:`roll`, :func:`step`: the escort, after their own turn, rolls the ally's movement (Sir Ragnar:
-  1 red die) and moves him square by square. Once the escort has rolled for the ally their own turn is over:
-  only the ally's move and End turn are left (intents._active_hero enforces it with ``turn.allyRoll``).
+* :func:`roll`, :func:`step`: the escort, after their own turn, activates the ally's fixed movement
+  (Sir Ragnar: 4 squares) and moves him square by square. Once the escort starts moving the ally their own
+  turn is over: only the ally's move and End turn are left (intents._active_hero enforces it with
+  ``turn.allyRoll``).
 * Where allies stand (living allies block monsters like heroes do) is in :mod:`hqgm.rules.figures`
   (``living_allies``, ``ally_squares``, ``ally_at``), shared with every other figure.
-* :func:`target`: an ally as the target of a monster attack (zargon_turn). The defense roll is in combat.defend.
+* :func:`target`: an ally as the target of a monster attack (zargon_turn). Defense is passive
+  (``evasion`` + ``armor``) in :func:`hqgm.rules.combat.resolve_monster_attack`.
 
-Quest 2's rules (Quest Book p.7, quest note X): Sir Ragnar may not attack, rolls 2 Defend dice and has 2 Body
-Points. He must reach the stairs alive for the reward.
+Quest 2 (Blade & Sorcery v1.4): Sir Ragnar may not attack, has 6 HP, 4 Movement, 10 Evasion, and 1 Armor.
+He must reach the stairs alive for the reward.
 
-Dave's rulings (28 Nov 2026): when the escort falls, Zargon picks a new one (gm_adjust, or the players ask
-Claude). Hidden traps spring under an ally as under a hero (:func:`_spring`, on top of
-:func:`hqgm.rules.traps.spring_square`): a pit costs 1 Body and ends
-his move; a spear rolls 1 die, a skull costs 1 Body and ends his move, and the spear is spent either way; a
-falling block rolls 3 dice and he must step off the rubble (1 square) before the escort ends the turn. An
-ally never steps onto a known trap on purpose.
+Hidden traps spring under an ally as under a hero (:func:`_spring`, on top of
+:func:`hqgm.rules.traps.spring_square`). An ally never steps onto a known trap on purpose.
 
 What it does not own: allies are not hero spell or potion targets.
 """
@@ -29,7 +27,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from .. import dice
 from ..board import cell_key
 from . import Illegal
 from .figures import The, ally_at, check_step, free_neighbours, hero_at, known_traps, on_stairs, the
@@ -43,19 +40,26 @@ def allies(state: GameState) -> dict[str, Ally]:
 
 
 def add_ally(state: GameState, spec: dict[str, Any], escort: str | None) -> Ally:
-    """Put the ally from a quest note on the board. ``escort``: the hero who moves them (None: Zargon picks)."""
+    """Put the ally from a quest note on the board. ``escort``: the hero who moves them (None: Malakor picks)."""
     aid = spec["id"]
-    dice_n = int(str(spec.get("move") or "1").split()[0]) if str(spec.get("move") or "1")[0].isdigit() else 1
-    a: Ally = {"id": aid, "name": spec.get("name") or aid, "x": int(spec["x"]), "y": int(spec["y"]),
-         "body": int(spec.get("body", 2)), "maxBody": int(spec.get("maxBody", spec.get("body", 2))),
-         "defend": int(spec.get("defend", 2)), "moveDice": dice_n, "escort": escort, "alive": True}
+    hp = int(spec.get("hp", spec.get("body", 6)))
+    max_hp = int(spec.get("maxHp", spec.get("maxBody", hp)))
+    movement = int(spec.get("movement", 4))
+    evasion = int(spec.get("evasion", 10))
+    armor = int(spec.get("armor", 1))
+    a: Ally = {
+        "id": aid, "name": spec.get("name") or aid, "x": int(spec["x"]), "y": int(spec["y"]),
+        "hp": hp, "maxHp": max_hp, "movement": movement, "evasion": evasion, "armor": armor,
+        "escort": escort, "alive": True,
+    }
     if spec.get("color"):
         a["color"] = str(spec["color"])            # the board token (issue #6: from the quest, not board.js)
     if spec.get("init"):
         a["init"] = str(spec["init"])
     state.setdefault("allies", {})[aid] = a
     who = f" {The(escort, state)} escorts him." if escort else ""
-    log(state, f"{a['name']} joins the heroes (Body {a['body']}, Defend {a['defend']}, cannot attack).{who}", True)
+    log(state, f"{a['name']} joins the heroes (HP {a['hp']}, Move {a['movement']}, Evasion {a['evasion']}, "
+               f"Armor {a['armor']}, cannot attack).{who}", True)
     return a
 
 
@@ -83,17 +87,16 @@ def _escorted(state: GameState, aid: str, hero: str | None) -> tuple[str, Ally]:
 
 
 def roll(state: GameState, aid: str, hero: str | None = None) -> list[int]:
-    """The escort rolls the ally's movement. This ends the escort's own turn (they move him after it)."""
+    """The escort starts the ally's fixed movement (v1.4). This ends the escort's own turn."""
     hid, a = _escorted(state, aid, hero)
     turn = state["turn"]
     if turn.get("allyRoll") is not None:
-        raise Illegal(f"You have already rolled for {a['name']} this turn.")
-    reds = dice.roll_red(a.get("moveDice", 1))
-    turn["allyRoll"] = turn["allyLeft"] = sum(reds)
+        raise Illegal(f"You have already moved {a['name']} this turn.")
+    mv = int(a.get("movement") or 4)
+    turn["allyRoll"] = turn["allyLeft"] = mv
     turn["moveLeft"] = 0                     # the escort's own turn is over
-    state["dice"] = {"label": f"{a['name']} moves", "red": reds, "hero": hid}
-    log(state, f"{The(hid, state)} rolls {dice.format_roll(reds)} to move {a['name']}.")
-    return reds
+    log(state, f"{The(hid, state)} guides {a['name']} ({mv} sq).")
+    return [mv]
 
 
 def step(state: GameState, quest: Quest, aid: str, to: list[int] | tuple[int, int],
@@ -131,10 +134,14 @@ def step(state: GameState, quest: Quest, aid: str, to: list[int] | tuple[int, in
 
 
 def _damage(state: GameState, a: Ally, n: int, src: str) -> int:
-    a["body"] = max(0, a["body"] - n)
+    cur = int(a["hp"]) if "hp" in a else int(a.get("body") or 0)
+    left = max(0, cur - n)
+    a["hp"] = left
+    if "body" in a:
+        a["body"] = left
     if n:
-        log(state, f"{src}: {a['name']} loses {n} Body ({a['body']} left).", True)
-    if a["body"] <= 0:
+        log(state, f"{src}: {a['name']} loses {n} HP ({left} left).", True)
+    if left <= 0:
         fall(state, a)
     return n
 
@@ -181,8 +188,14 @@ def summary_lines(state: GameState) -> list[str]:
     for a in allies(state).values():
         esc = a.get("escort")
         alive_esc = esc and state["heroes"].get(esc, {}).get("alive")
-        out.append(f"Ally {a['name']} ({a['id']}) at {a['x']},{a['y']}: Body {a['body']}/{a['maxBody']}, Defend "
-                   f"{a['defend']}" + ("" if a.get("alive", True) else " (FALLEN: no reward)")
+        hp = int(a["hp"]) if "hp" in a else int(a.get("body") or 0)
+        max_hp = int(a["maxHp"]) if "maxHp" in a else int(a.get("maxBody") or hp)
+        mv = int(a.get("movement") or 4)
+        eva = int(a.get("evasion") or 10)
+        arm = int(a["armor"]) if "armor" in a else 1
+        out.append(f"Ally {a['name']} ({a['id']}) at {a['x']},{a['y']}: HP {hp}/{max_hp}, Move {mv}, "
+                   f"Evasion {eva}, Armor {arm}"
+                   + ("" if a.get("alive", True) else " (FALLEN: no reward)")
                    + (" ON THE STAIRWAY" if a.get("safe") else "")
                    + (f", escorted by {the(esc, state)}" if alive_esc else
                       ". NO LIVING ESCORT: set one with gm_adjust {\"allies\": {\"" + a["id"] + "\": {\"escort\": hero}}}"))

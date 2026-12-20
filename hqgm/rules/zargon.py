@@ -588,7 +588,10 @@ MONSTER_FIELDS = {
 }
 TOP_FIELDS = {"won", "items", "itemsUsed", "spellsUsed", "notesTaken", "requests", "doors", "trapsDisarmed",
               "traps", "trapsGone"}
-ALLY_FIELDS = {"x": int, "y": int, "hp": int, "body": int, "alive": bool, "escort": str, "safe": bool}
+ALLY_FIELDS = {
+    "x": int, "y": int, "hp": int, "body": int, "movement": int,
+    "evasion": int, "armor": int, "alive": bool, "escort": str, "safe": bool,
+}
 REQUIRED_FIELDS = {"x", "y", "hp", "maxHp", "movement", "accuracy", "power", "evasion", "armor", "alive"}
 LEAST = {
     "maxHp": 1, "maxBody": 1, "movement": 1, "power": 1, "evasion": 1, "armor": 0, "gold": 0,
@@ -682,8 +685,18 @@ def _adjust_allies(state: GameState, quest: Quest, patch: dict[str, Any]) -> lis
         if "x" in fields or "y" in fields:
             _check_square(state, quest, fields.get("x", a["x"]), fields.get("y", a["y"]), f"ally {aid}")
         _apply_fields(a, fields)                # null removes a field, as for heroes (was stored as None)
-        if "body" in fields:
-            a["body"] = max(0, min(a["maxBody"], a["body"]))
+        if "hp" in fields:
+            top = int(a["maxHp"]) if "maxHp" in a else int(a.get("maxBody") or a["hp"])
+            a["hp"] = max(0, min(top, a["hp"]))
+            if "body" in a:
+                a["body"] = a["hp"]
+            if "alive" not in fields:
+                a["alive"] = a["hp"] > 0
+        elif "body" in fields:
+            top = int(a["maxBody"]) if "maxBody" in a else int(a.get("maxHp") or a["body"])
+            a["body"] = max(0, min(top, a["body"]))
+            if "hp" in a:
+                a["hp"] = a["body"]
             if "alive" not in fields:
                 a["alive"] = a["body"] > 0
         changed.append(f"{aid}: {fields}")

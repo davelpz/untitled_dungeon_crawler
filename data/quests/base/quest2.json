@@ -644,9 +644,10 @@
       "name": "Sir Ragnar",
       "x": 5,
       "y": 11,
-      "body": 2,
-      "defend": 2,
-      "move": "1 red die",
+      "hp": 6,
+      "evasion": 10,
+      "armor": 1,
+      "movement": 4,
       "color": "#8a6d1f",
       "init": "R"
      }

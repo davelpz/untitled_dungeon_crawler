@@ -36,11 +36,11 @@ def _tool_names() -> set[str]:
 
 
 def test_the_project_instructions_name_every_tool_and_no_other():
-    """docs/ZARGON_PROJECT_INSTRUCTIONS.md is the one place Claude learns the procedures (issue #78). Every MCP
+    """docs/MALAKOR_PROJECT_INSTRUCTIONS.md is the one place Claude learns the procedures (issue #78). Every MCP
     tool is in it as `name(`, and every `name(` in it is a tool, so a removed or renamed tool cannot linger
     there. When this fails, fix the doc and remind Dave to paste it into the claude.ai Project again."""
     tools = _tool_names()
-    doc = (ROOT / "docs/ZARGON_PROJECT_INSTRUCTIONS.md").read_text(encoding="utf-8")
+    doc = (ROOT / "docs/MALAKOR_PROJECT_INSTRUCTIONS.md").read_text(encoding="utf-8")
     named = set(re.findall(r"`([a-z_]+)\(", doc))
     assert tools - named == set(), "tools missing from the project instructions"
     assert named - tools == set(), "the project instructions name tools that do not exist"
@@ -49,7 +49,7 @@ def test_the_project_instructions_name_every_tool_and_no_other():
 def test_the_mcp_instructions_stay_short_and_name_only_real_tools():
     """INSTRUCTIONS (every MCP client) is a pointer to the project instructions, not a second copy of them."""
     assert len(INSTRUCTIONS.splitlines()) <= 16
-    assert "ZARGON_PROJECT_INSTRUCTIONS.md" in INSTRUCTIONS and "get_situation" in INSTRUCTIONS
+    assert "MALAKOR_PROJECT_INSTRUCTIONS.md" in INSTRUCTIONS and "get_situation" in INSTRUCTIONS
     snake = set(re.findall(r"\b[a-z]+(?:_[a-z]+)+\b", INSTRUCTIONS))
     assert snake <= _tool_names()
 

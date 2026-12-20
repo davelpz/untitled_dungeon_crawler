@@ -1,4 +1,4 @@
-"""Start the HeroQuest table:  python -m hqgm  [--port 8765] [--open] [--save FILE]
+"""Start the Blade & Sorcery table:  python -m hqgm  [--port 8765] [--open] [--save FILE]
 
 Saves: without ``--save`` the campaigns are kept side by side in saves/campaigns/ (hqgm.slots, issue #66) and the
 one played last opens. The first start moves an old saves/session.json and saves/history/ into a slot.

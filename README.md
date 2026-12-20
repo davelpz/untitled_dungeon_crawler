@@ -69,7 +69,7 @@ Without these steps the board uses the browser's own voice. To try other voices 
 2. Start the game server, then fully quit Claude Desktop (tray > Quit) and reopen it. If Desktop starts while
    the game server is down, the relay reports no tools until Desktop is restarted. The tools show under the
    **+** menu in a chat, not in Settings.
-3. Paste `docs/ZARGON_PROJECT_INSTRUCTIONS.md` into the Claude project's instructions. Paste it again
+3. Paste `docs/MALAKOR_PROJECT_INSTRUCTIONS.md` into the Claude project's instructions. Paste it again
    whenever that file changes.
 
 `config/claude_desktop_config.example.json` (`npx mcp-remote`) is the alternative for Macs or other PCs

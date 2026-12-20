@@ -5,6 +5,7 @@ import { renderBoard, renderDice, renderSide } from "./view.js";
 import { checkNote, checkReveal, closeCard, closeNote, onDeck } from "./cards.js";
 import { checkSpeech, combatLine, say } from "./voice.js";
 import { closeHero, openHeroId } from "./hero.js";
+import { closeMonster, openMonsterKey } from "./monsters.js";
 import { armoryOpen, loadArmoryCards, renderArmory } from "./armory.js";
 import { closeSpells, spellPick } from "./spells.js";
 import { checkFx, checkHeroFx, fxBusy, fxQ, maybeResume, toast } from "./fx.js";
@@ -31,7 +32,7 @@ document.addEventListener("keydown", e => {
   if (ui.title) { titleEscape(); return; }
   if (phonesOpen()) { closePhones(); return; }
   if (!$("qnote").hidden) closeNote(); else if (!$("cardView").hidden) closeCard(); else if (!$("askModal").hidden) closeAsk(); else if (!$("endModal").hidden) closeEnding();
-  else if (spellPick) closeSpells(); else if (openHeroId) closeHero();
+  else if (spellPick) closeSpells(); else if (openMonsterKey) closeMonster(); else if (openHeroId) closeHero();
 });
 
 function render() {

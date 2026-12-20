@@ -121,6 +121,9 @@ class Ally(TypedDict, total=False):
     y: int
     hp: int
     maxHp: int
+    movement: int
+    evasion: int
+    armor: int
     body: int
     maxBody: int
     defend: int

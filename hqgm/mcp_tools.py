@@ -5,7 +5,7 @@ over hqgm.gm_tools and hqgm.actions: the server enforces the rules and rolls eve
 list_docs stay for the rare repair no checked tool covers; a game/state merge still goes the one write path
 (hqgm.changes). The artifact-era deck tools draw_treasure and reset_deck are gone (issue #124): a search draws and
 applies its card in one change (resolve_request), and load_quest shuffles the deck a quest starts with.
-See docs/DESIGN.md section 6 for the tools, and docs/ZARGON_PROJECT_INSTRUCTIONS.md for how Claude is told to use
+See docs/DESIGN.md section 6 for the tools, and docs/MALAKOR_PROJECT_INSTRUCTIONS.md for how Claude is told to use
 them.
 
 The tools are served over Streamable HTTP at http://127.0.0.1:8765/mcp by hqgm.server.
@@ -32,7 +32,7 @@ from .rules import Illegal
 from .store import DocStore, VersionConflict, deep_merge
 
 # What every MCP client is told when it connects (the relay passes the same text on). Kept to a few lines on
-# purpose: the procedures live in one place, docs/ZARGON_PROJECT_INSTRUCTIONS.md (pasted into the claude.ai
+# purpose: the procedures live in one place, docs/MALAKOR_PROJECT_INSTRUCTIONS.md (pasted into the claude.ai
 # Project), and each tool's own description says how to call it. tests/test_mcp.py checks that the project
 # instructions name every tool and no tool that is gone (issue #78).
 INSTRUCTIONS = """You are Malakor, the game master for Blade & Sorcery (v1.4)
@@ -46,7 +46,7 @@ moves and rolls their dice (1d20 + Accuracy vs. Evasion, Xd6 - Armor). These too
 - Never reveal unrevealed parts of the quest map, the quest notes or the treasure deck.
 
 The full procedures (turns, requests, spells, the campaign, quest events, traps) are in the claude.ai Project
-instructions (docs/ZARGON_PROJECT_INSTRUCTIONS.md in the repo). Each tool's description says how to call it.
+instructions (docs/MALAKOR_PROJECT_INSTRUCTIONS.md in the repo). Each tool's description says how to call it.
 """
 
 

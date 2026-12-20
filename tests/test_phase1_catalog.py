@@ -117,6 +117,6 @@ def test_all_14_quests_validate_and_reveal_gdd_monsters():
     reveal.add_monster(state, tomb_guardian)
     reveal.add_monster(state, verag)
     assert state["monsters"]["mu1"]["hp"] == 10
-    assert state["monsters"]["mu1"]["power"] == 4  # boss override
+    assert state["monsters"]["mu1"]["power"] == 3  # boss override
     assert state["monsters"]["ga1"]["hp"] == 14
     assert state["monsters"]["ga1"]["armor"] == 3

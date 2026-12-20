@@ -16,7 +16,7 @@
 import { start, stop } from "./stage.js";
 import { coverBoard } from "../board/view3d.js";
 
-const TITLE_STYLES = [["hall", "The Hall"], ["gaze", "Zargon's Gaze"], ["plain", "Plain (no 3D)"]];
+const TITLE_STYLES = [["hall", "The Hall"], ["gaze", "Malakor's Gaze"], ["plain", "Plain (no 3D)"]];
 const KEY = "hq.titleStyle";
 const store = {
   get: () => { try { return localStorage.getItem(KEY); } catch (e) { return null; } },

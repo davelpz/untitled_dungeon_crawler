@@ -1,17 +1,20 @@
-# CLAUDE.md: working in hq_gamemaster
+# CLAUDE.md: working in Blade & Sorcery (`untitled_dungeon_crawler`)
 
-You are building a local HeroQuest table: a Python server (board + game store + MCP tools) that lets
-Claude act as the game master. Read these first, in order:
+You are building **Blade & Sorcery** (forked from `hq_gamemaster`): a local dungeon-crawler tabletop server
+(board + game store + MCP tools) where Claude acts as **Malakor** (the Game Master) and **Vaelen** narrates
+quests. The Python package remains `hqgm` and internal store/MCP names (`zargon/questN`, `zargon/deck`,
+`zargon_turn`, `phase: "zargon"`, `zargonDone`, `autoZargon`) stay intact for compatibility with existing
+saves and tools. Read these first, in order:
 
-1. `docs/REQUIREMENTS.md`
-2. `docs/DESIGN.md`
-3. `docs/MILESTONES.md` (M1 is done; start at the first milestone not marked DONE)
-4. `docs/reference/heroquest-gm-reference.md` (the artifact-era schema and GM procedures; the data model
-   still follows it)
-5. `docs/reference/questbook.md` when working on a quest: the text of all 14 quests (parchment, notes,
-   special monsters, wandering monster) transcribed from the Quest Book, with the PDF page of each map. Use it
-   instead of re-reading the PDF; the maps are transcribed into `data/quests/base/questN.json` one quest at a time (an expansion's quest book
-   gets its own folder; `data/sets.json` lists the game sets).
+1. `docs/GDD.md` (the authoritative Blade & Sorcery v1.4 ruleset: 2 Actions, fixed Movement, d20+d6 combat,
+   passive Evasion/Armor defense, 4 Active Equipment Slots + Backpack, cooldown spells, Hero Abilities)
+2. `docs/REQUIREMENTS.md`
+3. `docs/DESIGN.md`
+4. `docs/MILESTONES.md`
+5. `docs/reference/gm-reference.md` (the schema and GM procedures reference)
+6. `docs/reference/questbook.md` when working on a quest: the text of all 14 quests (parchment, notes,
+   special monsters, wandering monster), mapped into `data/quests/base/questN.json` (an expansion's quest
+   book gets its own folder; `data/sets.json` lists the game sets).
 
 ## Run
 
@@ -38,7 +41,7 @@ For live MCP testing from Claude Code: `claude mcp add --transport http heroques
 
 ## Git and GitHub
 
-The repo is on GitHub (private): https://github.com/davelpz/hq_gamemaster, default branch `main`.
+The repo is on GitHub (private): https://github.com/davelpz/untitled_dungeon_crawler, default branch `main`.
 
 - Every change goes on a feature branch off an up-to-date `main` (`git checkout main; git pull; git checkout
   -b <topic>`, e.g. `refactor/figures-module`, `fix/spear-trap-reroll`). Never commit to `main` directly.
@@ -57,10 +60,8 @@ The board shows it with the git commit (the title screen, under the 2D sidebar),
 start, and Claude's `get_situation` returns it as `build`; "changed" in it means the server runs uncommitted
 code. `hqgm/version.py` builds that label.
 
-- The minor number follows the milestone in progress (0.7: M7); a milestone marked DONE starts the next one.
-- Bump the patch in the PR of a fix or feature Dave plays with (0.7.0 -> 0.7.1), not for docs or tests only.
-- After Dave merges a PR that bumped it: on an up-to-date `main`, tag the merge (`git tag v0.7.1; git push origin
-  v0.7.1`) and make a release (`gh release create v0.7.1 --generate-notes`), so each version lists its PRs.
+- The version follows semantic versioning (`0.5.0` as of the Blade & Sorcery v1.4 rebrand); bump the patch or minor version when Dave asks or for a release.
+- After a release bump on `main`, tag the merge (`git tag v0.5.0; git push origin v0.5.0`) and optionally make a release (`gh release create v0.5.0 --generate-notes`).
 
 ## Conventions
 
@@ -110,7 +111,7 @@ code. `hqgm/version.py` builds that label.
   API agent can call them too.
 - Card names in state are display names exactly as in `data/cards.json`; the board maps them to
   `web/cards/<deck>/<slug>-<year>.svg` itself.
-- Rules questions: Dave's rulebook and quest book win over general HeroQuest knowledge. If something is
+- Rules questions: `docs/GDD.md` (v1.4) and Dave's quest book win over legacy HeroQuest rules. If something is
   missing (card text, a stat), leave a TODO and ask Dave rather than inventing it.
 
 ## Adding a 3D model
@@ -147,6 +148,6 @@ The floor and wall textures are seamless square pictures in `web/models/textures
 ## Definition of done for a milestone
 
 Tests green (the full suite, browser tests included; CI green on the PR), `ruff check` and `mypy` clean,
-smoke test passes, the board still plays a full hero turn and a Zargon turn in both views (2D and 3D;
+smoke test passes, the board still plays a full hero turn and a Malakor turn in both views (2D and 3D;
 `tests/ui/` covers both), docs updated
-(MILESTONES.md status line, DESIGN.md if the design changed, ZARGON_PROJECT_INSTRUCTIONS.md if tools changed).
+(MILESTONES.md status line, DESIGN.md if the design changed, MALAKOR_PROJECT_INSTRUCTIONS.md if tools changed).

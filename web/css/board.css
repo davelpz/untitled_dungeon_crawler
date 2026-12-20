@@ -40,7 +40,8 @@ body.is3d .viewbar .v3 { display: flex; }
 .side > * { flex-shrink: 0; }
 .side .log { flex: 1 1 0; min-height: 90px; }
 /* The HUD wrappers (index.html) take no room of their own in the sidebar; the 3D HUD below places them. */
-.hud-top, .hud-bottom, .hud-rail, .hud-log { display: contents; }
+.hud-top, .hud-bottom, .hud-rail, .hud-monsters, .hud-log { display: contents; }
+.hud-monsters[hidden] { display: none; }
 .zcard, .log-toggle, .hero .pt, .hero .stats, .hero .nm, .actions .ic, .allycard { display: none; }
 body.is3d .actions .ic { display: block; }
 .side { background: var(--stone-2); border-left: 1px solid #3a3242; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; min-height: 0; overflow-y: auto; }
@@ -334,9 +335,9 @@ body.is3d .app { grid-template-columns: minmax(0, 1fr); }
 body.is3d .board-wrap { padding: 0; }
 body.is3d .view3d-box { inset: 0; border-radius: 0; }
 body.is3d .side { display: contents; }
-body.is3d .side > *, body.is3d .hud-top, body.is3d .hud-bottom, body.is3d .hud-rail, body.is3d .hud-log { position: fixed; z-index: 10; }
+body.is3d .side > *, body.is3d .hud-top, body.is3d .hud-bottom, body.is3d .hud-rail, body.is3d .hud-monsters, body.is3d .hud-log { position: fixed; z-index: 10; }
 /* parchment-and-iron plates: the HUD's one frame */
-body.is3d .banner, body.is3d .hero, body.is3d .zcard, body.is3d .actions, body.is3d .dice:not(.empty), body.is3d .hud-log, body.is3d .quest {
+body.is3d .banner, body.is3d .hero, body.is3d .zcard, body.is3d .mcard, body.is3d .actions, body.is3d .dice:not(.empty), body.is3d .hud-log, body.is3d .quest {
   background: linear-gradient(180deg, rgba(36,28,24,.92), rgba(18,14,14,.92));
   border: 1px solid #6b5432; box-shadow: 0 0 0 1px #000, inset 0 0 0 1px rgba(232,200,130,.12), 0 8px 24px rgba(0,0,0,.55);
 }
@@ -429,7 +430,56 @@ body.is3d .footer .status { text-shadow: 0 1px 3px #000; }
 @media (max-width: 1100px) {
   body.is3d .hud-top, body.is3d .hud-bottom { width: auto; max-width: calc(100vw - 170px); min-width: 0; left: 150px; transform: none; }
   body.is3d .hud-log { display: none; }
+  body.is3d .hud-monsters { bottom: 52px; }
 }
+
+/* Right-side monster rail (3D) and compact monster list (2D): grouped by type, named bosses separate. */
+.monsters { display: grid; gap: 6px; }
+.mcard { text-align: left; width: 100%; background: var(--stone-3); border: 1px solid #5a2a33; border-left: 3px solid #a83243; border-radius: 6px; padding: 6px 8px; display: grid; gap: 3px; cursor: pointer; color: inherit; font: inherit; }
+.mcard:hover { background: #302226; border-color: #c44a5a; }
+.mcard.boss { border-left-color: #d1a84c; }
+.mcard.selected { border-color: #e7c573; box-shadow: 0 0 0 1px rgba(231,197,115,.4); }
+.mcard .pt, .mcard .stats, .mcard .nm { display: none; }
+.mcard .top { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; color: #f4e6d0; }
+.mcard .mcount { font-size: 12px; color: #e7c573; font-weight: 700; }
+.mcard .mboss { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: #f2cf78; background: rgba(140,36,48,.55); border: 1px solid #a83243; border-radius: 4px; padding: 0 4px; margin-left: 4px; }
+.mcard .gauges { display: flex; gap: 8px; font-size: 12px; color: #d8ccb8; font-variant-numeric: tabular-nums; }
+.mcard .bottom { display: flex; justify-content: space-between; font-size: 12px; color: #bfb4a2; }
+.mcard .bottom .lbl { color: #8f8578; }
+.mcard .bottom .sep { margin: 0 4px; color: #5b505f; }
+.mcard .bottom .more { color: #d4b06a; }
+
+body.is3d .hud-monsters { --mpt-h: clamp(46px, calc((100vh - 300px) / 4 - 58px), 84px); right: 4px; top: 102px; bottom: 186px; width: 156px; padding: 4px 8px 4px 16px; pointer-events: none; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; scrollbar-width: thin; }
+body.is3d .hud-monsters[hidden] { display: none; }
+body.is3d .hud-monsters > * { pointer-events: auto; }
+body.is3d .monsters { display: flex; flex-direction: column; gap: 8px; }
+body.is3d .mcard { padding: 0; gap: 0; border-radius: 10px; border-left: 1px solid #8a3542; border-color: #8a3542; position: relative; display: block; transition: transform .2s, box-shadow .2s; }
+body.is3d .mcard:hover { background: linear-gradient(180deg, rgba(50,28,30,.95), rgba(24,14,16,.95)); transform: translateX(-3px); border-color: #c44a5a; }
+body.is3d .mcard.boss { border-color: #b88b3b; }
+body.is3d .mcard.selected { border-color: #e7c573; box-shadow: 0 0 0 1px #000, 0 0 0 2px #e7c573, 0 0 18px rgba(231,197,115,.5); transform: translateX(-5px); }
+body.is3d .mcard .top, body.is3d .mcard .bottom { display: none; }
+body.is3d .mcard .pt { display: block; height: var(--mpt-h); position: relative; border-radius: 9px 9px 0 0; background: radial-gradient(ellipse at 50% 35%, rgba(140,34,46,.6), #120b0c 76%); overflow: hidden; }
+body.is3d .mcard.boss .pt { background: radial-gradient(ellipse at 50% 35%, rgba(180,115,38,.6), #160c0c 76%); }
+body.is3d .mcard .pt img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; display: block; }
+body.is3d .mcard .pt .init { position: absolute; inset: 0; display: grid; place-items: center; font: 800 32px var(--f-display); color: rgba(255,220,210,.75); }
+body.is3d .mcard .m-badge { position: absolute; top: 4px; right: 5px; font: 800 11px var(--f-display); letter-spacing: .04em; color: #fff2d2; background: rgba(126,24,36,.92); border: 1px solid #d49b4b; border-radius: 99px; padding: 1px 6px; box-shadow: 0 2px 6px rgba(0,0,0,.6); }
+body.is3d .mcard .m-badge.boss { background: linear-gradient(180deg, #9a6c22, #5e3c0e); color: #fff4cf; font-size: 9.5px; letter-spacing: .08em; }
+body.is3d .mcard .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; padding: 4px 5px 4px; }
+body.is3d .mcard .nm { display: block; text-align: center; font: 800 11.5px var(--f-display); letter-spacing: .06em; color: #f3d7c6; padding: 3px 4px 4px; border-radius: 0 0 9px 9px; background: linear-gradient(90deg, transparent, rgba(138,30,44,.65), transparent); border-top: 1px solid #7a333e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.is3d .mcard.boss .nm { color: #f6e0a2; border-top-color: #8f6d34; }
+
+/* Monster inspect modal */
+.m-head-left { display: flex; align-items: center; gap: 12px; }
+.m-modal-pt { width: 56px; height: 56px; border-radius: 9px; overflow: hidden; border: 1px solid #8a3542; background: radial-gradient(ellipse at 50% 35%, rgba(140,34,46,.6), #120b0c 76%); flex: none; position: relative; }
+.m-modal-pt img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; display: block; }
+.m-modal-pt .init { position: absolute; inset: 0; display: grid; place-items: center; font: 800 22px var(--f-display); color: #f0d6c6; }
+.m-traits { margin: 4px 0 12px 18px; padding: 0; font-size: 13.5px; color: #e2d4be; display: grid; gap: 4px; }
+.m-list { display: grid; gap: 6px; margin-top: 6px; }
+.m-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 10px; border-radius: 7px; background: rgba(255,255,255,.04); border: 1px solid #3a3140; }
+.m-row.selected { border-color: #e7c573; background: rgba(231,197,115,.08); }
+.m-row-main { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13.5px; }
+.m-hp { color: #e0766e; font-weight: 700; font-variant-numeric: tabular-nums; }
+.m-status { font-size: 12px; color: #f0c975; }
 @media (prefers-reduced-motion: reduce) { body.is3d .banner.sweep, body.is3d .banner.sweep .who, body.is3d .hero.hurt .pt::after, body.is3d .zcard.on .eyes { animation: none !important; } }
 
 /* An escorted ally (Sir Ragnar) on the rail: a small card off the right edge of his escort's card. The hero card

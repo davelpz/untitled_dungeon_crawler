@@ -5,4 +5,4 @@ minor number follows the milestone in progress (0.7: M7, campaign and new quests
 CLAUDE.md ("Versioning") says when it changes; hqgm.version adds the git commit for the board and Claude.
 """
 
-__version__ = "0.7.47"
+__version__ = "0.5.0"

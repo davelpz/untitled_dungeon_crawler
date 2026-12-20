@@ -157,7 +157,7 @@ function turnScreen(hid, mine, notice, busy, faces, rolling) {
         <span class="gold">${icon("coin", 17, "#f0cf78")}${h.gold || 0}</span></div>
       ${fxChips(h)}
       ${t.leaveBlock ? '<div class="notice">The ceiling is coming down! Scramble clear on the map: that ends your turn.</div>' : ""}
-      ${pinned || (escort ? `<div class="panel moved"><span class="dice"><span class="rdie">${t.allyRoll}</span></span><span class="lbl"><b>Your companion's move</b><small>${esc(turnLine(t))}</small></span></div>` : moveBlock(hid, t, busy) + actionTiles(hid, t, busy))}
+      ${pinned || (escort ? `<div class="panel moved"><span class="dice"><span class="rdie">${t.allyLeft ?? t.allyRoll}</span></span><span class="lbl"><b>Your companion's move (${t.allyRoll} sq)</b><small>${esc(turnLine(t))}</small></span></div>` : moveBlock(hid, t, busy) + actionTiles(hid, t, busy))}
       ${waiting(hid)}
     </div>
     <div class="col">

@@ -486,7 +486,7 @@
    "y": 2,
    "name": "Tomb Guardian",
    "titled": true,
-   "power": 4
+   "power": 3
   },
   {
    "id": "zo2",
@@ -647,7 +647,7 @@
   },
   "C": {
    "kind": "monster",
-   "text": "Mummy guarding Fellmarg's tomb (the Tomb Guardian), rolls 4 Attack dice instead of 3.",
+   "text": "Mummy guarding Fellmarg's tomb (the Tomb Guardian), strikes with 3d6 Power instead of 2d6.",
    "monster": "mu1"
   },
   "D": {

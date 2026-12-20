@@ -378,8 +378,8 @@ def resolve_monster_attack(
 
     if is_ally:
         a = state["allies"][target]
-        evasion = 10
-        armor = 1
+        evasion = _int(a.get("evasion"), 10)
+        armor = _int(a.get("armor"), 1)
         res = resolve_strike(m_acc, m_pow, evasion, armor)
         dmg = int(res["damage"])
         cur_hp = int(a["hp"]) if "hp" in a else int(a.get("body") or 0)

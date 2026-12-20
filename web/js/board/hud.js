@@ -38,7 +38,7 @@ const RULES = [
   [/^cast/i, "spell"], [/^search treasure/i, "chest"],
   [/^search doors/i, "door"], [/^search traps/i, "trap"], [/^ask/i, "ask"], [/^end t/i, "end"],
   [/^(break free|free the)/i, "free"], [/^pick up/i, "lift"], [/^through the door/i, "door"],
-  [/^take the gold/i, "chest"], [/^put down/i, "lift"], [/^disarm/i, "tool"], [/^move .*red die/i, "ally"],
+  [/^take the gold/i, "chest"], [/^put down/i, "lift"], [/^disarm/i, "tool"], [/^move .+\(\d+ sq\)/i, "ally"],
   [/armory/i, "armory"], [/^reroll/i, "dice"], [/^keep/i, "keep"],
 ];
 function actionIcon(label) {

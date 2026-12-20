@@ -7,6 +7,7 @@ import { $, allyMeta, CS, esc, escortedBy, exploredSet, FURN_LABEL, fxChips, H, 
 import { KEYS, markKey } from "./keys.js";
 import { aliveOrder, attack, endTurn, moveAlly, moveHero, openDoor, request, startMove, undoMove, useAbility } from "./turn.js";
 import { openHero, openHeroId } from "./hero.js";
+import { renderMonsters } from "./monsters.js";
 import { openSpells } from "./spells.js";
 import { heroFxActive, lungeOf, pendingReady, showAttack } from "./fx.js";
 import { actionIcon, renderZargonCard, statHtml, sweepBanner } from "./hud.js";
@@ -423,7 +424,7 @@ function renderSide() {
     const ally = escortedBy(S.active);
     if (ally && t.allyRoll != null) {
       // The escort's own turn is over (hqgm/rules/allies.py): only the ally's move and End turn are left.
-      btn(`Rolled ${t.allyRoll} for ${allyMeta(ally).label}`, () => {}, true, "brass");
+      btn(`Moving ${allyMeta(ally).label} (${t.allyLeft} sq left)`, () => {}, true, "brass");
       btn("End turn", endTurn, ui.busy || !!t.allyLeaveBlock, "wide primary", "end");
       $("hint").textContent = t.allyLeaveBlock ? `The ceiling is coming down! Click a square next to ${allyMeta(ally).label} to move him clear.`
         : t.allyLeft > 0 ? `Click a gold square to move ${allyMeta(ally).label}. He can pass heroes but not stop on one.` : "";
@@ -470,9 +471,9 @@ function renderSide() {
     // Traps (M7): the Dwarf, or a hero with a Tool Kit, disarms a found trap next to them (an action).
     for (const tr of to.disarm || [])
       btn(`Disarm the ${TRAP_NAME[tr.kind]}`, () => send("disarm", { hero: S.active, trap: [tr.x, tr.y] }), ui.busy, "wide");
-    if (ally) btn(`Move ${allyMeta(ally).label} (1 red die)`, () => send("ally_roll", { hero: S.active, ally: ally.id }), ui.busy || !!t.leaveBlock, "wide brass");
+    if (ally) btn(`Move ${allyMeta(ally).label} (${ally.movement ?? 4} sq)`, () => send("ally_roll", { hero: S.active, ally: ally.id }), ui.busy || !!t.leaveBlock, "wide brass");
     btn("End turn", endTurn, ui.busy || !!t.leaveBlock, "wide primary", "end");
-    if (ally && !hint) hint = `You escort ${allyMeta(ally).label}: take your own turn first, then roll to move him (that ends your own moves and actions).`;
+    if (ally && !hint) hint = `You escort ${allyMeta(ally).label}: take your own turn first, then move him (${ally.movement ?? 4} sq; ends your own moves and actions).`;
     if (t.leaveBlock) hint = "The ceiling is coming down! Click a square next to you to scramble clear: that ends your turn.";
     else if ((to.jumps || []).length && !hint) hint = "Blue squares: jump the trap (2 moves, a skull means you fall in).";
     if (hint) { /* a trap hint (above) wins */ }
@@ -517,6 +518,7 @@ function renderHeroCards() {
   }).join("");
   $("heroes").querySelectorAll("[data-hero]").forEach(b => b.addEventListener("click", () => openHero(b.dataset.hero)));
   renderZargonCard(S);
+  renderMonsters();
   document.body.classList.toggle("has-ally", Object.values(S.allies || {}).some(x => x.escort));   // the dice step aside
   if (openHeroId) openHero(openHeroId);
   // log

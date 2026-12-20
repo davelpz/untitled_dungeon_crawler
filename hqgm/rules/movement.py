@@ -1,6 +1,6 @@
 """Monster movement: where a monster can go this turn and whom it can attack from there.
 
-Rules (docs/reference/heroquest-gm-reference.md section 4, step 2, Dave's procedure):
+Rules (docs/reference/gm-reference.md section 4, step 2, Dave's procedure):
 * orthogonal steps only, up to the monster's Move;
 * blocked by walls and closed doors (an edge with no open door), furniture, blocked squares, rock and
   living heroes; a fallen hero does not block;

@@ -63,7 +63,7 @@ def found_ragnar(active: str = "dwarf") -> dict:
 def test_the_alarm_puts_sir_ragnar_on_the_board_escorted_by_the_hero_whose_turn_it_is():
     s = found_ragnar("dwarf")
     r = s["allies"]["ragnar"]
-    assert (r["x"], r["y"], r["body"], r["maxBody"], r["defend"], r["moveDice"]) == (5, 11, 2, 2, 2, 1)
+    assert (r["x"], r["y"], r["hp"], r["maxHp"], r["movement"], r["evasion"], r["armor"]) == (5, 11, 6, 6, 4, 10, 1)
     assert r["escort"] == "dwarf" and r["alive"] is True
 
 
@@ -75,19 +75,18 @@ def test_trigger_event_can_name_the_escort():
         rz.trigger_event(new_game(Q2), Q2, "X", 1, 0, escort="ragnar")
 
 
-def test_the_escort_moves_him_after_their_own_turn(rig):
-    rig(reds=(2,))
+def test_the_escort_moves_him_after_their_own_turn():
     s = found_ragnar("barbarian")
-    assert allies.roll(s, "ragnar") == [2]
-    assert s["turn"]["allyRoll"] == 2 and s["turn"]["moveLeft"] == 0
+    assert allies.roll(s, "ragnar") == [4]
+    assert s["turn"]["allyRoll"] == 4 and s["turn"]["moveLeft"] == 0
     with pytest.raises(Illegal, match="Your own turn is over"):
-        roll_move(s)                                     # the hero's own turn is over once they roll for him
+        roll_move(s)                                     # the hero's own turn is over once they start moving him
     allies.step(s, Q2, "ragnar", (5, 12))
     allies.step(s, Q2, "ragnar", (6, 12), last=True)
     assert (s["allies"]["ragnar"]["x"], s["allies"]["ragnar"]["y"]) == (6, 12)
     with pytest.raises(Illegal, match="no movement left"):
         allies.step(s, Q2, "ragnar", (6, 11))
-    with pytest.raises(Illegal, match="already rolled"):
+    with pytest.raises(Illegal, match="already moved"):
         allies.roll(s, "ragnar")
     hero_end_turn(s)
     assert s["active"] == "dwarf"
@@ -139,14 +138,14 @@ def test_monsters_cannot_walk_through_him_and_may_attack_him():
 
 
 def test_an_orc_attacks_him_and_he_falls(rig):
-    rig(reds=(18, 4, 4))                                 # hits Ragnar's Evasion and deals lethal damage
+    rig(reds=(18, 4, 4))                                 # hits Ragnar's Evasion 10 and deals 8 - 1 = 7 >= 6 HP
     s = found_ragnar("barbarian")
     rz.place_monster(s, Q2, "orc", [5, 12], mid="wx1")
     rz.place_monster(s, Q2, "goblin", [5, 10], mid="wx2")
     s.update(phase="zargon", active=None, turn=None)
     rz.zargon_turn(s, Q2, [{"monster": "wx1", "attack": "ragnar"}], "", FX)
     r = s["allies"]["ragnar"]
-    assert r["body"] == 0 and r["alive"] is False
+    assert r["hp"] == 0 and r["alive"] is False
     assert any("reward is lost" in e["m"] for e in s["log"])
     assert s["fx"]["ev"][0]["d"] == {"k": "a", "id": "ragnar", "name": "Sir Ragnar", "x": 5, "y": 11}
     assert s["phase"] == "heroes"                         # passive defense: turn ends immediately
@@ -197,30 +196,29 @@ def q2_with(kind: str, x: int = 5, y: int = 12) -> dict:
     return q
 
 
-def test_a_hidden_pit_under_him_costs_1_body_and_ends_his_move(rig):
-    rig(reds=(3,))
+def test_a_hidden_pit_under_him_costs_hp_and_ends_his_move():
     q = q2_with("pit")
     s = found_ragnar("barbarian")
     allies.roll(s, "ragnar")
     out = allies.step(s, q, "ragnar", (5, 12), fx=FX)
-    assert out["trap"] == "pit" and s["allies"]["ragnar"]["body"] == 1
+    assert out["trap"] == "pit" and s["allies"]["ragnar"]["hp"] == 5
     assert s["turn"]["allyLeft"] == 0 and s["traps"]["5,12"]["sprung"] is True
     assert s["active"] == "barbarian"                     # the escort still ends the turn themselves
     hero_end_turn(s)
 
 
-def test_a_spear_misses_on_a_shield_and_is_spent(rig):
-    rig(reds=(3,), face="white")
+def test_a_spear_misses_on_low_d6_and_is_spent(rig):
+    rig(reds=(2,))
     q = q2_with("spear")
     s = found_ragnar("barbarian")
     allies.roll(s, "ragnar")
     out = allies.step(s, q, "ragnar", (5, 12), fx=FX)
-    assert out["damage"] == 0 and s["allies"]["ragnar"]["body"] == 2
+    assert out["damage"] == 0 and s["allies"]["ragnar"]["hp"] == 6
     assert "5,12" in s["trapsGone"] and s["turn"]["allyLeft"] == 0
 
 
 def test_a_falling_block_makes_him_step_off_before_the_turn_ends(rig):
-    rig(reds=(3,), face="white")                          # no skulls: he is unhurt
+    rig(reds=(1, 1))                                      # 2 damage, survives (4 HP left)
     q = q2_with("block")
     s = found_ragnar("barbarian")
     allies.roll(s, "ragnar")
@@ -234,9 +232,10 @@ def test_a_falling_block_makes_him_step_off_before_the_turn_ends(rig):
 
 
 def test_a_trap_can_kill_him(rig):
-    rig(reds=(3, 5, 5))                                  # move roll 3, falling block 2d6 -> lethal
+    rig(reds=(5, 5))                                      # falling block rolls 5+ -> 4 dmg, lethal at 3 HP
     q = q2_with("block")
     s = found_ragnar("barbarian")
+    s["allies"]["ragnar"]["hp"] = 3
     allies.roll(s, "ragnar")
     allies.step(s, q, "ragnar", (5, 12), fx=FX)
     assert s["allies"]["ragnar"]["alive"] is False and "allyLeaveBlock" not in s["turn"]

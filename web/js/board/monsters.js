@@ -1,0 +1,218 @@
+// board/monsters.js: Right-side monster rail (grouped by type, named bosses separate) and click-to-inspect modal.
+import { $, esc, fxChips, hpOf, maxHpOf, MON_META, requestRender, shownMonsters, ui } from "./core.js";
+import { statHtml } from "./hud.js";
+
+let openMonsterKey = null;
+let lastMonsterHtml = "";
+
+function monsterSlug(name) {
+  return String(name || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+}
+
+// Group revealed monsters: named bosses get their own card; regular monsters group by type (`m.t`).
+function monsterGroups() {
+  const list = Object.values(shownMonsters());
+  const byKey = new Map();
+  for (const m of list) {
+    const isBoss = !!m.name;
+    const key = isBoss ? `boss:${m.id}` : `type:${m.t}`;
+    let g = byKey.get(key);
+    if (!g) {
+      const meta = MON_META[m.t] || [m.t, "?"];
+      g = {
+        key,
+        isBoss,
+        type: m.t,
+        label: m.name || meta[0],
+        typeLabel: meta[0],
+        abbr: meta[1],
+        rep: m,
+        members: [],
+      };
+      byKey.set(key, g);
+    }
+    g.members.push(m);
+  }
+  const groups = [...byKey.values()];
+  // Named bosses first, then toughest monster types first.
+  groups.sort((a, b) => {
+    if (a.isBoss !== b.isBoss) return a.isBoss ? -1 : 1;
+    const hpDiff = maxHpOf(b.rep) - maxHpOf(a.rep);
+    if (hpDiff) return hpDiff;
+    return a.label.localeCompare(b.label);
+  });
+  return groups;
+}
+
+function portraitHtml(g) {
+  const bossSlug = g.isBoss ? monsterSlug(g.label) : "";
+  const typeSlug = g.type;
+  const src = bossSlug ? `portraits/${bossSlug}.webp` : `portraits/${typeSlug}.webp`;
+  const fallback = bossSlug ? `portraits/${typeSlug}.webp` : "";
+  // On error: boss falls back to its base type portrait, then to the abbreviation badge.
+  return `<img alt="" src="${esc(src)}" data-fb="${esc(fallback)}" data-abbr="${esc(g.abbr)}">`;
+}
+
+function wirePortraitFallbacks(root) {
+  root.querySelectorAll("img[data-abbr]").forEach(img => {
+    img.addEventListener("error", () => {
+      const fb = img.dataset.fb;
+      if (fb) {
+        img.dataset.fb = "";
+        img.src = fb;
+      } else {
+        const span = document.createElement("span");
+        span.className = "init";
+        span.textContent = img.dataset.abbr || "?";
+        img.replaceWith(span);
+      }
+    });
+  });
+}
+
+function hpSummary(g) {
+  const hps = g.members.map(hpOf);
+  if (g.members.length === 1) return `${hps[0]}`;
+  const lo = Math.min(...hps), hi = Math.max(...hps);
+  return lo === hi ? `${hi}` : `${lo}-${hi}`;
+}
+
+function renderMonsters() {
+  const wrap = $("hudMonsters"), box = $("monsters");
+  if (!wrap || !box) return;
+  const groups = monsterGroups();
+  wrap.hidden = groups.length === 0;
+  if (!groups.length) {
+    box.innerHTML = "";
+    if (openMonsterKey) closeMonster();
+    return;
+  }
+  box.innerHTML = groups.map(g => {
+    const m = g.rep;
+    const maxHp = maxHpOf(m);
+    const acc = m.accuracy ?? 0;
+    const pwr = m.power ?? m.attack ?? 1;
+    const eva = m.evasion ?? 10;
+    const arm = typeof m.armor === "number" ? m.armor : 0;
+    const mv = m.movement ?? m.move ?? 6;
+    const hpText = hpSummary(g);
+    const anySelected = g.members.some(x => x.id === ui.selected);
+    const anyHurt = g.members.some(x => hpOf(x) < maxHpOf(x));
+    const badge = g.isBoss
+      ? `<span class="m-badge boss">BOSS</span>`
+      : (g.members.length > 1 ? `<span class="m-badge">&times;${g.members.length}</span>` : "");
+    return `<button type="button" class="mcard${g.isBoss ? " boss" : ""}${anySelected ? " selected" : ""}${anyHurt ? " hurt" : ""}" data-mkey="${esc(g.key)}" aria-label="${esc(g.label)} stats">
+      <div class="pt">${portraitHtml(g)}${badge}</div>
+      <div class="stats">${statHtml("body", hpText, `HP ${hpText}/${maxHp}`)}${statHtml("atk", `${pwr}d6`, `Power ${pwr}d6 · Accuracy +${acc}`)}${statHtml("def", eva, `Evasion ${eva} · Armor ${arm}`)}${statHtml("mind", arm, `Armor ${arm} · Move ${mv}`)}</div>
+      <div class="nm">${esc(g.label)}</div>
+      <div class="top">
+        <span class="name">${esc(g.label)}${g.members.length > 1 ? ` <small class="mcount">&times;${g.members.length}</small>` : ""}${g.isBoss ? ` <small class="mboss">Boss</small>` : ""}</span>
+        <span class="gauges"><span class="gauge" title="HP">HP ${hpText}/${maxHp}</span><span class="gauge" title="Move">${mv}m</span></span>
+      </div>
+      <div class="bottom">
+        <span><span class="lbl">Acc</span> <strong>+${acc}</strong><span class="sep">&middot;</span><span class="lbl">Pwr</span> <strong>${pwr}d6</strong><span class="sep">&middot;</span><span class="lbl">Eva</span> <strong>${eva}</strong><span class="sep">&middot;</span><span class="lbl">Arm</span> <strong>${arm}</strong></span>
+        <span class="more">Info &rsaquo;</span>
+      </div>
+    </button>`;
+  }).join("");
+  wirePortraitFallbacks(box);
+  box.querySelectorAll("[data-mkey]").forEach(b => b.addEventListener("click", () => openMonster(b.dataset.mkey)));
+  if (openMonsterKey) openMonster(openMonsterKey);
+}
+
+function openMonster(key) {
+  const g = monsterGroups().find(x => x.key === key);
+  if (!g) { closeMonster(); return; }
+  openMonsterKey = key;
+  const m = g.rep;
+  const maxHp = maxHpOf(m);
+  const acc = m.accuracy ?? 0;
+  const pwr = m.power ?? m.attack ?? 1;
+  const eva = m.evasion ?? 10;
+  const arm = typeof m.armor === "number" ? m.armor : 0;
+  const mv = m.movement ?? m.move ?? 6;
+  const tile = (k, v, color) => `<div class="tile"><div class="k" style="${color ? `color:${color}` : ""}">${k}</div><div class="v">${v}</div></div>`;
+
+  const traits = [];
+  if (m.statue) traits.push("Sleeping statue (cannot act or be harmed until awakened)");
+  if (m.harmedOnlyBy) traits.push(`Harmed only by: ${m.harmedOnlyBy}`);
+  if (Array.isArray(m.immune) && m.immune.length) traits.push(`Immune to: ${m.immune.join(", ")}`);
+  if (m.spells && Object.keys(m.spells).length) {
+    const sp = Object.entries(m.spells).map(([n, c]) => (c > 1 ? `${n} (${c})` : n)).join(", ");
+    traits.push(`Dread Spells: ${sp}`);
+  }
+  const traitsHtml = traits.length
+    ? `<h3>Special</h3><ul class="m-traits">${traits.map(t => `<li>${esc(t)}</li>`).join("")}</ul>`
+    : "";
+
+  const membersHtml = g.members.map((x, i) => {
+    const xhp = hpOf(x), xmax = maxHpOf(x);
+    const label = g.members.length > 1 ? `${g.label} #${i + 1}` : g.label;
+    const isSel = ui.selected === x.id;
+    const status = [];
+    if (x.actionsPenalty) status.push(`Staggered (-${x.actionsPenalty} Action)`);
+    if (x.movePenalty) status.push(`Chilled (-${x.movePenalty} Move)`);
+    if (x.skipsThisTurn) status.push("Skips next turn");
+    const statusTxt = status.length ? `<span class="m-status">${esc(status.join(" · "))}</span>` : "";
+    return `<div class="m-row${isSel ? " selected" : ""}">
+      <div class="m-row-main">
+        <strong>${esc(label)}</strong>
+        <span class="m-hp">HP ${xhp}/${xmax}</span>
+        ${statusTxt}
+        ${fxChips(x)}
+      </div>
+      <button type="button" class="mini${isSel ? " on" : ""}" data-select-monster="${esc(x.id)}">${isSel ? "Targeted" : "Target"}</button>
+    </div>`;
+  }).join("");
+
+  const html = `
+    <div class="mhead">
+      <div class="m-head-left">
+        <div class="m-modal-pt">${portraitHtml(g)}</div>
+        <div>
+          <h2 id="monsterModalTitle">${esc(g.label)}${g.isBoss ? ` <small class="htype">${esc(g.typeLabel)}</small>` : ""}${g.members.length > 1 ? ` <small class="htype">&times;${g.members.length}</small>` : ""}</h2>
+          <div class="sub">${g.isBoss ? "Named Boss" : "Revealed Monster"} &middot; 2 Actions per turn (max 1 Attack)</div>
+        </div>
+      </div>
+      <button type="button" data-mact="close" aria-label="Close">&times;</button>
+    </div>
+    <div class="tiles">
+      ${tile("HP", maxHp, "#e0605a")}
+      ${tile("Move", mv)}
+      ${tile("Accuracy", `+${acc}`, "#e4c27a")}
+      ${tile("Power", `${pwr}d6`, "#e4c27a")}
+      ${tile("Evasion", eva, "#c9c3b8")}
+      ${tile("Armor", arm, "#79a0ea")}
+    </div>
+    ${traitsHtml}
+    <h3>On the board (${g.members.length})</h3>
+    <div class="m-list">${membersHtml}</div>`;
+
+  if (html !== lastMonsterHtml || $("monsterModal").hidden) {
+    $("monsterModalBody").innerHTML = html;
+    wirePortraitFallbacks($("monsterModalBody"));
+    lastMonsterHtml = html;
+  }
+  $("monsterModal").hidden = false;
+}
+
+function closeMonster() {
+  openMonsterKey = null;
+  lastMonsterHtml = "";
+  const el = $("monsterModal");
+  if (el) el.hidden = true;
+}
+
+$("monsterModalBody").addEventListener("click", e => {
+  const closeBtn = e.target.closest("[data-mact='close']");
+  if (closeBtn) { closeMonster(); return; }
+  const selBtn = e.target.closest("[data-select-monster]");
+  if (selBtn) {
+    ui.selected = selBtn.dataset.selectMonster;
+    closeMonster();
+    requestRender();
+  }
+});
+$("monsterModal").addEventListener("click", e => { if (e.target.id === "monsterModal") closeMonster(); });
+
+export { closeMonster, openMonster, openMonsterKey, renderMonsters };
