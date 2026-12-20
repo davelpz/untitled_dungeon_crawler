@@ -61,7 +61,12 @@ let pace = ms => ms;                      // the page's pace (init: core.js T, w
 let ready = null;                         // init's promise: the roster and the models list are in
 function setState(state, context = {}) {
   S = state;
-  ctx = { interactive: !!context.interactive, selected: context.selected || null, held: context.held || null };
+  ctx = {
+    interactive: !!context.interactive,
+    selected: context.selected || null,
+    spellTarget: context.spellTarget || null,
+    held: context.held || null,
+  };
 }
 function setRoster(heroes, monsters) { HERO = heroes; MON = monsters; }
 function setReport(f) { report = f; }

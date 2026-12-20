@@ -197,6 +197,7 @@ export const ui = {
   phones: { heroes: {}, phones: 0 },   // who plays from a phone (table/phones, board/phones.js; issue #106)
   resetArmed: false,
   selected: null,
+  spellTarget: null,   // { caster, spell, desc, msg } when picking a monster target directly on the board
   title: true,         // the title screen is up (board/title.js): the board draws behind it, but nothing pops up
   // Heroes drawn as they were until the battle panel shows what happened to them (Dave, 12 Dec 2026: the portrait
   // lost its Body while the Defend dice still rolled). id -> {body, alive}. fx.js holds and releases them; the

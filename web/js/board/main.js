@@ -7,7 +7,7 @@ import { checkSpeech, combatLine, say } from "./voice.js";
 import { closeHero, openHeroId } from "./hero.js";
 import { closeMonster, openMonsterKey } from "./monsters.js";
 import { armoryOpen, loadArmoryCards, renderArmory } from "./armory.js";
-import { closeSpells, spellPick } from "./spells.js";
+import { cancelSpellTarget, closeSpells, confirmSpellTarget, spellPick } from "./spells.js";
 import { checkFx, checkHeroFx, fxBusy, fxQ, maybeResume, toast } from "./fx.js";
 import { moveHero, openDoor } from "./turn.js";
 import { openSpells } from "./spells.js";
@@ -28,11 +28,16 @@ document.addEventListener("contextmenu", e => {
 });
 
 document.addEventListener("keydown", e => {
+  if (e.key === "Enter" && !ui.title && ui.spellTarget && ui.spellTarget.target) {
+    if (!document.querySelector(".modal-back:not([hidden]), #qnote:not([hidden]), #cardView:not([hidden])")) {
+      e.preventDefault(); confirmSpellTarget(); return;
+    }
+  }
   if (e.key !== "Escape") return;
   if (ui.title) { titleEscape(); return; }
   if (phonesOpen()) { closePhones(); return; }
   if (!$("qnote").hidden) closeNote(); else if (!$("cardView").hidden) closeCard(); else if (!$("askModal").hidden) closeAsk(); else if (!$("endModal").hidden) closeEnding();
-  else if (spellPick) closeSpells(); else if (openMonsterKey) closeMonster(); else if (openHeroId) closeHero();
+  else if (spellPick) closeSpells(); else if (ui.spellTarget) cancelSpellTarget(); else if (openMonsterKey) closeMonster(); else if (openHeroId) closeHero();
 });
 
 function render() {

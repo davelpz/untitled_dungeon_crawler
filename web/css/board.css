@@ -371,6 +371,8 @@ body.is3d .hero .fxchips { padding: 0 5px 5px; margin: 0; }
 body.is3d .hero .fxchip { font-size: 10px; padding: 0 5px; }
 /* the hero whose turn it is glows; a badly hurt hero shows red */
 body.is3d .hero.active { border-color: #e7c573; box-shadow: 0 0 0 1px #000, 0 0 0 2px #e7c573, 0 0 22px rgba(231,197,115,.55); transform: translateX(6px); }
+.hero.spell-aim, body.is3d .hero.spell-aim { border-color: #5ce1e6; box-shadow: 0 0 0 1px #000, 0 0 0 2px #5ce1e6, 0 0 18px rgba(92,225,230,.5); }
+.hero.spell-picked, body.is3d .hero.spell-picked { border-color: #e7c573; box-shadow: 0 0 0 1px #000, 0 0 0 2.5px #e7c573, 0 0 24px rgba(231,197,115,.7); transform: translateX(6px); }
 body.is3d .hero.hurt .pt::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 26px rgba(224,40,40,.75); animation: hud-hurt 1.6s ease-in-out infinite; }
 @keyframes hud-hurt { 50% { opacity: .45; } }
 body.is3d .hero.dead::after, body.is3d .hero.escaped::after { right: 50%; top: 40%; transform: translate(50%, -50%) rotate(-12deg); font-size: 13px; }
@@ -405,6 +407,31 @@ body.is3d .banner.sweep .who { animation: hud-glow calc(1.6s * var(--slow)) ease
 /* bottom centre: the action bar, icon buttons with a short caption; only what can be done now */
 body.is3d .hud-bottom { bottom: 14px; left: 50%; transform: translateX(-50%); display: grid; justify-items: center; gap: 8px; max-width: calc(100vw - 600px); min-width: 320px; }
 body.is3d .hint { background: rgba(14,10,10,.85); border-radius: 8px; padding: 5px 12px; font-size: 14px; color: #e8dcc2; text-align: center; }
+/* Spell targeting confirmation bar (bottom center in 3D, sidebar in 2D) */
+.spell-card { width: min(740px, calc(100vw - 360px)); min-width: 320px; background: linear-gradient(180deg, rgba(28,22,30,.96), rgba(16,13,18,.97)); border: 1px solid #7d5b54; border-radius: 14px; padding: 12px 18px; display: flex; align-items: center; gap: 16px; text-align: left; box-shadow: 0 12px 34px rgba(0,0,0,.78), inset 0 0 0 1px rgba(235,200,140,.08); }
+.spell-card.ready { border-color: #9e745c; }
+.spell-card .sc-art { display: flex; align-items: center; gap: 10px; flex: none; }
+.spell-card .sc-spell-thumb { width: 54px; aspect-ratio: 2.5 / 3.5; border-radius: 6px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,.6); flex: none; }
+.spell-card .sc-spell-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.spell-card .sc-tgt-pt { width: 68px; height: 68px; border-radius: 8px; overflow: hidden; border: 1.5px solid #8f3a44; background: radial-gradient(ellipse at 50% 35%, rgba(140,34,46,.55), #120b0c 78%); box-shadow: 0 4px 12px rgba(0,0,0,.6); flex: none; }
+.spell-card .sc-tgt-pt img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; display: block; }
+.spell-card .sc-info { flex: 1 1 auto; min-width: 0; display: grid; gap: 3px; }
+.spell-card .sc-title { font: 800 22px var(--f-display); font-variant: small-caps; letter-spacing: .04em; color: #f5d378; line-height: 1.15; text-shadow: 0 2px 6px rgba(0,0,0,.7); }
+.spell-card .sc-sub { font-size: 15px; color: #d8d0c4; line-height: 1.3; }
+.spell-card .sc-err { font-size: 13.5px; font-weight: 700; color: #ff9c94; background: rgba(140,24,32,.45); border: 1px solid #c44a5a; border-radius: 6px; padding: 4px 9px; margin-top: 3px; }
+.spell-card .sc-btns { display: flex; align-items: center; gap: 10px; flex: none; }
+.spell-card .sc-btns button, body.is3d .actions .spell-card .sc-btns button { display: inline-flex; align-items: center; justify-content: center; min-width: 96px; max-width: none; min-height: 44px; padding: 9px 20px; border-radius: 10px; font: 700 15px var(--f-body); letter-spacing: .02em; }
+.spell-card .sc-btns button.sc-cancel, body.is3d .actions .spell-card .sc-btns button.sc-cancel { background: linear-gradient(180deg, #3c3a44, #28262e); color: #f0ece4; border: 1px solid #5a5764; }
+.spell-card .sc-btns button.sc-cancel:hover:not(:disabled) { border-color: #8b8698; background: linear-gradient(180deg, #484652, #312f38); }
+.spell-card .sc-btns button.sc-confirm, body.is3d .actions .spell-card .sc-btns button.sc-confirm { background: linear-gradient(180deg, #a62b3b, #6a1622); color: #fff4f4; border: 1px solid #d45b68; font-weight: 800; }
+.spell-card .sc-btns button.sc-confirm:hover:not(:disabled) { filter: brightness(1.1); box-shadow: 0 0 18px rgba(212,91,104,.45); }
+.spell-card .sc-btns button.sc-change, body.is3d .actions .spell-card .sc-btns button.sc-change { background: linear-gradient(180deg, #3a2e2a, #1f1817); color: #efe3c8; border: 1px solid #6b5432; }
+body.is3d .actions:has(.spell-card) { background: transparent; border: none; box-shadow: none; padding: 0; }
+body.is3d .hud-bottom:has(.spell-card) { max-width: calc(100vw - 320px); }
+/* In 2D sidebar, stack cleanly so it fits the narrower column. */
+body:not(.is3d) .spell-card { width: 100%; min-width: 0; flex-direction: column; text-align: center; gap: 10px; padding: 12px; }
+body:not(.is3d) .spell-card .sc-title { font-size: 18px; }
+body:not(.is3d) .spell-card .sc-btns { width: 100%; justify-content: center; }
 body.is3d .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 7px; border-radius: 14px; }
 body.is3d .actions button { display: grid; justify-items: center; align-content: center; gap: 3px; min-width: 70px; max-width: 128px; min-height: 66px; padding: 7px 8px 6px; border-radius: 10px; background: linear-gradient(180deg, #3a2e2a, #1f1817); border: 1px solid #6b5432; font-size: 11.5px; line-height: 1.15; letter-spacing: .02em; color: #f0e3c6; transition: transform .12s, box-shadow .12s, border-color .12s; }
 body.is3d .actions button:hover:not(:disabled) { transform: translateY(-3px); border-color: #e7c573; box-shadow: 0 0 16px rgba(231,197,115,.35); }

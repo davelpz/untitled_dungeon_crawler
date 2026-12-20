@@ -26,9 +26,26 @@ const MK = {
   jump: new THREE.MeshBasicMaterial({ color: "#3d6fe0", transparent: true, opacity: .55, depthWrite: false }),
   jumpEdge: new THREE.MeshBasicMaterial({ color: "#8fb2ff", transparent: true, opacity: .95, depthWrite: false }),
   door: new THREE.MeshBasicMaterial({ color: "#ffcf5a", transparent: true, opacity: .35, depthWrite: false }),
-  near: new THREE.MeshBasicMaterial({ color: "#e0483f", transparent: true, opacity: .95, depthWrite: false }),
-  sel: new THREE.MeshBasicMaterial({ color: "#e8c25a", transparent: true, opacity: .95, depthWrite: false }),
+  near: new THREE.MeshBasicMaterial({ color: "#e0483f", transparent: true, opacity: .95, depthWrite: false, side: THREE.DoubleSide }),
+  sel: new THREE.MeshBasicMaterial({ color: "#e8c25a", transparent: true, opacity: .95, depthWrite: false, side: THREE.DoubleSide }),
+  spell: new THREE.MeshBasicMaterial({ color: "#5ce1e6", transparent: true, opacity: .92, depthWrite: false, side: THREE.DoubleSide }),
+  chosenInner: new THREE.MeshBasicMaterial({ color: "#ffe26a", transparent: true, opacity: .98, depthWrite: false, side: THREE.DoubleSide }),
 };
+// Persistent warm overhead lamp (at intensity 0 when idle so WebGPU never changes light count mid-render,
+// matching fireLight in lights.js). Illuminates the chosen spell target out of the dungeon shadows.
+const chosenLight = new THREE.PointLight("#ffcf78", 0, 6.0, 1.4);
+scene.add(chosenLight);
+
+// Crisp gold ring (same thickness as the blue target ring) + warm overhead light on the chosen spell target.
+function addChosenHalo(key, x, y) {
+  const inner = new THREE.Mesh(ringFor(key), MK.chosenInner);
+  inner.position.set(x + .5, .03, y + .5);
+  inner.renderOrder = 3;
+  inner.userData.shared = true;
+  marks.add(inner);
+  chosenLight.position.set(x + .5, 1.9, y + .5);
+  chosenLight.intensity = 10;
+}
 // A ring on the floor just outside a figure's base (the active hero, a monster in reach or selected, the ally
 // being moved): sized from the model's base (models[key].userData.baseR), at least the old .36, so it shows round
 // a broad base too. One geometry per size, shared.
@@ -81,13 +98,23 @@ const pathTo = (prev, from, to) => { const out = []; let k = to; while (k && k !
 // player's turn to click (ctx.interactive).
 function buildMarks() {
   clear(marks);
+  chosenLight.intensity = 0;
   reach = new Map(); reachInfo = null; pathGroup = null;
   const to = ctx.interactive && S && S.options && S.options.turn;
   const turn = S && S.turn;
   const canAct = turn && ((turn.actionsLeft ?? (!turn.actionDone ? 1 : 0)) > 0 || (turn.freeAttacks || 0) > 0);
   const near = new Set(to && (canAct || to.again) ? to.near || [] : []);
+  const spellAim = !!(ctx.interactive && ctx.spellTarget);
+  const spellKind = spellAim ? ctx.spellTarget.targetKind : null;
+  const spellPickedId = spellAim ? ctx.spellTarget.target : null;
   for (const m of Object.values((S && S.monsters) || {})) {
-    const mat = ctx.selected === m.id ? MK.sel : near.has(m.id) ? MK.near : null;
+    if (spellKind === "monster" && spellPickedId === m.id) {
+      addChosenHalo(figureKey(m), m.x, m.y);
+      continue;
+    }
+    const mat = spellKind === "monster"
+      ? MK.spell
+      : (spellAim ? null : (ctx.selected === m.id ? MK.sel : near.has(m.id) ? MK.near : null));
     if (!mat) continue;
     const r = new THREE.Mesh(ringFor(figureKey(m)), mat);
     r.position.set(m.x + .5, .02, m.y + .5);
@@ -95,7 +122,22 @@ function buildMarks() {
     r.userData.shared = true;
     marks.add(r);
   }
-  if (!to) return;
+  if (spellKind === "hero") {
+    for (const id of (S && S.order) || []) {
+      const h = (S.heroes || {})[id];
+      if (!h || !h.alive) continue;
+      if (spellPickedId === id) {
+        addChosenHalo(id, h.x, h.y);
+        continue;
+      }
+      const r = new THREE.Mesh(ringFor(id), MK.spell);
+      r.position.set(h.x + .5, .02, h.y + .5);
+      r.renderOrder = 2;
+      r.userData.shared = true;
+      marks.add(r);
+    }
+  }
+  if (!to || spellAim) return;
   const ally = to.ally && (S.allies || {})[to.ally.id];
   const mv = ally ? to.ally : to.move;
   if (mv) {
@@ -146,7 +188,7 @@ function pickAt(clientX, clientY) {
   }
   return null;
 }
-const ACTS = new Set(["move", "ally", "jump", "door", "monster"]);
+const ACTS = new Set(["move", "ally", "jump", "door", "monster", "hero"]);
 
 // Hover: a label by the pointer, a pointer cursor over what can be clicked, the path to a hovered move tile.
 const hoverEl = document.createElement("div");
@@ -157,10 +199,20 @@ let hoverAt = null, hoverKey = null;
 function hover() {
   if (!hoverAt) return;
   const p = pickAt(hoverAt.x, hoverAt.y);
-  canvas.style.cursor = p && ACTS.has(p.kind) ? "pointer" : "";
+  const heroClickable = !!(ctx.spellTarget && ctx.spellTarget.targetKind === "hero");
+  const clickable = p && ACTS.has(p.kind) && (p.kind !== "hero" || heroClickable);
+  canvas.style.cursor = clickable ? "pointer" : "";
   if (p && p.label) {
     const r = canvas.getBoundingClientRect();
-    hoverEl.textContent = p.label + (p.kind === "monster" ? (ctx.selected === p.id ? " (selected)" : " (click to select)") : "");
+    let suffix = "";
+    if (p.kind === "monster") {
+      suffix = ctx.spellTarget && ctx.spellTarget.targetKind === "monster"
+        ? (ctx.spellTarget.target === p.id ? " (chosen)" : " (click to target)")
+        : (ctx.selected === p.id ? " (selected)" : " (click to select)");
+    } else if (p.kind === "hero" && heroClickable) {
+      suffix = ctx.spellTarget.target === p.id ? " (chosen)" : " (click to target)";
+    }
+    hoverEl.textContent = p.label + suffix;
     hoverEl.style.left = (hoverAt.x - r.left + canvas.offsetLeft + 14) + "px";
     hoverEl.style.top = (hoverAt.y - r.top + canvas.offsetTop + 12) + "px";
     hoverEl.style.display = "block";

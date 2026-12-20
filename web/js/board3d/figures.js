@@ -170,7 +170,7 @@ function addFigures() {
       g.add(ring);
     }
     const hHp = h.hp ?? h.body, hMax = h.maxHp ?? h.maxBody ?? hHp;
-    pickProxy(g, (FIGURE_MODELS[id] || { height: 1 }).height, { kind: "figure", label: `${hm.label || id}: HP ${hHp}/${hMax}` });
+    pickProxy(g, (FIGURE_MODELS[id] || { height: 1 }).height, { kind: "hero", id, label: `${hm.label || id}: HP ${hHp}/${hMax}` });
     track("h:" + id, g);
   }
 }

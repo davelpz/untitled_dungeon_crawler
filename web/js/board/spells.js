@@ -1,11 +1,40 @@
-// board/spells.js: The spell picker: the caster's spell cards, then the targets.
+// board/spells.js: The spell picker: the caster's spell cards, then hero targets in the modal or monster targets on the board.
 // Split out of the single board.js (issue #8); the modules share state through core.js.
-import { $, esc, HERO_META, heroOpt, lastActError, MON_META, S, send, spellSchoolsOf, theHero } from "./core.js";
+import { $, esc, HERO_META, heroOpt, lastActError, MON_META, requestRender, S, send, spellSchoolsOf, theHero, ui } from "./core.js";
 import { cardFace } from "./cards.js";
 
 let spellPick = null;   // {caster, spell, msg}
-function openSpells() { if (!S || !S.active) return; spellPick = { caster: S.active, spell: null, msg: "" }; renderSpells(); }
+function openSpells() {
+  if (!S || !S.active) return;
+  ui.spellTarget = null;
+  spellPick = { caster: S.active, spell: null, msg: "" };
+  renderSpells();
+}
 function closeSpells() { spellPick = null; $("spellModal").hidden = true; }
+function cancelSpellTarget() {
+  if (!ui.spellTarget) return;
+  ui.spellTarget = null;
+  requestRender();
+}
+function pickSpellTarget(targetId, kind = "monster") {
+  if (!ui.spellTarget || ui.busy) return;
+  if (ui.spellTarget.targetKind !== kind) return;
+  ui.spellTarget.target = targetId;
+  ui.spellTarget.msg = "";
+  requestRender();
+}
+async function confirmSpellTarget() {
+  const st = ui.spellTarget;
+  if (!st || !st.target || ui.busy) return;
+  const ok = await send("cast_spell", { hero: st.caster, spell: st.spell, target: st.target });
+  if (ok) {
+    ui.spellTarget = null;
+    requestRender();
+  } else if (ui.spellTarget) {
+    ui.spellTarget.msg = lastActError || "Cannot target that monster.";
+    requestRender();
+  }
+}
 function renderSpells() {
   if (!spellPick) return;
   const id = spellPick.caster, hm = HERO_META[id], book = heroOpt(id).spells;
@@ -38,7 +67,30 @@ function renderSpells() {
 $("spellModalBody").addEventListener("click", async e => {
   const b = e.target.closest("button"); if (!b || b.disabled || !spellPick) return;
   if (b.dataset.act === "close") { closeSpells(); return; }
-  if (b.dataset.spell) { spellPick.spell = b.dataset.spell; spellPick.msg = ""; renderSpells(); return; }
+  if (b.dataset.spell) {
+    const book = heroOpt(spellPick.caster).spells || [];
+    const card = book.find(c => c.name === b.dataset.spell) || {};
+    if (card.target === "monster" || card.target === "hero") {
+      if (card.target === "monster" && !Object.keys(S.monsters || {}).length) {
+        spellPick.spell = b.dataset.spell;
+        spellPick.msg = "No revealed monsters on the board to target.";
+        renderSpells();
+        return;
+      }
+      if (card.target === "hero" && !S.order.some(h => S.heroes[h] && S.heroes[h].alive)) {
+        spellPick.spell = b.dataset.spell;
+        spellPick.msg = "No living heroes to target.";
+        renderSpells();
+        return;
+      }
+      const caster = spellPick.caster;
+      closeSpells();
+      ui.spellTarget = { caster, spell: b.dataset.spell, targetKind: card.target, desc: card.text || "", target: null, msg: "" };
+      requestRender();
+      return;
+    }
+    spellPick.spell = b.dataset.spell; spellPick.msg = ""; renderSpells(); return;
+  }
   if (b.dataset.target || b.dataset.door) {
     const args = { hero: spellPick.caster, spell: spellPick.spell };
     if (b.dataset.target) args.target = b.dataset.target; else args.door = b.dataset.door;
@@ -48,4 +100,4 @@ $("spellModalBody").addEventListener("click", async e => {
 });
 $("spellModal").addEventListener("click", e => { if (e.target.id === "spellModal") closeSpells(); });
 
-export { closeSpells, openSpells, renderSpells, spellPick };
+export { cancelSpellTarget, closeSpells, confirmSpellTarget, openSpells, pickSpellTarget, renderSpells, spellPick };

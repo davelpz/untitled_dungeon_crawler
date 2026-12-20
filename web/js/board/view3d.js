@@ -16,6 +16,7 @@
 import { armoryOpen, renderArmory } from "./armory.js";
 import { $, HERO_META, requestRender, S, send, setStatus, shownState, T, TOPT, ui } from "./core.js";
 import { held, toast } from "./fx.js";
+import { pickSpellTarget } from "./spells.js";
 import { moveAlly, moveHero, openDoor } from "./turn.js";
 
 const MODE_KEY = "hq.boardView", CAMERA_KEY = "hq.camera3d", SETTINGS_KEY = "hq.settings3d";
@@ -97,7 +98,7 @@ function setMode(m, remember = true) {
 
 // What the 3D view may offer now: the same test as the 2D board's highlights (the heroes' phase, a turn in
 // progress, nothing moving), and the monster selected for the attack buttons.
-const context = () => ({ interactive: !!(S && S.phase === "heroes" && S.turn && !ui.busy), selected: ui.selected, held });
+const context = () => ({ interactive: !!(S && S.phase === "heroes" && S.turn && !ui.busy), selected: ui.selected, spellTarget: ui.spellTarget, held });
 
 // Called by render() with every new game/state; only the 3D view on screen is kept up to date.
 function render3d() { if (view && mode === "3d" && S) { view.update(shownState(), context()); takePortraits(); } }
@@ -140,7 +141,14 @@ const fx3d = {
 
 // A click in the 3D view: run what the 2D board runs for the same click. The server checks every intent.
 function picked(p) {
-  if (p.kind === "monster") { ui.selected = ui.selected === p.id ? null : p.id; requestRender(); return; }
+  if (p.kind === "monster") {
+    if (ui.spellTarget && ui.spellTarget.targetKind === "monster") { pickSpellTarget(p.id, "monster"); return; }
+    ui.selected = ui.selected === p.id ? null : p.id; requestRender(); return;
+  }
+  if (p.kind === "hero") {
+    if (ui.spellTarget && ui.spellTarget.targetKind === "hero") { pickSpellTarget(p.id, "hero"); return; }
+    return;
+  }
   if (ui.busy) return;
   if (p.kind === "move") moveHero(p.key);
   else if (p.kind === "door") openDoor(p.key);

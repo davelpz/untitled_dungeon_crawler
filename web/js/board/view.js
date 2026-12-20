@@ -7,8 +7,9 @@ import { $, allyMeta, CS, esc, escortedBy, exploredSet, FURN_LABEL, fxChips, H, 
 import { KEYS, markKey } from "./keys.js";
 import { aliveOrder, attack, endTurn, moveAlly, moveHero, openDoor, request, startMove, undoMove, useAbility } from "./turn.js";
 import { openHero, openHeroId } from "./hero.js";
+import { cardFace } from "./cards.js";
 import { renderMonsters } from "./monsters.js";
-import { openSpells } from "./spells.js";
+import { cancelSpellTarget, confirmSpellTarget, openSpells, pickSpellTarget } from "./spells.js";
 import { heroFxActive, lungeOf, pendingReady, showAttack } from "./fx.js";
 import { actionIcon, renderZargonCard, statHtml, sweepBanner } from "./hud.js";
 import { phoneBadge } from "./phones.js";
@@ -265,7 +266,9 @@ function renderBoard() {
     const lu = !ghost && lungeOf("m:" + m.id);
     if (lu) { gg.classList.add("lunge"); gg.setAttribute("style", `--lx:${lu.dx}px;--ly:${lu.dy}px;animation-delay:-${lu.ms}ms`); }
     const cx = (m.x+.5)*CS, cy = (m.y+.5)*CS;
-    el("circle", { cx, cy, r:16, fill: m.name ? "#1f4d2c" : "#2f6a3c", stroke: ui.selected===m.id ? "#d1a84c" : (adj && canStrike ? "#e0483f" : "#0f2416"), "stroke-width": ui.selected===m.id || (adj && canStrike) ? 4 : 2.5, "stroke-dasharray": ghost ? "4 3" : "" }, gg);
+    const spellAim = !ghost && !!(ui.spellTarget && ui.spellTarget.targetKind === "monster");
+    const spellPicked = spellAim && ui.spellTarget.target === m.id;
+    el("circle", { cx, cy, r:16, fill: m.name ? "#1f4d2c" : "#2f6a3c", stroke: spellPicked ? "#e7c573" : (spellAim ? "#5ce1e6" : (ui.selected===m.id ? "#d1a84c" : (adj && canStrike ? "#e0483f" : "#0f2416"))), "stroke-width": spellPicked ? 5 : (spellAim || ui.selected===m.id || (adj && canStrike) ? 4 : 2.5), "stroke-dasharray": ghost ? "4 3" : "" }, gg);
     el("text", { x:cx, y:cy+5, "text-anchor":"middle", "font-size":13, "font-weight":700, fill:"#f2ebdb" }, gg, MON_META[m.t][1]);
     const mHp = hpOf(m), mMax = maxHpOf(m);
     if (!ghost && mMax > 1) {
@@ -276,7 +279,10 @@ function renderBoard() {
     if (m.name) el("text", { x:cx, y:cy-19, "text-anchor":"middle", "font-size":11, "font-weight":700, fill:"#1f4d2c" }, gg, m.name);
     const asleep = hasFx(m, "sleep"), staggered = (m.actionsPenalty || 0) > 0, chilled = (m.movePenalty || 0) > 0;
     if (asleep || staggered) el("text", { x:cx+14, y:cy-10, "text-anchor":"middle", "font-size":12, "font-weight":800, fill:"#86a3e0" }, gg, asleep ? "Zz" : "!");
-    if (!ghost) gg.addEventListener("click", () => { ui.selected = ui.selected===m.id ? null : m.id; requestRender(); });
+    if (!ghost) gg.addEventListener("click", () => {
+      if (ui.spellTarget && ui.spellTarget.targetKind === "monster") { pickSpellTarget(m.id, "monster"); return; }
+      ui.selected = ui.selected===m.id ? null : m.id; requestRender();
+    });
     el("title", {}, gg, `${m.name || MON_META[m.t][0]}  HP ${mHp}/${mMax} · Move ${m.movement ?? m.move} · Acc +${m.accuracy ?? 0} · Power ${m.power ?? m.attack}d6 · Eva ${m.evasion ?? 10} · Arm ${m.armor ?? 0}${asleep ? " · ASLEEP" : ""}${staggered ? " · STAGGERED (-1 Action)" : ""}${chilled ? ` · CHILLED (-${m.movePenalty} Move)` : ""}`);
   }
   // allies (Sir Ragnar): a knight's token with Body pips; a fallen ally lies with a skull badge
@@ -305,21 +311,26 @@ function renderBoard() {
   }
   // heroes (offset when sharing the stairs)
   const placed = {};
+  const heroSpellAim = !!(ui.spellTarget && ui.spellTarget.targetKind === "hero");
   for (const id of S.order) {
     const hh = shownHero(id); if (!hh.alive) continue;
     const k = K(hh.x,hh.y); const n = placed[k] = (placed[k]||0) + 1;
     const off = n > 1 ? [[0,0],[8,-8],[-8,8],[8,8]][n-1] : [0,0];
     const cx = (hh.x+.5)*CS + off[0], cy = (hh.y+.5)*CS + off[1];
     const active = S.active === id;
+    const hPicked = heroSpellAim && ui.spellTarget.target === id;
     const lu = lungeOf("h:" + id);
-    const hg = el("g", lu ? { class: "lunge", style: `--lx:${lu.dx}px;--ly:${lu.dy}px;animation-delay:-${lu.ms}ms` } : {}, g);
-    if (active) el("circle", { cx, cy, r:19, fill:"none", stroke:"#d1a84c", "stroke-width":3 }, hg);
+    const hg = el("g", lu ? { class: (heroSpellAim ? "cell-hot " : "") + "lunge", style: `--lx:${lu.dx}px;--ly:${lu.dy}px;animation-delay:-${lu.ms}ms` } : (heroSpellAim ? { class: "cell-hot" } : {}), g);
+    if (hPicked) el("circle", { cx, cy, r:20, fill:"none", stroke:"#e7c573", "stroke-width":4.5 }, hg);
+    else if (heroSpellAim) el("circle", { cx, cy, r:20, fill:"none", stroke:"#5ce1e6", "stroke-width":3.5 }, hg);
+    else if (active) el("circle", { cx, cy, r:19, fill:"none", stroke:"#d1a84c", "stroke-width":3 }, hg);
     const r = heroFxActive(id, "rise");
     if (r) el("circle", { cx, cy, r:15, class:"fx-ring green", style:`animation-delay:-${r}ms` }, hg);
     const tok = el("g", { class: "htok" + (r ? " rising" : ""), style: r ? `animation-delay:-${r}ms` : "" }, hg);
     // A stone statue (Quest 7's purple flask): the token turns grey until the hero comes back to life.
     el("circle", { cx, cy, r:15, fill: hasFx(hh, "stone") ? "#8d8b86" : HERO_META[id].color, stroke:"#f2ebdb", "stroke-width":2 }, tok);
     el("text", { x:cx, y:cy+6, "text-anchor":"middle", "font-size":17, "font-weight":800, fill:"#fff" }, tok, HERO_META[id].init);
+    if (heroSpellAim) hg.addEventListener("click", () => pickSpellTarget(id, "hero"));
   }
 }
 
@@ -394,6 +405,7 @@ function renderSide() {
   const freeze = is3d && ui.busy && live.children.length;
   if (freeze) live.querySelectorAll("button").forEach(x => { x.disabled = true; });
   const a = freeze ? document.createElement("div") : live; if (!freeze) a.innerHTML = ""; let hint = "";
+  $("hint").classList.remove("targeting");
   // Between quests (phase "armory") the board shows no buttons: the armory and the quest book are on the title
   // screen, which is up then (board/questbook.js checkQuestBook, board/title.js).
   // ``key``: the shortcut action in board/keys.js (roll, undo, attack, cast, treasure, doors, traps, ask, end).
@@ -419,6 +431,68 @@ function renderSide() {
       btn("Reroll (Potion of Battle)", () => send("finish_attack", { hero: S.active, reroll: true }), ui.busy, "brass wide");
       btn(`Keep the roll (${sk} skull${sk === 1 ? "" : "s"})`, () => send("finish_attack", { hero: S.active, reroll: false }), ui.busy, "primary wide");
       $("hint").textContent = "Drink the Potion of Battle to reroll all your attack dice (the new roll stands), or keep this roll.";
+      return renderHeroCards();
+    }
+    if (ui.spellTarget && ui.spellTarget.caster !== S.active) ui.spellTarget = null;
+    if (ui.spellTarget && ui.spellTarget.target) {
+      const ok = ui.spellTarget.targetKind === "hero"
+        ? !!(S.heroes[ui.spellTarget.target] && S.heroes[ui.spellTarget.target].alive)
+        : !!(S.monsters || {})[ui.spellTarget.target];
+      if (!ok) ui.spellTarget.target = null;
+    }
+    if (ui.spellTarget) {
+      const st = ui.spellTarget;
+      const isHeroTgt = st.targetKind === "hero";
+      const tm = st.target ? (isHeroTgt ? S.heroes[st.target] : (S.monsters || {})[st.target]) : null;
+      const card = document.createElement("div");
+      card.className = "spell-card" + (tm ? " ready" : "");
+      let tgtArt = "", headline = "", subline = "";
+      if (tm) {
+        const tHp = hpOf(tm), tMax = maxHpOf(tm), tEva = tm.evasion ?? 10, tArm = tm.armor ?? 0;
+        if (isHeroTgt) {
+          const phrase = st.target === st.caster ? "yourself" : theHero(st.target);
+          headline = `${st.spell} on ${phrase}?`;
+          const pSrc = ui.portraits[st.target] || `portraits/${st.target}.webp`;
+          tgtArt = `<div class="sc-tgt-pt"><img alt="" src="${esc(pSrc)}"></div>`;
+        } else {
+          const baseName = MON_META[tm.t][0];
+          const phrase = tm.name ? (tm.titled ? `the ${tm.name}` : tm.name) : `the ${baseName}`;
+          headline = `${st.spell} on ${phrase}?`;
+          const slug = tm.name ? String(tm.name).toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") : tm.t;
+          tgtArt = `<div class="sc-tgt-pt"><img alt="" src="portraits/${esc(slug)}.webp" data-fb="portraits/${esc(tm.t)}.webp"></div>`;
+        }
+        subline = `${tHp} of ${tMax} HP left &middot; Eva ${tEva} &middot; Arm ${tArm}`;
+      } else {
+        headline = `${st.spell}`;
+        subline = isHeroTgt
+          ? "Click a hero on the board or portrait rail to choose a target."
+          : "Click a monster on the board to choose a target.";
+      }
+      card.innerHTML = `
+        <div class="sc-art">
+          <div class="sc-spell-thumb">${cardFace(st.spell, "spells")}</div>
+          ${tgtArt}
+        </div>
+        <div class="sc-info">
+          <div class="sc-title">${esc(headline)}</div>
+          <div class="sc-sub">${subline}</div>
+          ${st.msg ? `<div class="sc-err" role="alert">${esc(st.msg)}</div>` : ""}
+        </div>
+        <div class="sc-btns"></div>`;
+      card.querySelectorAll("img[data-fb]").forEach(img => {
+        img.addEventListener("error", () => { if (img.dataset.fb) { img.src = img.dataset.fb; img.dataset.fb = ""; } });
+      });
+      const btns = card.querySelector(".sc-btns");
+      const addBtn = (label, fn, cls) => {
+        const b = document.createElement("button");
+        b.type = "button"; b.textContent = label; b.className = cls; b.disabled = ui.busy;
+        b.addEventListener("click", fn); btns.appendChild(b);
+      };
+      addBtn("Cancel", cancelSpellTarget, "sc-cancel");
+      if (tm) addBtn("Cast it", confirmSpellTarget, "sc-confirm");
+      else addBtn("Change spell", () => { cancelSpellTarget(); openSpells(); }, "sc-change");
+      a.appendChild(card);
+      $("hint").textContent = "";
       return renderHeroCards();
     }
     const ally = escortedBy(S.active);
@@ -487,13 +561,15 @@ function renderSide() {
 }
 function renderHeroCards() {
   // heroes
+  const heroAim = !!(ui.spellTarget && ui.spellTarget.targetKind === "hero");
   $("heroes").innerHTML = S.order.map(id => {
     const h = shownHero(id), hm = HERO_META[id];
     const hp = hpOf(h), maxHp = maxHpOf(h);
     const acc = h.accuracy ?? 0, pwr = h.power ?? h.attack ?? 1, eva = h.evasion ?? 10, arm = h.armor ?? 0, mv = h.movement ?? 6;
     const hurt = h.alive && hp <= Math.max(1, Math.floor(maxHp / 3));
     const pt = ui.portraits[id] ? `<img alt="" src="${ui.portraits[id]}">` : `<span class="init">${esc(hm.init)}</span>`;
-    return `<button type="button" class="hero${S.active===id && S.phase==="heroes"?" active":""}${h.alive?"":h.escaped?" escaped":" dead"}${hurt?" hurt":""}" data-hero="${id}" aria-label="${esc(hm.label)} details" style="--hc:${hm.color}">
+    const spellCls = heroAim && h.alive ? (ui.spellTarget.target === id ? " spell-picked" : " spell-aim") : "";
+    return `<button type="button" class="hero${S.active===id && S.phase==="heroes"?" active":""}${h.alive?"":h.escaped?" escaped":" dead"}${hurt?" hurt":""}${spellCls}" data-hero="${id}" aria-label="${esc(hm.label)} details" style="--hc:${hm.color}">
       <div class="pt">${pt}</div>
       <div class="stats">${statHtml("body", hp, `HP ${hp}/${maxHp}`)}${statHtml("atk", `${pwr}d6`, `Power ${pwr}d6 · Accuracy +${acc}`)}${statHtml("def", eva, `Evasion ${eva} · Armor ${arm}`)}${statHtml("mind", arm, `Armor ${arm} · Move ${mv}`)}</div>
       <div class="nm">${esc(hm.label)}${phoneBadge(id)}</div>
@@ -516,7 +592,14 @@ function renderHeroCards() {
       ${fxChips(h)}
     </button>`;
   }).join("");
-  $("heroes").querySelectorAll("[data-hero]").forEach(b => b.addEventListener("click", () => openHero(b.dataset.hero)));
+  $("heroes").querySelectorAll("[data-hero]").forEach(b => b.addEventListener("click", () => {
+    const hid = b.dataset.hero;
+    if (ui.spellTarget && ui.spellTarget.targetKind === "hero" && S.heroes[hid] && S.heroes[hid].alive) {
+      pickSpellTarget(hid, "hero");
+      return;
+    }
+    openHero(hid);
+  }));
   renderZargonCard(S);
   renderMonsters();
   document.body.classList.toggle("has-ally", Object.values(S.allies || {}).some(x => x.escort));   // the dice step aside
