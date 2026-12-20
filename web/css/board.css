@@ -495,18 +495,45 @@ body.is3d .mcard .stats { display: grid; grid-template-columns: repeat(4, 1fr); 
 body.is3d .mcard .nm { display: block; text-align: center; font: 800 11.5px var(--f-display); letter-spacing: .06em; color: #f3d7c6; padding: 3px 4px 4px; border-radius: 0 0 9px 9px; background: linear-gradient(90deg, transparent, rgba(138,30,44,.65), transparent); border-top: 1px solid #7a333e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 body.is3d .mcard.boss .nm { color: #f6e0a2; border-top-color: #8f6d34; }
 
-/* Monster inspect modal */
-.m-head-left { display: flex; align-items: center; gap: 12px; }
-.m-modal-pt { width: 56px; height: 56px; border-radius: 9px; overflow: hidden; border: 1px solid #8a3542; background: radial-gradient(ellipse at 50% 35%, rgba(140,34,46,.6), #120b0c 76%); flex: none; position: relative; }
-.m-modal-pt img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; display: block; }
-.m-modal-pt .init { position: absolute; inset: 0; display: grid; place-items: center; font: 800 22px var(--f-display); color: #f0d6c6; }
-.m-traits { margin: 4px 0 12px 18px; padding: 0; font-size: 13.5px; color: #e2d4be; display: grid; gap: 4px; }
-.m-list { display: grid; gap: 6px; margin-top: 6px; }
-.m-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 10px; border-radius: 7px; background: rgba(255,255,255,.04); border: 1px solid #3a3140; }
+/* Monster inspect modal (two-column dark dungeon card) */
+#monsterModal .modal { width: min(740px, 94vw); padding: 20px 22px; background: linear-gradient(180deg, rgba(30,22,26,.98), rgba(18,13,16,.98)); border: 1.5px solid #8a3542; border-radius: 16px; box-shadow: 0 18px 48px rgba(0,0,0,.85); }
+.m-dialog { display: flex; gap: 22px; align-items: flex-start; }
+.m-dialog-pt { width: 210px; height: 240px; border-radius: 12px; overflow: hidden; border: 1px solid #6b3b42; background: radial-gradient(ellipse at 50% 35%, rgba(145,32,46,.65), #160a0d 78%); flex: none; position: relative; box-shadow: 0 6px 20px rgba(0,0,0,.6); }
+.m-dialog-pt img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; display: block; }
+.m-dialog-pt .init { position: absolute; inset: 0; display: grid; place-items: center; font: 800 56px var(--f-display); color: #f0d6c6; }
+.m-dialog-body { flex: 1 1 auto; min-width: 0; display: grid; gap: 14px; }
+.m-dialog-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.m-dialog-head h2 { margin: 0; font: 800 30px var(--f-display); color: #f5d378; letter-spacing: .03em; line-height: 1.1; }
+.m-dialog-sub { font-size: 14.5px; color: #b8aa98; margin-top: 3px; }
+.m-close { width: 38px; height: 38px; border-radius: 9px; background: rgba(255,255,255,.04); border: 1px solid #6b5450; color: #e8dcc8; font-size: 22px; line-height: 1; display: grid; place-items: center; cursor: pointer; flex: none; }
+.m-close:hover { background: rgba(255,255,255,.1); border-color: #c4a068; }
+.m-statrow { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.m-statbox { background: rgba(255,255,255,.035); border: 1px solid #4d3a3e; border-radius: 10px; padding: 8px 4px 7px; display: grid; justify-items: center; gap: 2px; }
+.m-statbox .stat { display: grid; justify-items: center; gap: 2px; font: 800 18px var(--f-body); color: #fff; font-variant-numeric: tabular-nums; }
+.m-statbox .stat svg { width: 18px; height: 18px; }
+.m-statbox .stat.body svg { color: #e0605a; }
+.m-statbox .stat.mind svg { color: #79a0ea; }
+.m-statbox .stat.atk svg { color: #e4c27a; }
+.m-statbox .stat.def svg { color: #c9c3b8; }
+.m-statbox .stat.mv { padding-top: 18px; color: #9ad8a6; }
+.m-statlbl { font-size: 11.5px; color: #aba095; font-weight: 600; }
+.m-traits { margin: 0 0 0 18px; padding: 0; font-size: 13.5px; color: #e2d4be; display: grid; gap: 4px; }
+.m-list { display: grid; gap: 8px; }
+.m-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: 10px; background: rgba(255,255,255,.03); border: 1px solid #4a3a40; }
 .m-row.selected { border-color: #e7c573; background: rgba(231,197,115,.08); }
-.m-row-main { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13.5px; }
-.m-hp { color: #e0766e; font-weight: 700; font-variant-numeric: tabular-nums; }
-.m-status { font-size: 12px; color: #f0c975; }
+.m-row-main { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 15.5px; color: #f4ece0; }
+.m-row-right { display: flex; align-items: center; gap: 14px; flex: none; }
+.m-hp { color: #f2ece0; font-weight: 700; font-size: 14.5px; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 5px; }
+.m-heart { color: #e05a54; font-size: 15px; }
+.m-status { font-size: 12.5px; color: #f0c975; }
+.m-selbtn { background: linear-gradient(180deg, #e2bb62, #c99e42); color: #1c1406; border: 1px solid #f0d68a; border-radius: 8px; padding: 7px 18px; font: 700 14.5px var(--f-body); cursor: pointer; }
+.m-selbtn:hover { filter: brightness(1.07); }
+.m-selbtn.on { background: linear-gradient(180deg, #62a86e, #3f7a4a); color: #f5fff6; border-color: #8fd49a; }
+@media (max-width: 680px) {
+  .m-dialog { flex-direction: column; align-items: center; }
+  .m-dialog-pt { width: 150px; height: 150px; }
+  .m-statrow { grid-template-columns: repeat(3, 1fr); }
+}
 @media (prefers-reduced-motion: reduce) { body.is3d .banner.sweep, body.is3d .banner.sweep .who, body.is3d .hero.hurt .pt::after, body.is3d .zcard.on .eyes { animation: none !important; } }
 
 /* An escorted ally (Sir Ragnar) on the rail: a small card off the right edge of his escort's card. The hero card

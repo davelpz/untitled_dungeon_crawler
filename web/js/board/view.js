@@ -257,6 +257,16 @@ function renderBoard() {
   }
   // monsters
   const mons = Object.values(shownMonsters());
+  const dupNums = new Map();
+  {
+    const byT = new Map();
+    for (const m of mons) { if (!m.name) { if (!byT.has(m.t)) byT.set(m.t, []); byT.get(m.t).push(m); } }
+    for (const arr of byT.values()) {
+      if (arr.length < 2) continue;
+      arr.sort((a, b) => String(a.id).localeCompare(String(b.id)));
+      arr.forEach((m, i) => dupNums.set(m.id, i + 1));
+    }
+  }
   const hidM = [];
   const near = new Set((to && to.near) || []);
   const canStrike = S.turn && ((S.turn.actionsLeft ?? 0) > 0 || (S.turn.freeAttacks ?? 0) > 0);
@@ -277,13 +287,19 @@ function renderBoard() {
       el("rect", { x:cx-bw/2, y:cy+12, width:Math.round(bw*pct), height:bh, rx:1, fill:"#6fae6a" }, gg);
     }
     if (m.name) el("text", { x:cx, y:cy-19, "text-anchor":"middle", "font-size":11, "font-weight":700, fill:"#1f4d2c" }, gg, m.name);
+    const dNum = !ghost ? dupNums.get(m.id) : null;
+    if (dNum) {
+      el("circle", { cx:cx-13, cy:cy-13, r:8, fill:"#141118", stroke:"#f2e8d4", "stroke-width":1.5 }, gg);
+      el("text", { x:cx-13, y:cy-9.5, "text-anchor":"middle", "font-size":10, "font-weight":800, fill:"#fff" }, gg, String(dNum));
+    }
     const asleep = hasFx(m, "sleep"), staggered = (m.actionsPenalty || 0) > 0, chilled = (m.movePenalty || 0) > 0;
     if (asleep || staggered) el("text", { x:cx+14, y:cy-10, "text-anchor":"middle", "font-size":12, "font-weight":800, fill:"#86a3e0" }, gg, asleep ? "Zz" : "!");
     if (!ghost) gg.addEventListener("click", () => {
       if (ui.spellTarget && ui.spellTarget.targetKind === "monster") { pickSpellTarget(m.id, "monster"); return; }
       ui.selected = ui.selected===m.id ? null : m.id; requestRender();
     });
-    el("title", {}, gg, `${m.name || MON_META[m.t][0]}  HP ${mHp}/${mMax} · Move ${m.movement ?? m.move} · Acc +${m.accuracy ?? 0} · Power ${m.power ?? m.attack}d6 · Eva ${m.evasion ?? 10} · Arm ${m.armor ?? 0}${asleep ? " · ASLEEP" : ""}${staggered ? " · STAGGERED (-1 Action)" : ""}${chilled ? ` · CHILLED (-${m.movePenalty} Move)` : ""}`);
+    const mTitle = m.name || (dNum ? `${MON_META[m.t][0]} ${dNum}` : MON_META[m.t][0]);
+    el("title", {}, gg, `${mTitle}  HP ${mHp}/${mMax} · Move ${m.movement ?? m.move} · Acc +${m.accuracy ?? 0} · Power ${m.power ?? m.attack}d6 · Eva ${m.evasion ?? 10} · Arm ${m.armor ?? 0}${asleep ? " · ASLEEP" : ""}${staggered ? " · STAGGERED (-1 Action)" : ""}${chilled ? ` · CHILLED (-${m.movePenalty} Move)` : ""}`);
   }
   // allies (Sir Ragnar): a knight's token with Body pips; a fallen ally lies with a skull badge
   for (const a of Object.values(S.allies || {})) {
@@ -456,7 +472,10 @@ function renderSide() {
           tgtArt = `<div class="sc-tgt-pt"><img alt="" src="${esc(pSrc)}"></div>`;
         } else {
           const baseName = MON_META[tm.t][0];
-          const phrase = tm.name ? (tm.titled ? `the ${tm.name}` : tm.name) : `the ${baseName}`;
+          const sameType = Object.values(S.monsters || {}).filter(x => !x.name && x.t === tm.t)
+            .sort((a, b) => String(a.id).localeCompare(String(b.id)));
+          const dupIdx = !tm.name && sameType.length > 1 ? sameType.findIndex(x => x.id === tm.id) + 1 : 0;
+          const phrase = tm.name ? (tm.titled ? `the ${tm.name}` : tm.name) : (dupIdx ? `${baseName} ${dupIdx}` : `the ${baseName}`);
           headline = `${st.spell} on ${phrase}?`;
           const slug = tm.name ? String(tm.name).toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") : tm.t;
           tgtArt = `<div class="sc-tgt-pt"><img alt="" src="portraits/${esc(slug)}.webp" data-fb="portraits/${esc(tm.t)}.webp"></div>`;

@@ -70,7 +70,7 @@ def test_voice_call_outs_are_off_until_turned_on_then_speak_as_the_dice_land(pag
     page.locator("#voiceBtn").click()
     expect(page.locator("#voiceBtn")).to_have_attribute("aria-pressed", "true")
     assert say_lines() == ["Voice on."]
-    assert page.evaluate("localStorage.getItem('hqVoice')") == "on"
+    assert page.evaluate("localStorage.getItem('bs.voice')") == "on"
     # A monster attacks the Dwarf: the attack roll, then the defense, each spoken when its dice land.
     dx, dy = page.evaluate("[S.heroes.dwarf.x, S.heroes.dwarf.y]")
     res = mcp_call(live_server.mcp_url, "place_monster", {"type": "orc", "at": [dx + 1, dy]})
@@ -106,7 +106,7 @@ def test_voice_call_outs_are_off_until_turned_on_then_speak_as_the_dice_land(pag
     page.locator("#voiceBtn").click()
     page.evaluate("say('Not heard either.')")
     assert "Not heard either." not in say_lines()
-    assert page.evaluate("localStorage.getItem('hqVoice')") == "off"
+    assert page.evaluate("localStorage.getItem('bs.voice')") == "off"
 
 
 def test_sound_effects_button_and_clips(page, live_server):
@@ -120,7 +120,7 @@ def test_sound_effects_button_and_clips(page, live_server):
     btn.click()
     sync_api.expect(btn).to_have_attribute("data-level", "off")
     sync_api.expect(btn).not_to_have_class(re.compile(r"(^|\s)on(\s|$)"))
-    assert page.evaluate("localStorage.getItem('hq.sfx')") == "0"
+    assert page.evaluate("localStorage.getItem('bs.sfx')") == "0"
     page.reload()
     sync_api.expect(page.locator("#sfxBtn")).to_have_attribute("data-level", "off")
     bad = page.evaluate("""async () => {

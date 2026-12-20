@@ -1,7 +1,7 @@
 // renderer.js: which way the 3D board draws (issue #135 step 6): WebGPU, the browser's newer way to the graphics
 // card, or WebGL 2, the one every browser has. Both run the same three.js renderer class, scene and materials.
 //
-// What it owns: the choice ("auto", "webgpu", "webgl"), kept in this browser (localStorage "hq.renderer"; set on the
+// What it owns: the choice ("auto", "webgpu", "webgl"), kept in this browser (localStorage "bs.renderer"; set on the
 // Settings screen, js/board/settings.js), and working out what it means here. What it does not own: making the
 // renderer (board3d/core.js, once, when the 3D view loads, which is why a new choice needs a reload). The small
 // renderers of the portraits and the title screen stay on WebGL 2: they have nothing to gain.
@@ -11,7 +11,7 @@
 // server's address gets WebGL 2.
 
 const RENDERERS = [["auto", "Auto"], ["webgpu", "WebGPU"], ["webgl", "WebGL 2"]];
-const KEY = "hq.renderer";
+const KEY = "bs.renderer";
 function rendererChoice() {
   let v = null;
   try { v = localStorage.getItem(KEY); } catch (e) { /* private mode: nothing kept */ }

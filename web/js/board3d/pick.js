@@ -66,9 +66,10 @@ function pickProxy(g, height, info) {
   g.add(m);
   pickables.push(m);
 }
-function monsterProxy(g, m, height) {
+function monsterProxy(g, m, height, num = null) {
   if (!(S.monsters || {})[m.id]) return;  // a killed one still standing for its burst: nothing to select
-  const name = m.name || (MON[m.t] || {}).name || m.t;
+  const baseName = m.name || (MON[m.t] || {}).name || m.t;
+  const name = !m.name && num ? `${baseName} ${num}` : baseName;
   const hp = m.hp ?? m.body ?? m.maxHp ?? m.maxBody;
   const maxHp = m.maxHp ?? m.maxBody ?? hp;
   const move = m.movement ?? m.move ?? 0;

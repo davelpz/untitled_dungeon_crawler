@@ -41,7 +41,7 @@ def open_phone(page, live_server, heroes=None, **ctx):
     c = page.context.browser.new_context(**(ctx or PHONE))
     _OPEN.append(c)
     if heroes:
-        c.add_init_script(f"localStorage.setItem('hq.phone.heroes', JSON.stringify({heroes!r}))")
+        c.add_init_script(f"localStorage.setItem('bs.phone.heroes', JSON.stringify({heroes!r}))")
     ph = c.new_page()
     ph.set_default_timeout(ACTION_TIMEOUT)
     seen: list[str] = []
@@ -78,7 +78,7 @@ def test_a_phone_joins_as_the_dwarf_and_defends_while_the_big_screen_follows(pag
     expect(ph.locator(".banner")).to_contain_text("You play next")
     expect(ph.locator(".pips .body")).to_have_text("7")
     expect(ph.locator(".cardbtn .cap")).to_contain_text(["Shortsword"])
-    assert ph.evaluate("localStorage.getItem('hq.phone.heroes')") == '["dwarf"]'
+    assert ph.evaluate("localStorage.getItem('bs.phone.heroes')") == '["dwarf"]'
     # A card opens full size and closes again.
     ph.locator(".cardbtn").first.tap()
     expect(ph.locator("#cardview img.big")).to_have_attribute("alt", "Shortsword")
@@ -257,7 +257,7 @@ def test_a_phone_lets_its_heroes_go(page, live_server):
     expect(ph.locator(".jtile.on")).to_have_count(0)
     expect(ph.locator('[data-act="leave"]')).to_have_count(0)        # nothing left to stop playing
     expect(page.locator("#heroes .hero:has(.onphone)")).to_have_count(0)
-    assert ph.evaluate("localStorage.getItem('hq.phone.heroes')") == "[]"
+    assert ph.evaluate("localStorage.getItem('bs.phone.heroes')") == "[]"
     assert not errors, errors
 
 

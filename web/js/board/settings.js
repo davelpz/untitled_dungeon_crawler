@@ -10,10 +10,10 @@
 // What it owns: drawing the controls from the current values and handing each change to the module that owns
 // the setting. What it does not own: the settings themselves. Each stays where it was, stored as it was
 // (localStorage), so nothing changes for a browser that already played: the view and the 3D options in
-// board/view3d.js ("hq.boardView", "hq.settings3d"), the title screen's look in title/backdrop.js
-// ("hq.titleStyle"), the voice in board/voice.js ("hqVoice", and "hq.voiceSource"
-// for server or browser voice), the sound effects in board/sfx.js ("hq.sfx"), the renderer in js/renderer.js
-// ("hq.renderer").
+// board/view3d.js ("bs.boardView", "bs.settings3d"), the title screen's look in title/backdrop.js
+// ("bs.titleStyle"), the voice in board/voice.js ("bs.voice", and "bs.voiceSource"
+// for server or browser voice), the sound effects in board/sfx.js ("bs.sfx"), the renderer in js/renderer.js
+// ("bs.renderer").
 // Who plays Zargon is the campaign's, not this browser's: game/state autoZargon and zargonVoice (issue #105), sent to
 // the server so every screen at the table shows the same. The three choices on the Zargon tab are made of those two.
 import { $, act, esc, S } from "./core.js";
@@ -61,7 +61,7 @@ async function loadZargon() {
 // The three ways to play him, from the two settings in the save.
 const whoNow = () => (!S.autoZargon ? "app" : S.zargonVoice ? "voice" : "table");
 // The model the voice card offers when it is chosen: the one last used here, else the first the server lists.
-const LAST_VOICE = "hq.lastZargonVoice";
+const LAST_VOICE = "bs.lastZargonVoice";
 function lastVoice() {
   let v = null;
   try { v = localStorage.getItem(LAST_VOICE); } catch {}

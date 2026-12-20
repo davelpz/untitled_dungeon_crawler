@@ -34,6 +34,9 @@ function monsterGroups() {
     g.members.push(m);
   }
   const groups = [...byKey.values()];
+  for (const g of groups) {
+    g.members.sort((a, b) => String(a.id).localeCompare(String(b.id)));
+  }
   // Named bosses first, then toughest monster types first.
   groups.sort((a, b) => {
     if (a.isBoss !== b.isBoss) return a.isBoss ? -1 : 1;
@@ -120,6 +123,13 @@ function renderMonsters() {
   if (openMonsterKey) openMonster(openMonsterKey);
 }
 
+const COUNT_WORDS = ["Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
+function countPhrase(n, isBoss) {
+  if (isBoss) return "Named Boss";
+  const w = COUNT_WORDS[n] || String(n);
+  return `${w} on the board`;
+}
+
 function openMonster(key) {
   const g = monsterGroups().find(x => x.key === key);
   if (!g) { closeMonster(); return; }
@@ -131,7 +141,8 @@ function openMonster(key) {
   const eva = m.evasion ?? 10;
   const arm = typeof m.armor === "number" ? m.armor : 0;
   const mv = m.movement ?? m.move ?? 6;
-  const tile = (k, v, color) => `<div class="tile"><div class="k" style="${color ? `color:${color}` : ""}">${k}</div><div class="v">${v}</div></div>`;
+  const statBox = (iconCls, val, label, title) =>
+    `<div class="m-statbox" title="${esc(title)}">${statHtml(iconCls, val, title)}<span class="m-statlbl">${esc(label)}</span></div>`;
 
   const traits = [];
   if (m.statue) traits.push("Sleeping statue (cannot act or be harmed until awakened)");
@@ -142,12 +153,12 @@ function openMonster(key) {
     traits.push(`Dread Spells: ${sp}`);
   }
   const traitsHtml = traits.length
-    ? `<h3>Special</h3><ul class="m-traits">${traits.map(t => `<li>${esc(t)}</li>`).join("")}</ul>`
+    ? `<ul class="m-traits">${traits.map(t => `<li>${esc(t)}</li>`).join("")}</ul>`
     : "";
 
   const membersHtml = g.members.map((x, i) => {
     const xhp = hpOf(x), xmax = maxHpOf(x);
-    const label = g.members.length > 1 ? `${g.label} #${i + 1}` : g.label;
+    const label = g.members.length > 1 ? `${g.label} ${i + 1}` : g.label;
     const isSel = ui.selected === x.id;
     const status = [];
     if (x.actionsPenalty) status.push(`Staggered (-${x.actionsPenalty} Action)`);
@@ -157,36 +168,39 @@ function openMonster(key) {
     return `<div class="m-row${isSel ? " selected" : ""}">
       <div class="m-row-main">
         <strong>${esc(label)}</strong>
-        <span class="m-hp">HP ${xhp}/${xmax}</span>
         ${statusTxt}
         ${fxChips(x)}
       </div>
-      <button type="button" class="mini${isSel ? " on" : ""}" data-select-monster="${esc(x.id)}">${isSel ? "Targeted" : "Target"}</button>
+      <div class="m-row-right">
+        <span class="m-hp"><span class="m-heart" aria-hidden="true">&#9829;</span> ${xhp} of ${xmax}</span>
+        <button type="button" class="m-selbtn${isSel ? " on" : ""}" data-select-monster="${esc(x.id)}">${isSel ? "Selected" : "Select"}</button>
+      </div>
     </div>`;
   }).join("");
 
   const html = `
-    <div class="mhead">
-      <div class="m-head-left">
-        <div class="m-modal-pt">${portraitHtml(g)}</div>
-        <div>
-          <h2 id="monsterModalTitle">${esc(g.label)}${g.isBoss ? ` <small class="htype">${esc(g.typeLabel)}</small>` : ""}${g.members.length > 1 ? ` <small class="htype">&times;${g.members.length}</small>` : ""}</h2>
-          <div class="sub">${g.isBoss ? "Named Boss" : "Revealed Monster"} &middot; 2 Actions per turn (max 1 Attack)</div>
+    <div class="m-dialog">
+      <div class="m-dialog-pt">${portraitHtml(g)}</div>
+      <div class="m-dialog-body">
+        <div class="m-dialog-head">
+          <div>
+            <h2 id="monsterModalTitle">${esc(g.label)}${g.isBoss ? ` <small class="htype">${esc(g.typeLabel)}</small>` : ""}</h2>
+            <div class="m-dialog-sub">${esc(countPhrase(g.members.length, g.isBoss))}</div>
+          </div>
+          <button type="button" class="m-close" data-mact="close" aria-label="Close">&times;</button>
         </div>
+        <div class="m-statrow">
+          ${statBox("atk", `${pwr}d6`, "Power", `Power ${pwr}d6 · Accuracy +${acc}`)}
+          ${statBox("atk", `+${acc}`, "Acc", `Accuracy +${acc}`)}
+          ${statBox("def", eva, "Evasion", `Evasion ${eva}`)}
+          ${statBox("mind", arm, "Armor", `Armor ${arm}`)}
+          ${statBox("body", maxHp, "HP", `Max HP ${maxHp}`)}
+          <div class="m-statbox" title="Movement ${mv} squares"><span class="stat mv"><span class="mv-v">${mv}</span></span><span class="m-statlbl">Move</span></div>
+        </div>
+        ${traitsHtml}
+        <div class="m-list">${membersHtml}</div>
       </div>
-      <button type="button" data-mact="close" aria-label="Close">&times;</button>
-    </div>
-    <div class="tiles">
-      ${tile("HP", maxHp, "#e0605a")}
-      ${tile("Move", mv)}
-      ${tile("Accuracy", `+${acc}`, "#e4c27a")}
-      ${tile("Power", `${pwr}d6`, "#e4c27a")}
-      ${tile("Evasion", eva, "#c9c3b8")}
-      ${tile("Armor", arm, "#79a0ea")}
-    </div>
-    ${traitsHtml}
-    <h3>On the board (${g.members.length})</h3>
-    <div class="m-list">${membersHtml}</div>`;
+    </div>`;
 
   if (html !== lastMonsterHtml || $("monsterModal").hidden) {
     $("monsterModalBody").innerHTML = html;

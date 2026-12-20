@@ -19,8 +19,8 @@ import { held, toast } from "./fx.js";
 import { pickSpellTarget } from "./spells.js";
 import { moveAlly, moveHero, openDoor } from "./turn.js";
 
-const MODE_KEY = "hq.boardView", CAMERA_KEY = "hq.camera3d", SETTINGS_KEY = "hq.settings3d";
-const OLD_GFX_KEY = "hq.graphics3d";      // before phase 8 the graphics choice was saved on its own
+const MODE_KEY = "bs.boardView", CAMERA_KEY = "bs.camera3d", SETTINGS_KEY = "bs.settings3d";
+const OLD_GFX_KEY = "bs.graphics3d";      // before phase 8 the graphics choice was saved on its own
 const DEFAULTS = { gfx: "full", walls: "cut", camSpeed: 1, torches: true, tex: "painted", follow: true };
 const store = {
   get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } },      // private mode: nothing kept

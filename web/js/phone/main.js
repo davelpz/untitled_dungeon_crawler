@@ -5,7 +5,7 @@
 // options, and the same intents the board sends (core.js act). It computes no rules and offers nothing the server
 // would refuse. It loads no 3D: the portraits are pictures (web/portraits/, scripts/make_portraits.py).
 //
-// What it owns: which heroes this phone plays (remembered on the phone, localStorage "hq.phone.heroes"), which screen
+// What it owns: which heroes this phone plays (remembered on the phone, localStorage "bs.phone.heroes"), which screen
 // is up, and when to alert the player (alert.js). The screens are Join and My hero (screens.js), My turn with its
 // sheets (turn.js), the Map (map.js: walking, doors, traps and attacks on my turn, a map to look at otherwise; this
 // module walks the path square by square and pans the view), and Defend and Attack, which draw themselves while the
@@ -19,7 +19,7 @@ import { DefendThrow } from "./defend.js";
 import { DiceTray } from "./dice3d.js";
 import { inView, mapScreen, pathTo, viewBox, viewOn, ZOOMS } from "./map.js";
 
-const KEY = "hq.phone.heroes";
+const KEY = "bs.phone.heroes";
 const ARM_MS = 1200;            // the Defend dice wake this long after the attack shows (the big screen plays the blow)
 const STEP_PAUSE = 154;         // between one square and the next as the hero walks (the big screen's 140 ms, times SLOW)
 

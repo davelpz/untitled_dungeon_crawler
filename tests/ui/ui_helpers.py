@@ -38,7 +38,7 @@ QUEST1 = json.loads((Path(__file__).resolve().parents[2] / "data/quests/base/que
 
 # The browser tests draw with WebGL 2, whatever this computer offers (issue #135 step 6): the WebGPU picture is checked
 # by eye. Only when nothing is chosen yet, so a test that picks a renderer and reloads keeps it.
-ON_WEBGL = "if (localStorage.getItem('hq.renderer') === null) localStorage.setItem('hq.renderer', 'webgl')"
+ON_WEBGL = "if (localStorage.getItem('bs.renderer') === null) localStorage.setItem('bs.renderer', 'webgl')"
 
 class AllSkulls:
     """Fixed dice for the test: every combat die a skull, every red die a 1."""

@@ -20,11 +20,11 @@ import { fxWho } from "./fx.js";
 
 // ---------- Where the sound comes from ----------
 // ``server``: whether lines are made by the server now; ``serverOk``: whether it can. A player may prefer the
-// browser's voice even when the server has one (the Settings screen, issue #70; localStorage "hq.voiceSource").
+// browser's voice even when the server has one (the Settings screen, issue #70; localStorage "bs.voiceSource").
 let server = null;                                    // null until /api/tts/status answers, then true or false
 let serverOk = false;
 let preferBrowser = false;
-try { preferBrowser = localStorage.getItem("hq.voiceSource") === "browser"; } catch (e) {}
+try { preferBrowser = localStorage.getItem("bs.voiceSource") === "browser"; } catch (e) {}
 fetch("/api/tts/status").then(r => r.json()).then(j => { serverOk = !!j.ok; server = serverOk && !preferBrowser; })
   .catch(() => { server = false; }).finally(() => setVoiceBtn());
 function canRead() { return "speechSynthesis" in window && typeof SpeechSynthesisUtterance === "function"; }
@@ -208,7 +208,7 @@ function checkSpeech() {
 // one talks. Lines are spoken when the dice land, never before. Browsers stay silent until the page has
 // had a click; after the first click (a roll, a button) call-outs play by themselves.
 let voiceOn = false;
-try { voiceOn = localStorage.getItem("hqVoice") === "on"; } catch (e) {}
+try { voiceOn = localStorage.getItem("bs.voice") === "on"; } catch (e) {}
 function setVoiceBtn() {
   const b = $("voiceBtn");
   b.classList.toggle("on", voiceOn); b.setAttribute("aria-pressed", String(voiceOn));
@@ -218,7 +218,7 @@ function setVoiceBtn() {
 }
 function setVoice(on) {
   voiceOn = !!on;
-  try { localStorage.setItem("hqVoice", voiceOn ? "on" : "off"); } catch (e) {}
+  try { localStorage.setItem("bs.voice", voiceOn ? "on" : "off"); } catch (e) {}
   if (!voiceOn) stopAll();
   setVoiceBtn();
   if (voiceOn) say("Voice on.");
@@ -228,7 +228,7 @@ $("voiceBtn").addEventListener("click", () => setVoice(!voiceOn));
 function voiceSources() { return { server: serverOk, browser: canRead(), using: server ? "server" : "browser" }; }
 function setVoiceSource(src) {
   preferBrowser = src === "browser";
-  try { localStorage.setItem("hq.voiceSource", preferBrowser ? "browser" : "server"); } catch (e) {}
+  try { localStorage.setItem("bs.voiceSource", preferBrowser ? "browser" : "server"); } catch (e) {}
   stopAll();
   server = serverOk && !preferBrowser;
   setVoiceBtn();

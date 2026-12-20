@@ -8,7 +8,7 @@
 // web/sounds/ (the board's .ogg clips do not play in every iPhone browser). A browser plays nothing until the page
 // has been tapped: the tap that picks a hero unlocks the sound (unlock()), and after a reload the first tap anywhere
 // does (main.js shows "Tap for sound" until then).
-const KEY = "hq.phone.sound";
+const KEY = "bs.phone.sound";
 let on = true;
 try { on = localStorage.getItem(KEY) !== "off"; } catch (e) { /* private mode: sound stays on */ }
 let ac = null;

@@ -8,7 +8,7 @@
 //   plain    the logo and the menu over a dimmed view of the game (the first title screen; no 3D, for slower
 //            computers, and what a browser without WebGL gets)
 //
-// The choice is kept in this browser (localStorage "hq.titleStyle") and set on the Settings screen (board/settings.js).
+// The choice is kept in this browser (localStorage "bs.titleStyle") and set on the Settings screen (board/settings.js).
 //
 // What it owns: the look's class on #title, the backdrop's start and stop, the stored choice.
 // What it does not own: the menu, its panels or what they do (js/board/title.js), or the 3D scenes (title/stage.js).
@@ -17,7 +17,7 @@ import { start, stop } from "./stage.js";
 import { coverBoard } from "../board/view3d.js";
 
 const TITLE_STYLES = [["hall", "The Hall"], ["gaze", "Malakor's Gaze"], ["plain", "Plain (no 3D)"]];
-const KEY = "hq.titleStyle";
+const KEY = "bs.titleStyle";
 const store = {
   get: () => { try { return localStorage.getItem(KEY); } catch (e) { return null; } },
   set: v => { try { localStorage.setItem(KEY, v); } catch (e) {} },

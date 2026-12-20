@@ -9,7 +9,7 @@
 // reloads when its game goes away: main.js), the game's own screens, or any rule.
 //
 // When it shows: whenever the board is opened in a new tab or window. A reload in the same tab goes straight back
-// to the game (sessionStorage "hq.inGame"), so Ctrl+F5 after an update does not stop at the title. The owner's
+// to the game (sessionStorage "bs.inGame"), so Ctrl+F5 after an update does not stop at the title. The owner's
 // #zargon view never shows it. While it is up the board still draws behind it, but nothing pops up or speaks
 // (main.js render() checks ui.title).
 import { $, act, busyWhile, esc, HERO_META, peek, requestRender, S, ui } from "./core.js";
@@ -19,7 +19,7 @@ import { openQuestBook, setTitleBook } from "./questbook.js";
 import { drawSettings } from "./settings.js";
 import { titleHidden, titlePanel, titleShown } from "../title/backdrop.js";
 
-const IN_GAME = "hq.inGame";
+const IN_GAME = "bs.inGame";
 const session = {
   get: k => { try { return sessionStorage.getItem(k); } catch (e) { return null; } },
   set: (k, v) => { try { if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (e) {} },

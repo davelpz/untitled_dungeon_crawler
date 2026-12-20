@@ -42,7 +42,7 @@ def page(live_server):
         ctx.add_init_script(ON_WEBGL)
         # 3D is the default view (phase 8); most tests click the 2D board, so a fresh browser starts there here.
         # (Only when nothing is saved yet: a test that picks 3D and reloads keeps it.)
-        ctx.add_init_script("if (localStorage.getItem('hq.boardView') === null) localStorage.setItem('hq.boardView', '2d')")
+        ctx.add_init_script("if (localStorage.getItem('bs.boardView') === null) localStorage.setItem('bs.boardView', '2d')")
         pg = ctx.new_page()
         pg.set_default_timeout(ACTION_TIMEOUT)
         errors: list[str] = []

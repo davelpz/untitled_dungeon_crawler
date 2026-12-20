@@ -47,7 +47,7 @@ def test_the_3d_switch_draws_the_game_and_follows_it(page, live_server):
     expect(page.locator("#board")).to_be_hidden()
     expect(page.locator("#view3dBox canvas")).to_be_visible()
     assert page.evaluate("b3d.stats().running") is True
-    assert page.evaluate("localStorage.getItem('hq.boardView')") == "3d"
+    assert page.evaluate("localStorage.getItem('bs.boardView')") == "3d"
 
     # A change made by Claude reaches the 3D view (the figures layer follows every push).
     mcp_merge(live_server.mcp_url, {"heroes": {"barbarian": {"x": 3, "y": 16}}})
@@ -95,7 +95,7 @@ def test_the_3d_switch_draws_the_game_and_follows_it(page, live_server):
     expect(page.locator("#board")).to_be_visible()
     expect(page.locator("#view3dBox")).to_be_hidden()
     assert page.evaluate("b3d.stats().running") is False            # no frame loop while hidden
-    assert page.evaluate("localStorage.getItem('hq.boardView')") == "2d"
+    assert page.evaluate("localStorage.getItem('bs.boardView')") == "2d"
 
 
 def test_a_hero_turn_and_a_door_from_the_3d_view(page, live_server):
@@ -229,10 +229,10 @@ def test_the_renderer_choice_is_kept_and_asks_for_a_reload(page, live_server):
     expect(page.locator("#stRendererNote")).to_contain_text("Drawing with WebGL 2")
     pick(page, "stRenderer", "auto")
     expect(page.locator("#stReload")).to_be_visible()
-    assert page.evaluate("localStorage.getItem('hq.renderer')") == "auto"
+    assert page.evaluate("localStorage.getItem('bs.renderer')") == "auto"
     pick(page, "stRenderer", "webgl")
     expect(page.locator("#stReload")).to_have_count(0)
-    page.evaluate("localStorage.setItem('hq.renderer', 'nonsense')")
+    page.evaluate("localStorage.setItem('bs.renderer', 'nonsense')")
     assert page.evaluate("import('/js/renderer.js').then(m => m.rendererChoice())") == "auto"
 
 
@@ -261,7 +261,7 @@ def test_a_new_browser_starts_in_3d_and_falls_back_to_2d_when_3d_cannot_start(pa
                 expect(pg.locator("body")).not_to_have_class(re.compile(r"\bis3d\b"))
                 expect(pg.locator("#toast .big")).to_have_text("The 3D view could not start")
                 expect(pg.locator("#toast .small")).to_contain_text("Menu, Settings")
-                assert pg.evaluate("localStorage.getItem('hq.boardView')") is None
+                assert pg.evaluate("localStorage.getItem('bs.boardView')") is None
         finally:
             ctx.close()
 
@@ -302,7 +302,7 @@ def test_the_camera_follows_the_hero_whose_turn_it_is(page, live_server):
     sync_api.expect(page.locator("#banner")).to_contain_text("Elf's turn")
     page.wait_for_timeout(900)
     assert page.evaluate("b3d.target()") == {"x": 13, "z": 9}
-    assert page.evaluate("JSON.parse(localStorage.getItem('hq.settings3d')).follow") is False
+    assert page.evaluate("JSON.parse(localStorage.getItem('bs.settings3d')).follow") is False
 
 
 def test_a_room_filled_with_rock_gets_no_dressing(page, live_server):

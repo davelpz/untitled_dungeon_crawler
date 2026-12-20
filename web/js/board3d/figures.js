@@ -83,18 +83,66 @@ function figureKey(m) {
   return named && models[named] ? named : m.t;
 }
 
+// Numbered circle badge sprite (1, 2, 3...) floating over duplicate unnamed monsters of the same type.
+const numBadges = new Map();
+function numBadgeSprite(n) {
+  let mat = numBadges.get(n);
+  if (!mat) {
+    const c = document.createElement("canvas");
+    c.width = c.height = 128;
+    const g = c.getContext("2d");
+    g.beginPath(); g.arc(64, 64, 52, 0, Math.PI * 2);
+    g.fillStyle = "rgba(16, 13, 18, 0.92)";
+    g.fill();
+    g.lineWidth = 6;
+    g.strokeStyle = "#f2e8d4";
+    g.stroke();
+    g.font = "800 66px system-ui, sans-serif";
+    g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillStyle = "#ffffff";
+    g.fillText(String(n), 64, 67);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+    numBadges.set(n, mat);
+  }
+  const s = new THREE.Sprite(mat);
+  s.scale.set(.38, .38, 1);
+  s.renderOrder = 6;
+  return s;
+}
+
+// Map unnamed monsters of duplicated types to 1..N in deterministic id order.
+function duplicateMonsterNumbers(list) {
+  const byType = new Map();
+  for (const m of list) {
+    if (m.ghost || m.name) continue;
+    if (!byType.has(m.t)) byType.set(m.t, []);
+    byType.get(m.t).push(m);
+  }
+  const nums = new Map();
+  for (const arr of byType.values()) {
+    if (arr.length < 2) continue;
+    arr.sort((a, b) => String(a.id).localeCompare(String(b.id)));
+    arr.forEach((m, i) => nums.set(m.id, i + 1));
+  }
+  return nums;
+}
+
 function addFigures() {
   const held = ctx.held || {};
   // A killed monster stays standing until its burst plays (held.ghosts, from fx.js).
   const ghosts = Object.values(held.ghosts || {}).filter(g => !(S.monsters || {})[g.id])
     .map(g => ({ id: g.id, t: g.t, name: g.name, x: g.x, y: g.y, body: 0, maxBody: 1, ghost: true }));
   const mons = [...Object.values(S.monsters || {}), ...ghosts];
+  const dupNums = duplicateMonsterNumbers(mons);
   for (const m0 of mons) {
     // A monster whose move has not played yet stays on its old square (held.moves, from fx.js).
     const hold = (held.moves || {})[m0.id];
     const m = hold ? { ...m0, x: hold[0], y: hold[1] } : m0;
     const mm = MON[m.t] || { abbr: "?" };
     const key = figureKey(m);
+    const num = dupNums.get(m.id) || null;
     if (opt.fig === "model" && models[key]) {
       // A monster has no facing in game/state: it turns to the one it last fought, while that one stands next to
       // it, else to the nearest living hero.
@@ -108,7 +156,12 @@ function addFigures() {
         const l = labelSprite(m.name, mMax > 1 ? [mHp, mMax] : null);
         l.position.y = FIGURE_MODELS[key].height + .2; g.add(l);
       }
-      monsterProxy(g, m, FIGURE_MODELS[key].height);
+      if (num) {
+        const b = numBadgeSprite(num);
+        b.position.y = FIGURE_MODELS[key].height + .48;
+        g.add(b);
+      }
+      monsterProxy(g, m, FIGURE_MODELS[key].height, num);
       continue;
     }
     const g = standee(m.x + .5, m.y + .5, tokenTex(mm.abbr || "?", m.statue ? "#6b6f74" : m.name ? "#1f4d2c" : "#2f6a3c", false, m.statue ? "#c9ced3" : "#0f2416"), .75, 128 / 192);
@@ -117,7 +170,8 @@ function addFigures() {
     if (m.ghost) continue;
     const mHp = m.hp ?? m.body, mMax = m.maxHp ?? m.maxBody ?? mHp;
     if (m.name || mMax > 1) { const l = labelSprite(m.name, mMax > 1 ? [mHp, mMax] : null); l.position.y = 1.0; g.add(l); }
-    monsterProxy(g, m, .9);
+    if (num) { const b = numBadgeSprite(num); b.position.y = 1.28; g.add(b); }
+    monsterProxy(g, m, .9, num);
   }
   for (const a of Object.values(S.allies || {})) {
     if (a.alive === false) { fallenToken(a.x, a.y, a.color || "#8a6d1f"); continue; }
