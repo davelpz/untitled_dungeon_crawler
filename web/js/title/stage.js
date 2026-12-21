@@ -280,7 +280,8 @@ function frame(now) {
 // WebGPURenderer on its WebGL 2 backend, as on the board (issue #135), and starts asynchronously.
 async function start(which, canvas) {
   if (running === which) return true;
-  stop();
+  const fresh = stop();
+  if (fresh && canvas && !canvas.isConnected) canvas = fresh;
   running = which;
   const made = new THREE.WebGPURenderer({ canvas, antialias: true, powerPreference: "high-performance", forceWebGL: true });
   renderer = made;
@@ -313,8 +314,10 @@ function stop() {
   cancelAnimationFrame(raf);
   raf = 0;
   window.removeEventListener("resize", resize);
+  let fresh = null;
   if (renderer) {
-    renderer.domElement.classList.remove("on");
+    const oldCanvas = renderer.domElement;
+    oldCanvas.classList.remove("on");
     try {
       const gl = renderer.backend && renderer.backend.gl;
       if (gl && gl.getExtension) {
@@ -323,10 +326,15 @@ function stop() {
       }
     } catch (e) { /* ignore if WebGPU or context already lost */ }
     renderer.dispose();
+    if (oldCanvas.parentNode) {
+      fresh = oldCanvas.cloneNode(false);
+      oldCanvas.parentNode.replaceChild(fresh, oldCanvas);
+    }
     renderer = null;
   }
   scene = null;
   running = null;
+  return fresh;
 }
 
 export { start, stop };

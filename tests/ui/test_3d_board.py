@@ -18,7 +18,7 @@ from ui_helpers import (  # noqa: E402
     LOAD_3D,
     ON_WEBGL,
     SETTINGS_NOW,
-    AllSkulls,
+    FixedRolls,
     back_to_game,
     choose_view,
     click_3d,
@@ -129,13 +129,13 @@ def test_selecting_and_attacking_a_monster_from_the_3d_view(page, live_server):
     page.wait_for_function("b3d.stats().marks > 0")                  # its red ring
     click_3d(page, 3.5, 14.5, 0.5, until="ui.selected === 'wm1'")
     page.wait_for_function("ui.selected === 'wm1'")
-    previous = dice.set_rng(AllSkulls())
+    previous = dice.set_rng(FixedRolls(d20=20, d6=6))
     try:
         page.locator("#actions button", has_text="Attack Orc").click()
-        page.wait_for_function("S.turn.actionDone === true")
+        page.wait_for_function("S.turn.actionsLeft === 1")
     finally:
         dice.set_rng(previous)
-    assert page.evaluate("S.monsters.wm1") is None                    # three skulls, no shields: the orc falls
+    assert page.evaluate("S.monsters.wm1") is None                    # nat 20 crit: the orc falls
 
 
 @pytest.mark.smoke
@@ -166,14 +166,13 @@ def test_a_zargon_turn_plays_in_the_3d_view(page, live_server):
     assert mcp_call(live_server.mcp_url, "place_monster", {"type": "orc", "at": [4, 17]})["ok"]
     for nxt in ("Dwarf's turn", "Elf's turn", "Wizard's turn", "Type go in Claude"):
         end_turn_and_expect(page, nxt)
-    previous = dice.set_rng(AllSkulls())
+    previous = dice.set_rng(FixedRolls(d20=18, d6=3))
     try:
         res = mcp_call(live_server.mcp_url, "zargon_turn", {
             "actions": [{"monster": "wm1", "to": [3, 15], "attack": "wizard"}], "narration": "An orc charges!"})
         assert res["ok"], res
         assert page.evaluate("S.fx.ev.map(e => e.type)") == ["move", "mattack"]
         assert page.evaluate("S.fx.ev[0].path.length") == 4                  # three steps: start, two between, end
-        page.locator("#cbx button.cbbtn").click()
         sync_api.expect(page.locator("#round")).to_have_text("Round 2")
     finally:
         dice.set_rng(previous)

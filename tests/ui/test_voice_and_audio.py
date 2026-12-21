@@ -15,7 +15,7 @@ from hqgm import dice
 
 sync_api = pytest.importorskip("playwright.sync_api")
 
-from ui_helpers import LOAD_3D, AllSkulls, end_turn_and_expect, mcp_call, mcp_merge  # noqa: E402
+from ui_helpers import LOAD_3D, FixedRolls, end_turn_and_expect, mcp_call, mcp_merge  # noqa: E402
 
 
 def test_the_quest_story_is_read_aloud_when_the_voice_is_on(page, live_server):
@@ -79,29 +79,25 @@ def test_voice_call_outs_are_off_until_turned_on_then_speak_as_the_dice_land(pag
     end_turn_and_expect(page, "Elf's turn")
     end_turn_and_expect(page, "Wizard's turn")
     end_turn_and_expect(page, "Type go in Claude")
-    previous = dice.set_rng(AllSkulls())
+    previous = dice.set_rng(FixedRolls(d20=18, d6=3))
     try:
         res = mcp_call(live_server.mcp_url, "zargon_turn", {"actions": [{"monster": "wm1", "attack": "dwarf"}]})
         assert res["ok"], res
-        expect(page.locator("#cbx button.cbbtn")).to_be_visible()
-        page.wait_for_function("window.__said.length >= 2")
-        assert say_lines()[1] == "The Orc attacks the Dwarf! Three skulls."
-        page.locator("#cbx button.cbbtn").click()
         page.wait_for_function("window.__said.length >= 3")
     finally:
         dice.set_rng(previous)
-    assert say_lines()[2] == "The Dwarf loses three Body."            # all skulls: nothing blocked
+    assert say_lines()[1:3] == ["The Orc hits the Dwarf for 5 damage!", "The Dwarf has 7 HP left."]
     # Hero attack lines (the same code the battle panel calls when the dice land).
-    kill = page.evaluate("""combatLine('attack', {type: 'attack', a: {k: 'h', id: 'barbarian'},
-        d: {k: 'm', id: 'x', t: 'goblin'}, hits: 2, dmg: 1, kill: true, left: 0}, null, 'a')""")
+    kill = page.evaluate("""combatLine('attack', {type: 'attack', d20: 15, hit: true, a: {k: 'h', id: 'barbarian'},
+        d: {k: 'm', id: 'x', t: 'goblin'}, dmg: 4, kill: true, left: 0}, null, 'a')""")
     assert kill in ("The Goblin is slain!", "The Barbarian destroys the Goblin!", "The Goblin falls!")
-    named = page.evaluate("""combatLine('attack', {type: 'attack', a: {k: 'h', id: 'elf'},
-        d: {k: 'm', id: 'v', t: 'gargoyle', name: 'Verag'}, hits: 2, dmg: 2, kill: false, left: 1}, null, 'a')""")
-    assert named == "Two wounds! Verag has one Body left."
-    titled = page.evaluate("""combatLine('attack', {type: 'attack', a: {k: 'h', id: 'elf'},
-        d: {k: 'm', id: 'w', t: 'dread_sorcerer', name: 'Witch Lord', titled: true}, hits: 2, dmg: 2, kill: false,
+    named = page.evaluate("""combatLine('attack', {type: 'attack', d20: 15, hit: true, a: {k: 'h', id: 'elf'},
+        d: {k: 'm', id: 'v', t: 'gargoyle', name: 'Verag'}, dmg: 2, kill: false, left: 1}, null, 'a')""")
+    assert named == "The Elf hits Verag for 2 damage! Verag has 1 HP left."
+    titled = page.evaluate("""combatLine('attack', {type: 'attack', d20: 15, hit: true, a: {k: 'h', id: 'elf'},
+        d: {k: 'm', id: 'w', t: 'dread_sorcerer', name: 'Witch Lord', titled: true}, dmg: 2, kill: false,
         left: 1}, null, 'a')""")
-    assert titled == "Two wounds! The Witch Lord has one Body left."
+    assert titled == "The Elf hits the Witch Lord for 2 damage! The Witch Lord has 1 HP left."
     # Turning it off silences it, and the setting is remembered.
     page.locator("#voiceBtn").click()
     page.evaluate("say('Not heard either.')")

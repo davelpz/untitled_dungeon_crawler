@@ -50,6 +50,22 @@ class AllSkulls:
         return a
 
 
+class FixedRolls:
+    """Deterministic v1.4 d20 + d6 RNG: returns ``d20`` for 1..20 rolls and ``d6`` for 1..6 (or other) rolls."""
+
+    def __init__(self, d20: int = 18, d6: int = 5):
+        self.d20 = d20
+        self.d6 = d6
+
+    def choice(self, seq):
+        return seq[0]
+
+    def randint(self, a: int, b: int) -> int:
+        if b == 20:
+            return max(a, min(b, self.d20))
+        return max(a, min(b, self.d6))
+
+
 def mcp_call(url: str, tool: str, args: dict) -> dict:
     """Call one MCP tool from a separate thread (Playwright's sync API owns this thread's event loop)."""
     out: dict = {}
@@ -123,6 +139,21 @@ def dismiss_card(page, card: str) -> None:
     sync_api.expect(page.locator("#cvFront img")).to_have_attribute("alt", card)
     view.click()
     sync_api.expect(view).to_be_hidden()
+
+
+def cast_spell_on(page, spell: str, target_id: str, kind: str = "monster") -> None:
+    """Cast a single-target v1.4 spell via the two-step board targeting flow."""
+    page.locator("#actions button", has_text="Cast spell").click()
+    sync_api.expect(page.locator("#spellModal")).to_be_visible()
+    page.locator(f'#spellModal [data-spell="{spell}"]').click()
+    sync_api.expect(page.locator("#spellModal")).to_be_hidden()
+    if kind == "hero":
+        page.locator(f'#heroes [data-hero="{target_id}"]').click()
+    else:
+        page.evaluate("([id, k]) => import('/js/board/spells.js').then(m => m.pickSpellTarget(id, k))", [target_id, kind])
+    confirm = page.locator("#actions button.sc-confirm")
+    sync_api.expect(confirm).to_be_visible()
+    confirm.click()
 
 
 def close_ending(page) -> None:

@@ -60,7 +60,7 @@ def test_the_version_shows_in_the_2d_footer_and_on_the_title_screen(page, live_s
 
 
 def test_armory_between_quests(page, live_server):
-    """M7: after end_quest the board opens the armory; buying a Helmet raises the Barbarian's defend."""
+    """M7: after end_quest the board opens the armory; buying Leather Armor raises the Barbarian's Evasion and Armor."""
     expect = sync_api.expect
     expect(page.locator("#banner")).to_contain_text("Barbarian's turn")
     assert mcp_call(live_server.mcp_url, "gm_adjust", {"patch": {"heroes": {"barbarian": {"gold": 300}}},
@@ -68,16 +68,16 @@ def test_armory_between_quests(page, live_server):
     assert mcp_call(live_server.mcp_url, "end_quest", {"outcome": "won"})["ok"]
     close_ending(page)
     armory = open_armory(page)
-    armory.locator('button[data-buy="Helmet"]').click()
-    page.wait_for_function("S.heroes.barbarian.defend === 3")
-    expect(armory.locator('.ar-hero[data-ahero="barbarian"]')).to_contain_text("175g")   # the party's cards
+    armory.locator('button[data-buy="Leather Armor"]').click()
+    page.wait_for_function("S.heroes.barbarian.armor === 1 && S.heroes.barbarian.evasion === 11")
+    expect(armory.locator('.ar-hero[data-ahero="barbarian"]')).to_contain_text("150g")   # the party's cards
     expect(armory.locator('button[data-buy="Plate Mail"]')).to_be_disabled()
     page.locator("#tsArmoryPanel [data-back]").click()                # Done: back to the between-quests menu
     expect(page.locator("#tsMenu")).to_be_visible()
     page.keyboard.press("Escape")
     expect(page.locator("#title")).to_be_visible()                    # between quests the title stays up
     campaign = mcp_call(live_server.mcp_url, "get_campaign", {})
-    assert campaign["heroes"]["barbarian"]["armor"] == ["Helmet"] and campaign["completed"] == [1]
+    assert campaign["heroes"]["barbarian"]["slots"]["body"] == "Leather Armor" and campaign["completed"] == [1]
 
 
 def test_the_quest_book_starts_the_next_quest_between_quests(page, live_server):
@@ -131,8 +131,7 @@ def test_the_quest_book_starts_the_next_quest_between_quests(page, live_server):
 
 
 def test_the_armory_filters_by_use_and_what_the_hero_can_buy(page, live_server):
-    """Playtest (Dave, 29 Nov 2026): filter the shop by Attack, Defend, Potions, Tools, and hide what the
-    hero cannot buy (too dear, owned, or not for them)."""
+    """Filter the shop by Weapons, Armor & Shields, Accessories, Potions & Gear, and hide what the hero cannot buy."""
     expect = sync_api.expect
     expect(page.locator("#banner")).to_contain_text("Barbarian's turn")
     assert mcp_call(live_server.mcp_url, "gm_adjust", {"patch": {"heroes": {"wizard": {"gold": 200}}},
@@ -143,22 +142,21 @@ def test_the_armory_filters_by_use_and_what_the_hero_can_buy(page, live_server):
     shop = page.locator("#armoryBody button[data-buy]")
     page.locator('#armoryBody [data-ahero="wizard"]').click()
     page.locator('#armoryBody [data-akind="potion"]').click()
-    expect(page.locator('#armoryBody button[data-buy="Potion of Speed"]')).to_be_visible()
-    expect(page.locator('#armoryBody button[data-buy="Helmet"]')).to_have_count(0)
+    expect(page.locator('#armoryBody button[data-buy="Potion of Healing"]')).to_be_visible()
+    expect(page.locator('#armoryBody button[data-buy="Chainmail"]')).to_have_count(0)
     names = shop.evaluate_all("bs => bs.map(b => b.dataset.buy)")
-    assert set(names) == {"Potion of Battle", "Potion of Dexterity", "Potion of Restoration", "Potion of Speed",
-                          "Venom Antidote"}
-    page.locator('#armoryBody [data-akind="attack"]').click()
-    assert "Holy Water" in shop.evaluate_all("bs => bs.map(b => b.dataset.buy)")
+    assert set(names) == {"Potion of Healing", "Potion of Strength", "Potion of Defense", "Heroic Brew", "Toolkit"}
+    page.locator('#armoryBody [data-akind="weapon"]').click()
+    assert "Crossbow" in shop.evaluate_all("bs => bs.map(b => b.dataset.buy)")
     page.locator("#armoryBody [data-abuyable]").check()
-    # 200 gold: no Crossbow (not for the Wizard), no Holy Water (400g), no Dagger (he owns one); the Staff fits.
+    # 200 gold: no Crossbow/Greataxe (not for the Wizard); Dagger (25g) and Staff (50g) fit.
     names = shop.evaluate_all("bs => bs.map(b => b.dataset.buy)")
-    assert names and "Crossbow" not in names and "Holy Water" not in names and "Staff" in names and "Dagger" not in names
+    assert names and "Crossbow" not in names and "Greataxe" not in names and "Dagger" in names and "Staff" in names
     assert shop.evaluate_all("bs => bs.every(b => !b.disabled)")
     expect(page.locator("#armoryBody .sec", has_text="For sale")).to_contain_text("showing")
     # The filters stay set for the next hero.
     page.locator('#armoryBody [data-ahero="barbarian"]').click()
-    expect(page.locator('#armoryBody [data-akind="attack"]')).to_have_class("chip school on")
+    expect(page.locator('#armoryBody [data-akind="weapon"]')).to_have_class("chip school on")
     expect(page.locator("#armoryBody [data-abuyable]")).to_be_checked()
 
 
@@ -167,7 +165,7 @@ def test_the_ending_scroll_shows_when_claude_ends_the_quest(page, live_server):
     outcome, Claude's closing words (epilogue), and the rewards and the fallen. It stays until clicked."""
     expect = sync_api.expect
     expect(page.locator("#banner")).to_contain_text("Barbarian's turn")
-    mcp_merge(live_server.mcp_url, {"heroes": {"elf": {"alive": False, "body": 0}}})
+    mcp_merge(live_server.mcp_url, {"heroes": {"elf": {"alive": False, "hp": 0, "body": 0}}})
     page.wait_for_function("S.heroes.elf.alive === false")
     res = mcp_call(live_server.mcp_url, "end_quest", {"outcome": "won", "give": {"elf": "dwarf"},
                                                       "epilogue": "Verag is dust. The catacombs fall quiet."})
@@ -208,7 +206,7 @@ def test_the_players_end_the_quest_and_say_who_carries_the_fallen_heros_things(p
     """Issue #105 step 3: "End the quest" on the board, no Claude. The Dwarf fell, so the board asks first."""
     expect = sync_api.expect
     expect(page.locator("#banner")).to_contain_text("Barbarian's turn")
-    mcp_merge(live_server.mcp_url, {"heroes": {"dwarf": {"body": 0, "alive": False}}, "dead": ["ga1"]})
+    mcp_merge(live_server.mcp_url, {"heroes": {"dwarf": {"hp": 0, "body": 0, "alive": False}}, "dead": ["ga1"]})
     assert mcp_call(live_server.mcp_url, "gm_adjust", {"patch": {"heroes": {"barbarian": {"x": 1}}},
                                                        "reason": "back on the stairs"})["ok"]
     page.locator("#actions button", has_text="End the quest").click()
@@ -289,7 +287,7 @@ def test_the_title_screen_loads_starts_and_deletes_campaigns(page, live_server):
     heroes = page.locator(".nc-hero")
     expect(heroes).to_have_count(4)
     expect(page.locator(".nc-hero[aria-pressed=true]")).to_have_count(4)  # the four base heroes, to start with
-    expect(page.locator(".nc-hero[data-hero=barbarian]")).to_contain_text("Body 8")
+    expect(page.locator(".nc-hero[data-hero=barbarian]")).to_contain_text("HP 14")
     for hid in ("barbarian", "dwarf"):                                     # leave two out
         page.locator(f".nc-hero[data-hero={hid}]").click()
     expect(page.locator(".nc-order li")).to_have_count(2)

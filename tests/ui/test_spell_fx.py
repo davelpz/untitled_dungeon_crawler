@@ -8,10 +8,14 @@ from __future__ import annotations
 
 import pytest
 
+from hqgm import dice
+
 sync_api = pytest.importorskip("playwright.sync_api")
 
 from ui_helpers import (  # noqa: E402
     LOAD_3D,
+    FixedRolls,
+    cast_spell_on,
     choose_view,
     dismiss_card,
     end_turn_and_expect,
@@ -24,37 +28,27 @@ from ui_helpers import (  # noqa: E402
 
 
 def test_spells_and_items_from_the_board(page, live_server):
-    """M6: the spell picker, the Use and Give buttons in the hero popup, and effect badges."""
+    """M6: the spell picker + two-step board targeting, Use/Give in the hero popup, and effect badges."""
     keep_cards_up(page)
     expect = sync_api.expect
     expect(page.locator("#banner")).to_contain_text("Barbarian's turn")
     assert mcp_call(live_server.mcp_url, "place_monster", {"type": "orc", "at": [4, 17]})["ok"]      # wm1
     assert mcp_call(live_server.mcp_url, "place_monster", {"type": "orc", "at": [4, 14]})["ok"]      # wm2
     assert mcp_call(live_server.mcp_url, "gm_adjust", {
-        "patch": {"items": {"wizard": ["Potion of Strength", "Potion of Defense"], "barbarian": ["Potion of Battle"]},
+        "patch": {"items": {"wizard": ["Potion of Strength", "Potion of Defense"]},
                   "heroes": {"barbarian": {"x": 4, "y": 16}}},
         "reason": "Test kit."})["ok"]
 
-    # Potion of Battle: the attack waits after the roll; the hero rerolls before the orc defends.
-    page.locator("#actions button", has_text="Attack").first.click()
-    page.locator("#actions button", has_text="Reroll (Potion of Battle)").click()
-    dismiss_card(page, "Potion of Battle")
-    page.wait_for_function("S.itemsUsed && S.itemsUsed.barbarian && S.itemsUsed.barbarian.includes('Potion of Battle')")
-    assert page.evaluate("S.turn.actionDone") is True and page.evaluate("!S.turn.attackRoll")
     end_turn_and_expect(page, "Dwarf's turn")
     end_turn_and_expect(page, "Elf's turn")
     end_turn_and_expect(page, "Wizard's turn")
 
-    # Spell picker: Tempest on the orc.
-    page.locator("#actions button", has_text="Cast spell").click()
-    expect(page.locator("#spellModal")).to_be_visible()
-    page.locator('#spellModal [data-spell="Tempest"]').click()
-    page.locator("#spellModal button.tgt", has_text="wm2").click()
-    expect(page.locator("#spellModal")).to_be_hidden()
+    # Spell picker + two-step board targeting: Tempest on wm2.
+    cast_spell_on(page, "Tempest", "wm2", "monster")
     dismiss_card(page, "Tempest")
-    assert page.evaluate("S.monsters.wm2.skipRound") == 1
-    assert page.evaluate("S.spellsUsed.wizard") == ["Tempest"]
-    # Cast once per quest: the card is now stamped and cannot be picked again.
+    assert page.evaluate("S.monsters.wm2.actionsPenalty") == 1
+    assert page.evaluate("S.heroes.wizard.cooldowns.Tempest") == 4
+    # On cooldown: the card is stamped and cannot be picked again this turn.
     page.evaluate("openSpells()")
     expect(page.locator('#spellModal [data-spell="Tempest"]')).to_be_disabled()
     page.evaluate("closeSpells()")
@@ -63,135 +57,128 @@ def test_spells_and_items_from_the_board(page, live_server):
     page.locator('#heroes [data-hero="wizard"]').click()
     page.locator('#heroModal button[data-use="0"]').click()
     dismiss_card(page, "Potion of Strength")
-    expect(page.locator("#heroModal .fxchip")).to_contain_text("+2 attack")
+    expect(page.locator("#heroModal .fxchip")).to_contain_text("+2d6 Power")
     page.locator('#heroModal button[data-give="0"]').click()
     page.locator("#heroModal button.tgt", has_text="Elf").click()
     page.wait_for_function("S.items.elf && S.items.elf.includes('Potion of Defense')")
     assert page.evaluate("S.items.wizard") == []
-    expect(page.locator('#heroes [data-hero="wizard"] .fxchip')).to_contain_text("+2 attack")
-    # A weapon is given the same way (Dave, 12 Dec 2026): the Wizard hands the weapon in his hand to the Dwarf.
-    held = page.evaluate("S.heroes.wizard.weapon")
-    page.locator('#heroModal button[data-givew="0"]').click()
+    expect(page.locator('#heroes [data-hero="wizard"] .fxchip')).to_contain_text("+2d6 Power")
+    # Give the Wizard's Main Hand weapon to the Dwarf.
+    held = page.evaluate("S.heroes.wizard.slots.mainHand")
+    page.locator('#heroModal button[data-givew="mainHand"]').click()
     page.locator("#heroModal button.tgt", has_text="Dwarf").click()
-    # The Dwarf takes it as a weapon if he can fight with it, or carries it among his items if not. (Wait for
-    # that, not for the Wizard to lose it: a hero with no weapons list has nothing to lose before the reply.)
-    page.wait_for_function(f"[...(S.heroes.dwarf.weapons || []), ...((S.items || {{}}).dwarf || [])].includes({held!r})")
-    assert page.evaluate("S.heroes.wizard.weapon") != held
+    page.wait_for_function(
+        f"((S.items || {{}}).dwarf || []).includes({held!r}) || (S.heroes.dwarf.slots || {{}}).mainHand === {held!r}"
+    )
+    assert page.evaluate("S.heroes.wizard.slots.mainHand") != held
 
 
-def test_a_spell_plays_after_its_card_is_closed(page, live_server, rig):
+def test_a_spell_plays_after_its_card_is_closed(page, live_server):
     """Dave, 14 Dec 2026: the spell card hid the monster falling. A fire spell's outcome waits for the card: while
-    it is up the slain orc still stands (held) and the resist roll is not thrown; once it is closed the fire plays,
-    the dice are thrown and then the orc falls. (The server runs in this process, so rig fixes its dice.)"""
+    it is up the slain orc still stands (held) and the dice are not thrown; once it is closed the fire plays,
+    the dice are thrown and then the orc falls."""
     keep_cards_up(page)
     expect = sync_api.expect
-    rig(reds=(2,))                                     # the orc fails to resist (5 or 6 saves)
     expect(page.locator("#banner")).to_contain_text("Barbarian's turn")
     assert mcp_call(live_server.mcp_url, "place_monster", {"type": "orc", "at": [4, 17]})["ok"]      # wm1
     end_turn_and_expect(page, "Dwarf's turn")
     end_turn_and_expect(page, "Elf's turn")
     end_turn_and_expect(page, "Wizard's turn")
-    # In 3D, noting what the view is asked to play (15 Dec 2026: the event's id overwrote the animation's name on
-    # the way, so the 3D view was asked for an unknown spell and no fire was ever drawn).
     choose_view(page, "3d")
     page.wait_for_function("window.b3d && b3d.stats().figures > 0", timeout=LOAD_3D)
     page.evaluate("""import('/js/board3d/board3d.js').then(m => { const play = m.fx.spell; window.played = [];
         m.fx.spell = r => { const ms = play(r); window.played.push({ ...r, ms }); return ms; }; })""")
-    page.locator("#actions button", has_text="Cast spell").click()
-    page.locator('#spellModal [data-spell="Fire of Wrath"]').click()
-    page.locator("#spellModal button.tgt", has_text="wm1").click()
-    expect(page.locator("#cardView")).to_be_visible()
-    page.wait_for_function("S.fx && S.fx.ev && S.fx.ev[0].type === 'spell'")
+    previous = dice.set_rng(FixedRolls(d20=20, d6=6))
+    try:
+        cast_spell_on(page, "Firebolt", "wm1", "monster")
+        expect(page.locator("#cardView")).to_be_visible()
+        page.wait_for_function("S.fx && S.fx.ev && S.fx.ev[0].type === 'spell'")
+    finally:
+        dice.set_rng(previous)
     ev = page.evaluate("S.fx.ev[0]")
-    assert ev["fx"] == "fireWrath" and ev["d"]["id"] == "wm1" and ev["kill"] and ev["resist"] == [2]
+    assert ev["fx"] == "firebolt" and ev["d"]["id"] == "wm1" and ev["kill"], ev
     ghosts = "import('/js/board/fx.js').then(m => Object.keys(m.held.ghosts))"
     thrown = "!!document.querySelector('#diceThrow.on')"
     page.wait_for_timeout(600)
-    assert page.evaluate(thrown) is False              # the resist roll waits for the card
+    assert page.evaluate(thrown) is False              # the dice wait for the card
     assert page.evaluate(ghosts) == ["wm1"]            # gone from the state, still drawn while the card is up
     assert page.evaluate("window.played") == []        # and so does the fire
-    # The result is not given away either (Dave, 15 Dec 2026): the log stops at the cast, the tray at the last roll.
-    expect(page.locator("#log")).to_contain_text("casts Fire of Wrath")
+    expect(page.locator("#log")).to_contain_text("casts Firebolt")
     expect(page.locator("#log")).not_to_contain_text("destroyed")
-    expect(page.locator("#dice")).not_to_contain_text("resists")
     shown = "import('/js/board/core.js').then(m => 'wm1' in m.shownState().monsters)"
-    assert page.evaluate(shown)                        # with its name and Body marks, in 3D and on the 2D board
-    # The dice are up for under two seconds, and without a graphics card a 3D frame can take three, so a test that
-    # looks once a frame misses them: note the throw when it happens.
+    assert page.evaluate(shown)
     page.evaluate("""() => new MutationObserver(() => { if (document.querySelector('#diceThrow.on')) window.thrown = true; })
         .observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] })""")
-    dismiss_card(page, "Fire of Wrath")
+    dismiss_card(page, "Firebolt")
     page.wait_for_function("window.played.length === 1")
     cast = page.evaluate("window.played[0]")
-    assert cast["fx"] == "fireWrath" and cast["at"] == [4, 17] and cast["ms"] > 0, cast
+    assert cast["fx"] == "firebolt" and cast["at"] == [4, 17] and cast["ms"] > 0, cast
     page.wait_for_function("window.thrown === true")
     wait_until(page, f"{ghosts}.then(k => k.length === 0)")
     wait_until(page, f"{shown}.then(there => !there)")
     expect(page.locator("#log")).to_contain_text("destroyed")
-    expect(page.locator("#dice")).to_contain_text("resists")
 
 
-def test_a_wounded_monster_keeps_its_body_until_the_spell_lands(page, live_server, rig):
-    """Dave, 15 Dec 2026: a mummy's Body marks dropped while the fire was still flying. The board draws the Body it
+def test_a_wounded_monster_keeps_its_body_until_the_spell_lands(page, live_server):
+    """Dave, 15 Dec 2026: a mummy's HP dropped while the fire was still flying. The board draws the HP it
     had until then; once the spell has played nothing is held back any more."""
     keep_cards_up(page)
     expect = sync_api.expect
-    rig(reds=(2,))
     r = mcp_call(live_server.mcp_url, "place_monster", {"type": "mummy", "at": [4, 17]})
-    full = r["monster"]["maxBody"]
+    full = r["monster"]["maxHp"]
     for who in ("Dwarf", "Elf", "Wizard"):
         end_turn_and_expect(page, f"{who}'s turn")
-    page.locator("#actions button", has_text="Cast spell").click()
-    page.locator('#spellModal [data-spell="Fire of Wrath"]').click()
-    page.locator("#spellModal button.tgt", has_text="wm1").click()
-    expect(page.locator("#cardView")).to_be_visible()
-    page.wait_for_function(f"S.monsters.wm1.body === {full - 1}")          # the server has the wound
-    shown = "import('/js/board/core.js').then(m => m.shownState().monsters.wm1.body)"
+    previous = dice.set_rng(FixedRolls(d20=18, d6=2))             # hits for 2d6 = 4 fire damage (Mummy has 8 HP)
+    try:
+        cast_spell_on(page, "Firebolt", "wm1", "monster")
+        expect(page.locator("#cardView")).to_be_visible()
+        page.wait_for_function(f"S.monsters.wm1.hp === {full - 4}")
+    finally:
+        dice.set_rng(previous)
+    shown = "import('/js/board/core.js').then(m => m.shownState().monsters.wm1.hp)"
     assert page.evaluate(shown) == full
-    expect(page.locator("#board title", has_text=f"Body {full}").first).to_be_attached()
-    dismiss_card(page, "Fire of Wrath")
-    wait_until(page, f"{shown}.then(b => b === {full - 1})")
+    expect(page.locator("#board title", has_text=f"HP {full}/{full}").first).to_be_attached()
+    dismiss_card(page, "Firebolt")
+    wait_until(page, f"{shown}.then(b => b === {full - 4})")
     page.wait_for_function("!ui.heldLog.length && !ui.heldDice && !Object.keys(ui.heldMonsters).length")
-    expect(page.locator("#log")).to_contain_text("takes 1 damage")
+    expect(page.locator("#log")).to_contain_text("takes 4 damage")
 
 
 def test_a_spell_that_lasts_shows_on_the_figure_until_it_ends(page, live_server):
     """Issue #146: the look that stays on a figure comes from its effects in game/state alone, and goes with them. Only
-    Courage's extra dice have its glints (a Potion of Strength's are not)."""
+    Courage has its glints (a Potion of Strength's powerBonus does not)."""
     go_3d(page)
     looks = "JSON.stringify(b3d.stats().looks)"
     assert page.evaluate(looks) == "[]"
     wm = mcp_call(live_server.mcp_url, "place_monster", {"type": "orc", "at": [4, 15]})
     assert wm["ok"], wm
     mcp_merge(live_server.mcp_url, {
-        "monsters": {"wm1": {"skipRound": page.evaluate("S.round"), "effects": [{"kind": "sleep", "src": "Sleep"}]}},
-        "heroes": {"barbarian": {"effects": [{"kind": "rockSkin", "src": "Rock Skin", "n": 1}]},
-                   "dwarf": {"effects": [{"kind": "attackDice", "src": "Courage", "n": 2, "breakNoLos": True}]},
-                   "elf": {"effects": [{"kind": "attackDice", "src": "Potion of Strength", "n": 2}]}}})
+        "monsters": {"wm1": {"actionsPenalty": 1, "effects": [{"kind": "sleep", "src": "Sleep"}]}},
+        "heroes": {"barbarian": {"effects": [{"kind": "rockSkin", "src": "Rock Skin", "n": 2}]},
+                   "dwarf": {"effects": [{"kind": "courage", "src": "Courage", "accuracy": 1, "power": 1, "breakNoLos": True}]},
+                   "elf": {"effects": [{"kind": "powerBonus", "src": "Potion of Strength", "n": 2}]}}})
     page.wait_for_function(f"{looks} === '[\"m:wm1 sleep\",\"m:wm1 tempest\",\"h:barbarian rockSkin\",\"h:dwarf courage\"]'")
     # The stone bursts off the Barbarian when the spell breaks. Counted, not caught while it plays: one slow frame of
     # software rendering can start and finish it (issue #166).
     made = page.evaluate("b3d.stats().effectsMade")
-    mcp_merge(live_server.mcp_url, {"monsters": {"wm1": {"skipRound": 0, "effects": []}},
+    mcp_merge(live_server.mcp_url, {"monsters": {"wm1": {"actionsPenalty": 0, "effects": []}},
                                     "heroes": {"barbarian": {"effects": []}, "dwarf": {"effects": []}}})
     page.wait_for_function(f"{looks} === '[]' && b3d.stats().effectsMade > {made}")
 
 
 def test_a_heros_lasting_spell_waits_for_its_animation(page, live_server):
-    """Issue #146: a hero's lasting effect waits for the spell's animation, like a wound does, so the stone look and the
-    effect's label are not there while the card is still up."""
+    """Issue #146: a hero's lasting effect waits for the spell's animation, like a wound does, so the courage look and
+    the effect's label are not there while the card is still up."""
     keep_cards_up(page)
     expect = sync_api.expect
+    assert mcp_call(live_server.mcp_url, "place_monster", {"type": "orc", "at": [4, 15]})["ok"]
     for who in ("Dwarf", "Elf", "Wizard"):
         end_turn_and_expect(page, f"{who}'s turn")
     choose_view(page, "3d")
     page.wait_for_function("window.b3d && b3d.stats().figures > 0", timeout=LOAD_3D)
-    mcp_merge(live_server.mcp_url, {"spells": {"wizard": ["Earth", "Fire", "Water"]}})
     page.evaluate("""import('/js/board3d/board3d.js').then(m => { const play = m.fx.spell; window.played = [];
         m.fx.spell = r => { const ms = play(r); window.played.push({ ...r, ms, looks: b3d.stats().looks }); return ms; }; })""")
-    page.locator("#actions button", has_text="Cast spell").click()
-    page.locator('#spellModal [data-spell="Courage"]').click()
-    page.locator("#spellModal button.tgt", has_text="Barbarian").click()
+    cast_spell_on(page, "Courage", "barbarian", "hero")
     expect(page.locator("#cardView")).to_be_visible()
     page.wait_for_function("S.heroes.barbarian.effects && S.heroes.barbarian.effects.length === 1")
     page.wait_for_timeout(500)
@@ -205,24 +192,27 @@ def test_a_heros_lasting_spell_waits_for_its_animation(page, live_server):
     expect(chip).to_have_count(1)
 
 
-def test_a_firestorm_burns_before_it_shows_whom_it_hurt(page, live_server, rig):
-    """Issue #146: a spell at everybody in the room. Nobody's wound shows while the card is up; then the fire, and the
-    heroes' dice one after the other, each wound with its own roll."""
+def test_a_firestorm_burns_before_it_shows_whom_it_hurt(page, live_server):
+    """Issue #146: Firestorm strikes everybody in the room (3d6 fire, ignores Armor). Nobody's wound shows while the
+    card is up; then the fire plays and the damage lands."""
     keep_cards_up(page)
     expect = sync_api.expect
-    rig(reds=(1,))                                                  # nobody saves: 3 damage each
     go_3d(page)
     url = live_server.mcp_url
     assert mcp_call(url, "place_monster", {"type": "orc", "at": [4, 17]})["ok"]       # wm1, the caster
-    assert mcp_call(url, "place_monster", {"type": "goblin", "at": [4, 16]})["ok"]    # wm2, burned too
+    assert mcp_call(url, "place_monster", {"type": "goblin", "at": [4, 16]})["ok"]    # wm2, burned too (4 HP)
     mcp_merge(url, {"phase": "zargon", "active": None})
     page.evaluate("""import('/js/board3d/board3d.js').then(m => { const play = m.fx.spell; window.played = [];
         m.fx.spell = r => { const ms = play(r); window.played.push({ ...r, ms }); return ms; }; })""")
     shown = ("import('/js/board/core.js').then(m => { const s = m.shownState(); "
-             "return [s.heroes.barbarian.body, s.heroes.wizard.body, 'wm2' in s.monsters]; })")
+             "return [s.heroes.barbarian.hp, s.heroes.wizard.hp, 'wm2' in s.monsters]; })")
     before = page.evaluate(shown)
-    out = mcp_call(url, "cast_spell", {"caster": "wm1", "spell": "Firestorm"})
-    assert out["ok"], out
+    previous = dice.set_rng(FixedRolls(d20=15, d6=2))               # 3d6 = 6 fire damage each (ignores Armor)
+    try:
+        out = mcp_call(url, "cast_spell", {"caster": "wm1", "spell": "Firestorm"})
+        assert out["ok"], out
+    finally:
+        dice.set_rng(previous)
     expect(page.locator("#cardView")).to_be_visible()
     page.wait_for_function("!('wm2' in S.monsters)")
     page.wait_for_timeout(500)
@@ -230,15 +220,11 @@ def test_a_firestorm_burns_before_it_shows_whom_it_hurt(page, live_server, rig):
     dismiss_card(page, "Firestorm")
     page.wait_for_function("window.played.length === 1")
     cast = page.evaluate("window.played[0]")
-    assert cast["fx"] == "firestorm" and cast["from"] == [4, 17] and cast["ms"] > 0 and cast["hold"] > 0, cast
+    assert cast["fx"] == "firestorm" and cast["from"] == [4, 17] and cast["ms"] > 0, cast
     page.wait_for_function("b3d.stats().particles.glow > 0")
-    wait_until(page, f"{shown}.then(s => !s[2])")                         # the goblin burns with the fire ...
-    assert page.evaluate(shown)[1] == before[1]                          # ... and the last hero has not rolled yet
-    wait_until(page, f"{shown}.then(s => s[0] === {before[0] - 3} && s[1] === {before[1] - 3})", LOAD_3D)
-    # The log line waits until the last hero has rolled and the room stops burning (fx.js releaseSpell); that runs on
-    # the 3D view's frames, which come slowly on a busy machine (issue #159), so wait for the board to let it go.
+    wait_until(page, f"{shown}.then(s => !s[2] && s[0] === {before[0] - 6} && s[1] === {before[1] - 6})", LOAD_3D)
     page.wait_for_function("!ui.heldLog.length", timeout=LOAD_3D)
-    expect(page.locator("#log")).to_contain_text("Firestorm (rolls 1, 1)")
+    expect(page.locator("#log")).to_contain_text("Firestorm (rolled 6(2+2+2)")
 
 
 def test_a_lightning_bolt_is_drawn_and_goes_out(page, live_server):
@@ -306,7 +292,7 @@ def test_the_spells_for_one_move_stay_on_the_hero_until_it_is_made(page, live_se
     url = live_server.mcp_url
     looks = "b3d.stats().looks.filter(l => l.startsWith('h:barbarian')).sort().join()"
     mcp_merge(url, {"heroes": {"barbarian": {"x": 3, "y": 17, "effects": [
-        {"kind": "moveDice", "src": "Swift Wind", "mult": 2}, {"kind": "passThroughRock", "src": "Pass Through Rock"},
+        {"kind": "moveMult", "src": "Swift Wind", "mult": 2}, {"kind": "passThroughRock", "src": "Pass Through Rock"},
         {"kind": "veilOfMist", "src": "Veil of Mist"}]}}})
     page.wait_for_function(f"{looks} === 'h:barbarian rockWalk,h:barbarian swiftWind,h:barbarian veil'")
     assert page.evaluate("b3d.stats().particles.smoke") == 0
@@ -314,8 +300,8 @@ def test_the_spells_for_one_move_stay_on_the_hero_until_it_is_made(page, live_se
     mcp_merge(url, {"seenCells": ["3,18"], "heroes": {"barbarian": {"x": 3, "y": 18, "effects": []}}})
     page.wait_for_function(f"{looks} === ''")
     page.wait_for_function("b3d.stats().particles.smoke > 20")
-    # A Potion of Speed also doubles the dice, but it is not the wind.
-    mcp_merge(url, {"heroes": {"barbarian": {"effects": [{"kind": "moveDice", "src": "Potion of Speed", "mult": 2}]}}})
+    # A non-Swift-Wind moveMult effect does not draw Swift Wind streaks.
+    mcp_merge(url, {"heroes": {"barbarian": {"effects": [{"kind": "moveMult", "src": "Potion of Speed", "mult": 2}]}}})
     page.wait_for_timeout(500)
     assert page.evaluate(looks) == ""
 
@@ -345,37 +331,13 @@ def test_zargons_grip_shows_on_the_hero_only_once_its_spell_has_played(page, liv
     assert mcp_call(url, "cast_spell", {"caster": "wm1", "spell": "Rust", "target": "barbarian"})["ok"]
     dismiss_card(page, "Rust")
     page.wait_for_function("window.played.length === 2")
-    assert page.evaluate("[window.played[1].fx, window.played[1].item]") == ["rust", "Broadsword"]
+    assert page.evaluate("[window.played[1].fx, window.played[1].item]") == ["rust", "Shortsword"]
     grip = [{"kind": k, "src": "x"} for k in ("fear", "restrained", "dreadlights")]
     held = [{"kind": "paralyzed", "src": "Cloud of Dread"}]
     mcp_merge(url, {"heroes": {"barbarian": {"effects": grip}, "dwarf": {"effects": held}}})
     page.wait_for_function(f"{looks} === 'h:barbarian dreadlights,h:barbarian fear,h:barbarian grasp,h:dwarf cloud'")
     mcp_merge(url, {"heroes": {"barbarian": {"effects": []}, "dwarf": {"effects": []}}})
     page.wait_for_function(f"{looks} === ''")
-
-
-def test_the_genie_opens_a_door_and_only_then_is_the_room_seen(page, live_server):
-    """Issue #146: game/state has the door open as soon as the spell is cast. The 3D board shows the map as it was until
-    the Genie has struck the door."""
-    keep_cards_up(page)
-    expect = sync_api.expect
-    go_3d(page)
-    url = live_server.mcp_url
-    mcp_merge(url, {"active": "wizard", "turn": {"hero": "wizard", "moveRoll": None, "moveLeft": 0, "moved": False,
-                                                 "actionDone": False, "spellsCast": []}})
-    page.evaluate("""import('/js/board3d/board3d.js').then(m => { const f = m.fx.strike; window.struck = [];
-        m.fx.strike = () => { window.struck.push(m.debug.state().doors['H:3:18'] || 'none'); f(); }; })""")
-    out = mcp_call(url, "cast_spell", {"caster": "wizard", "spell": "Genie", "door": "H:3:18"})
-    assert out["ok"], out
-    expect(page.locator("#cardView")).to_be_visible()
-    page.wait_for_function("S.doors['H:3:18'] === 'open'")
-    page.wait_for_timeout(400)
-    assert page.evaluate("b3d.state().doors['H:3:18']") != "open"
-    dismiss_card(page, "Genie")
-    page.wait_for_function("window.struck.length === 1")
-    assert page.evaluate("window.struck")[0] != "open"
-    page.wait_for_function("b3d.state().doors['H:3:18'] === 'open'")
-    page.wait_for_function("b3d.stats().effects === 0 && b3d.stats().particles.light === 0")       # and he is gone
 
 
 def test_spell_fire_is_as_dense_on_a_fast_screen(page, live_server):
