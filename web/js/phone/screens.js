@@ -5,7 +5,8 @@
 // What it owns: turning game/state (S, read only) and the phone's own choices (which heroes it plays) into markup.
 // What it does not: send anything, keep any state, or decide which screen is up (main.js). It computes no rules:
 // what a hero may do comes from S.options, like everything the big board offers.
-import { esc, FX_BAD, FX_LABEL, HERO_META, heroOpt, hpOf, maxHpOf, S, theHero } from "../board/core.js";
+import { esc, FX_BAD, FX_LABEL, HERO_META, heroOpt, maxHpOf, S, theHero } from "../board/core.js";
+import { EQUIP_SLOTS, figureStats } from "../shared.js";
 import { cardSrc } from "../board/cardfiles.js";
 import { hearts, heroArt, icon, medal, portraitBox, zargonArt } from "./art.js";
 
@@ -19,9 +20,8 @@ function heroCards(hid) {
   const h = S.heroes[hid], out = [];
   const thrown = new Set(h.thrownWeapons || []);
   const slots = h.slots || {};
-  const slotDefs = [["mainHand", "Main Hand"], ["offHand", "Off-Hand"], ["body", "Body"], ["accessory", "Accessory"]];
   if (Object.keys(slots).length) {
-    for (const [k, cap] of slotDefs) {
+    for (const [k, cap] of EQUIP_SLOTS) {
       if (slots[k]) out.push({ name: slots[k], deck: "armory", cap, stamp: thrown.has(slots[k]) ? "Thrown" : "" });
     }
   } else {
@@ -152,9 +152,7 @@ function heroScreen(hid, mine, notice) {
   const spells = spellCards(hid), ready = spells.filter(c => !c.stamp).length;
   const abilities = heroOpt(hid).abilities || [];
   const feed = heroFeed(hid);
-  const hp = hpOf(h), maxHp = maxHpOf(h);
-  const acc = h.accuracy ?? 0, pwr = h.power ?? h.attack ?? 1, eva = h.evasion ?? 10;
-  const arm = typeof h.armor === "number" ? h.armor : 0;
+  const { hp, maxHp, accuracy: acc, power: pwr, evasion: eva, armor: arm } = figureStats(h);
   return `<section class="screen hero">
     <div class="col">
       ${tabs}

@@ -1,6 +1,7 @@
 // board/hero.js: The hero popup: stats, equipment, items (use and give) and spell cards.
 // Split out of the single board.js (issue #8); the modules share state through core.js.
-import { $, esc, fxChips, HERO_META, heroOpt, hpOf, lastActError, maxHpOf, MON_META, S, send, spellSchoolsOf, theHero } from "./core.js";
+import { $, esc, fxChips, HERO_META, heroOpt, lastActError, MON_META, S, send, spellSchoolsOf, theHero } from "./core.js";
+import { EQUIP_SLOTS, figureStats } from "../shared.js";
 import { cardFace, cardThumb, showCard } from "./cards.js";
 
 let openHeroId = null;
@@ -20,19 +21,13 @@ function openHero(id) {
   const totalReady = schools.reduce((a, sc) => a + readyIn(sc), 0);
   if (schools.length && !schools.includes(openSchool)) openSchool = schools.find(sc => readyIn(sc) > 0) || schools[0];
   const tile = (k, v, color) => `<div class="tile"><div class="k" style="${color ? `color:${color}` : ""}">${k}</div><div class="v">${v}</div></div>`;
-  const hp = hpOf(h), maxHp = maxHpOf(h);
-  const move = h.movement ?? h.move ?? 0;
-  const acc = h.accuracy ?? 0;
-  const pwr = h.power ?? h.attack ?? 1;
-  const eva = h.evasion ?? 10;
-  const arm = typeof h.armor === "number" ? h.armor : 0;
+  const { hp, maxHp, movement: move, accuracy: acc, power: pwr, evasion: eva, armor: arm } = figureStats(h);
   const slots = h.slots || { mainHand: h.weapon || null, offHand: null, body: null, accessory: null };
   const thrown = new Set(h.thrownWeapons || []);
   const mine = S.phase === "heroes" && S.active === id && !(S.pending || []).length;
   const canSwap = mine && ((S.turn && S.turn.actionsLeft) ?? 0) > 0 && !h.taken;
   const others = S.order.filter(o => o !== id && S.heroes[o].alive);
-  const slotDefs = [["mainHand", "Main Hand"], ["offHand", "Off-Hand"], ["body", "Body"], ["accessory", "Accessory"]];
-  const equip = slotDefs.map(([slotKey, slotLabel]) => {
+  const equip = EQUIP_SLOTS.map(([slotKey, slotLabel]) => {
     const name = slots[slotKey];
     if (!name) return `<div class="cardcell"><div class="card empty-slot"><span class="card-ph">Empty</span></div><div class="cap">${slotLabel}</div></div>`;
     const acts = [];
@@ -170,4 +165,4 @@ async function itemClick(id, b) {
 
 $("heroModal").addEventListener("click", e => { if (e.target.id === "heroModal") closeHero(); });
 
-export { adjustBody, closeHero, itemCells, itemClick, itemMsg, itemPick, itemThumb, lastHeroHtml, openHero, openHeroId, openSchool };
+export { closeHero, itemThumb, openHero, openHeroId };

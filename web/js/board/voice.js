@@ -16,6 +16,7 @@
 // newest one waits, and one that cannot start within CALLOUT_LATE of its dice landing is dropped: a line about
 // what is already over is worse than none (Dave, 12 Dec 2026: Zargon told what had already happened).
 import { $, heroName, S } from "./core.js";
+import { cap } from "../shared.js";
 import { fxWho } from "./fx.js";
 
 // ---------- Where the sound comes from ----------
@@ -246,7 +247,6 @@ const num = n => NUM[n] || String(n);
 // "the Orc", "the Barbarian", but "Sir Ragnar", "Verag" and a hero the players named ("Borin", issue #98)
 // without "the". A monster whose name is a title (titled, from the quest file) keeps it: "the Witch Lord".
 function who(w, f) { return w && (w.k === "a" || (w.name && !w.titled) || (w.k === "h" && heroName(w.id))) ? f.label : `the ${f.label}`; }
-const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 // The line for a combat result, when its dice have landed. stage: "attack" (hero attack), "mattack"
 // (monster's attack roll), "defend" (the defender's roll that settles it).
 function combatLine(stage, e, r, seed) {
@@ -275,4 +275,4 @@ function combatLine(stage, e, r, seed) {
   return `${cap(D)} loses ${num(r.dmg).toLowerCase()} Body.`;
 }
 
-export { canRead, canSpeak, cap, checkSpeech, combatLine, narrationDone, NUM, num, pick, prefetch, reading, say, sentences, setVoice, setVoiceBtn, setVoiceSource, startReading, stopReading, storyVoice, voiceOn, voiceSources, who };
+export { checkSpeech, combatLine, narrationDone, prefetch, say, setVoice, setVoiceSource, startReading, stopReading, voiceOn, voiceSources, who };

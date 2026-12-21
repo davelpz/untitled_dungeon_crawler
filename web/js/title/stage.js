@@ -12,6 +12,7 @@
 import * as THREE from "three";
 import { instancedBufferAttribute } from "three/tsl";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { glowCanvas, reducedMotion } from "../shared.js";
 
 // The heroes in the hall: the open campaign's party, from the server (/api/roster "party", issue #122). The base
 // game's four while it is not known yet (the server not reached).
@@ -22,7 +23,7 @@ async function party() {
     return Array.isArray(r.party) && r.party.length ? r.party.slice(0, 4) : BASE_PARTY;
   } catch (e) { return BASE_PARTY; }
 }
-const reduced = () => window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+const reduced = reducedMotion;
 
 let renderer = null, scene = null, camera = null, raf = 0, t0 = 0, running = null;
 let tick = () => {};                     // the scene's per-frame animation
@@ -61,12 +62,7 @@ async function model(url, height, id = null) {
 
 // A soft round dot drawn on a canvas: embers, torch flames and fog all use one.
 function glowTexture(inner = "rgba(255,255,255,1)", outer = "rgba(255,255,255,0)", size = 64) {
-  const c = document.createElement("canvas");
-  c.width = c.height = size;
-  const x = c.getContext("2d"), gr = x.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-  gr.addColorStop(0, inner); gr.addColorStop(1, outer);
-  x.fillStyle = gr; x.fillRect(0, 0, size, size);
-  const t = new THREE.CanvasTexture(c);
+  const t = new THREE.CanvasTexture(glowCanvas([[0, inner], [1, outer]], size));
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }

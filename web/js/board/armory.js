@@ -2,7 +2,8 @@
 // Split out of the single board.js (issue #8); the modules share state through core.js.
 // It is a panel of the title screen (Dave, 11 Dec 2026: everything between quests lives on the title screen, the
 // board is for playing a quest): board/title.js shows the panel and calls openArmory; leaving it calls closeArmory.
-import { $, esc, HERO_META, hpOf, lastActError, maxHpOf, S, send, theHero, ui } from "./core.js";
+import { $, esc, HERO_META, lastActError, S, send, theHero, ui } from "./core.js";
+import { EQUIP_SLOTS, figureStats } from "../shared.js";
 import { cardThumb, showCard } from "./cards.js";
 import { itemThumb } from "./hero.js";
 
@@ -70,8 +71,7 @@ function renderArmory() {
       aria-pressed="${id === armoryHero}">${pic(id)}<span class="ar-who"><b>${esc(HERO_META[id].label)}</b>
       ${HERO_META[id].label !== HERO_META[id].type ? `<small>${esc(HERO_META[id].type)}</small>` : ""}</span><span class="ar-gold">${goldOf(id)}g</span></button>`).join("");
   const slots = ch.slots || h.slots || { mainHand: h.weapon || null, offHand: null, body: null, accessory: null };
-  const slotDefs = [["mainHand", "Main Hand"], ["offHand", "Off-Hand"], ["body", "Body"], ["accessory", "Accessory"]];
-  const equippedHtml = slotDefs.map(([slotKey, slotLabel]) => {
+  const equippedHtml = EQUIP_SLOTS.map(([slotKey, slotLabel]) => {
     const name = slots[slotKey];
     if (!name) return `<div class="cardcell"><div class="card empty-slot"><span class="card-ph">Empty</span></div><div class="cap">${slotLabel}</div></div>`;
     let extra = "";
@@ -104,10 +104,10 @@ function renderArmory() {
   const pickedSchools = ch.spellSchools || h.spellSchools || hm.spellSchools || [];
   const schoolPicker = needSchools > 0 ? `<div><div class="sec">Spell Schools (choose ${needSchools})</div>
     <div class="chips">${ELEMENTAL_SCHOOLS.map(sc => `<button type="button" class="chip school${pickedSchools.includes(sc) ? " on" : ""}" data-aschool="${esc(sc)}" aria-pressed="${pickedSchools.includes(sc)}">${esc(sc)}</button>`).join("")}</div></div>` : "";
-  const hp = hpOf(h), maxHp = maxHpOf(h);
+  const st = figureStats(h);
   const stats = [
-    ["HP", `${maxHp || hp}`], ["Move", h.movement ?? h.move ?? 0], ["Acc", `+${h.accuracy ?? 0}`],
-    ["Power", `${h.power ?? h.attack ?? 1}d6`], ["Evasion", h.evasion ?? 10], ["Armor", typeof h.armor === "number" ? h.armor : 0],
+    ["HP", `${st.maxHp || st.hp}`], ["Move", st.movement], ["Acc", `+${st.accuracy}`],
+    ["Power", `${st.power}d6`], ["Evasion", st.evasion], ["Armor", st.armor],
   ];
   $("armoryBody").innerHTML = `<div class="mhead"><div><h2>The Armory</h2>
       <div class="sub">Between quests. Equip up to 4 active slots (Main Hand, Off-Hand, Body, Accessory); spare gear and potions live in your Backpack.</div></div></div>
@@ -172,4 +172,4 @@ $("armoryBody").addEventListener("change", e => {
   if (e.target.matches("[data-abuyable]")) { armoryBuyable = e.target.checked; renderArmory(); }
 });
 
-export { ARMORY_KINDS, armoryBuyable, armoryCards, armoryHero, armoryKind, armoryKindOf, armoryMsg, armoryOpen, ARTIFACT_GEAR, canEquip, closeArmory, loadArmoryCards, openArmory, renderArmory };
+export { armoryOpen, closeArmory, loadArmoryCards, openArmory, renderArmory };

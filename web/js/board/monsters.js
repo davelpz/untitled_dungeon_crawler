@@ -1,13 +1,12 @@
 // board/monsters.js: Right-side monster rail (grouped by type, named bosses separate) and click-to-inspect modal.
 import { $, esc, fxChips, hpOf, maxHpOf, MON_META, requestRender, S, shownMonsters, ui } from "./core.js";
+import { figureStats, installPortraitFallback, monsterPortrait } from "../shared.js";
 import { statHtml } from "./hud.js";
+
+installPortraitFallback();
 
 let openMonsterKey = null;
 let lastMonsterHtml = "";
-
-function monsterSlug(name) {
-  return String(name || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
-}
 
 // Group revealed monsters: named bosses get their own card; regular monsters group by type (`m.t`).
 function monsterGroups() {
@@ -48,29 +47,9 @@ function monsterGroups() {
 }
 
 function portraitHtml(g) {
-  const bossSlug = g.isBoss ? monsterSlug(g.label) : "";
-  const typeSlug = g.type;
-  const src = bossSlug ? `portraits/${bossSlug}.webp` : `portraits/${typeSlug}.webp`;
-  const fallback = bossSlug ? `portraits/${typeSlug}.webp` : "";
-  // On error: boss falls back to its base type portrait, then to the abbreviation badge.
-  return `<img alt="" src="${esc(src)}" data-fb="${esc(fallback)}" data-abbr="${esc(g.abbr)}">`;
-}
-
-function wirePortraitFallbacks(root) {
-  root.querySelectorAll("img[data-abbr]").forEach(img => {
-    img.addEventListener("error", () => {
-      const fb = img.dataset.fb;
-      if (fb) {
-        img.dataset.fb = "";
-        img.src = fb;
-      } else {
-        const span = document.createElement("span");
-        span.className = "init";
-        span.textContent = img.dataset.abbr || "?";
-        img.replaceWith(span);
-      }
-    });
-  });
+  const { src, fb } = monsterPortrait(g.rep);
+  // Capture-phase fallback in shared.js: boss falls back to its base type portrait, then to the abbreviation badge.
+  return `<img alt="" src="${esc(src)}" data-fb="${esc(fb)}" data-abbr="${esc(g.abbr)}">`;
 }
 
 function hpSummary(g) {
@@ -91,13 +70,7 @@ function renderMonsters() {
     return;
   }
   box.innerHTML = groups.map(g => {
-    const m = g.rep;
-    const maxHp = maxHpOf(m);
-    const acc = m.accuracy ?? 0;
-    const pwr = m.power ?? m.attack ?? 1;
-    const eva = m.evasion ?? 10;
-    const arm = typeof m.armor === "number" ? m.armor : 0;
-    const mv = m.movement ?? m.move ?? 6;
+    const { maxHp, accuracy: acc, power: pwr, evasion: eva, armor: arm, movement: mv } = figureStats(g.rep);
     const hpText = hpSummary(g);
     const anySelected = g.members.some(x => x.id === ui.selected);
     const anyHurt = g.members.some(x => hpOf(x) < maxHpOf(x));
@@ -118,8 +91,6 @@ function renderMonsters() {
       </div>
     </button>`;
   }).join("");
-  wirePortraitFallbacks(box);
-  box.querySelectorAll("[data-mkey]").forEach(b => b.addEventListener("click", () => openMonster(b.dataset.mkey)));
   if (openMonsterKey) openMonster(openMonsterKey);
 }
 
@@ -135,12 +106,7 @@ function openMonster(key) {
   if (!g) { closeMonster(); return; }
   openMonsterKey = key;
   const m = g.rep;
-  const maxHp = maxHpOf(m);
-  const acc = m.accuracy ?? 0;
-  const pwr = m.power ?? m.attack ?? 1;
-  const eva = m.evasion ?? 10;
-  const arm = typeof m.armor === "number" ? m.armor : 0;
-  const mv = m.movement ?? m.move ?? 6;
+  const { maxHp, accuracy: acc, power: pwr, evasion: eva, armor: arm, movement: mv } = figureStats(m);
   const statBox = (iconCls, val, label, title) =>
     `<div class="m-statbox" title="${esc(title)}">${statHtml(iconCls, val, title)}<span class="m-statlbl">${esc(label)}</span></div>`;
 
@@ -204,7 +170,6 @@ function openMonster(key) {
 
   if (html !== lastMonsterHtml || $("monsterModal").hidden) {
     $("monsterModalBody").innerHTML = html;
-    wirePortraitFallbacks($("monsterModalBody"));
     lastMonsterHtml = html;
   }
   $("monsterModal").hidden = false;
@@ -215,6 +180,13 @@ function closeMonster() {
   lastMonsterHtml = "";
   const el = $("monsterModal");
   if (el) el.hidden = true;
+}
+
+if ($("monsters")) {
+  $("monsters").addEventListener("click", e => {
+    const b = e.target.closest("[data-mkey]");
+    if (b) openMonster(b.dataset.mkey);
+  });
 }
 
 $("monsterModalBody").addEventListener("click", e => {
@@ -229,4 +201,4 @@ $("monsterModalBody").addEventListener("click", e => {
 });
 $("monsterModal").addEventListener("click", e => { if (e.target.id === "monsterModal") closeMonster(); });
 
-export { closeMonster, openMonster, openMonsterKey, renderMonsters };
+export { closeMonster, openMonsterKey, renderMonsters };

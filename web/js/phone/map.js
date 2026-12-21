@@ -11,17 +11,11 @@
 // what game/state holds, so the fog hides what the heroes have not seen (the quest map never reaches a browser).
 import { CS, esc, exploredSet, FURN_LABEL, HERO_META, hpOf, K, knownTraps, maxHpOf, parseDoor, reg, S, TOPT, TRAP_NAME, W, H } from "../board/core.js";
 import { isWallEdge } from "../layout.js";
-import { heroArt, icon, monsterArt, portraitId } from "./art.js";
+import { pathTo, portraitSrc } from "../shared.js";
+import { heroArt, icon, monsterArt } from "./art.js";
 
 
 const ZOOMS = [6, 8, 10, 13, 18, 26];            // how many squares wide the view is, closest first
-
-// The path to a square: follow the options' ``prev`` back from it to where the figure stands (as the big screen does).
-function pathTo(prev, from, to) {
-  const out = []; let k = to;
-  while (k && k !== from && out.length < 99) { out.unshift(k); k = prev[k]; }
-  return out;
-}
 const xy = k => k.split(",").map(Number);
 
 // What the heroes have seen, as a box in map units with a square of margin (the whole board when there is no fog):
@@ -158,7 +152,7 @@ function figures(to, picked) {
     out.push(token(m, monsterArt(m), ring, { body: [hpOf(m), maxHpOf(m) || 1], act: hot ? ` data-act="maptarget" data-mid="${esc(m.id)}" class="hot"` : "" }));
   }
   for (const a of Object.values(S.allies || {})) {
-    const art = { src: `portraits/${portraitId(a.id)}.webp`, color: a.color || "#8a6d1f", name: a.name || a.id };
+    const art = { src: portraitSrc(a.id), color: a.color || "#8a6d1f", name: a.name || a.id };
     out.push(token(a, art, "#d9b25a", { gone: a.alive === false, body: a.alive === false ? null : [hpOf(a), maxHpOf(a) || 1] }));
   }
   const order = (S.order || Object.keys(S.heroes || {})).filter(id => S.heroes[id] && !S.heroes[id].escaped);
@@ -270,4 +264,4 @@ function mapScreen(hid, view, aspect, pick, mine, busy) {
   </section>`;
 }
 
-export { inView, mapScreen, mapSvg, pathTo, viewBox, viewOn, ZOOMS };
+export { inView, mapScreen, viewBox, viewOn, ZOOMS };

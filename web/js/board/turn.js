@@ -2,6 +2,7 @@
 // requests and defense rolls.
 // Split out of the single board.js (issue #8); the modules share state through core.js.
 import { act, busyWhile, K, S, safeRender, send, T, TOPT, ui } from "./core.js";
+import { pathTo } from "../shared.js";
 
 // ---------- Movement ----------
 // The pause between one square and the next as a hero or ally walks (Dave, 2 Dec 2026: 25% slower than the
@@ -27,13 +28,6 @@ async function moveAlly(a, target) {
     }
   });
 }
-function pathTo(prev, from, to) {
-  const out = []; let k = to;
-  while (k && k !== from) { out.unshift(k); k = prev[k]; }
-  return out;
-}
-
-
 // ---------- Turn flow ----------
 const aliveOrder = () => S.order.filter(id => S.heroes[id].alive);
 function endTurn() { ui.selected = null; return send("end_turn", { hero: S.active }); }
@@ -68,4 +62,4 @@ async function openDoor(key) {
 function attack(mid) { return send("attack", { hero: S.active, monster: mid }); }
 function request(kind) { return send("request", { hero: S.active, kind }); }
 
-export { aliveOrder, attack, endTurn, moveAlly, moveHero, openDoor, pathTo, request, startMove, undoMove, useAbility };
+export { aliveOrder, attack, endTurn, moveAlly, moveHero, openDoor, request, startMove, undoMove, useAbility };

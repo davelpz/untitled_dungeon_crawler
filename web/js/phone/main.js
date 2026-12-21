@@ -17,7 +17,8 @@ import { dyingSheet, sheetHtml, targets, turnScreen, waysToAttack } from "./turn
 import { AttackThrow } from "./attack.js";
 import { DefendThrow } from "./defend.js";
 import { DiceTray } from "./dice3d.js";
-import { inView, mapScreen, pathTo, viewBox, viewOn, ZOOMS } from "./map.js";
+import { pathTo } from "../shared.js";
+import { inView, mapScreen, viewBox, viewOn, ZOOMS } from "./map.js";
 
 const KEY = "bs.phone.heroes";
 const ARM_MS = 1200;            // the Defend dice wake this long after the attack shows (the big screen plays the blow)

@@ -39,4 +39,4 @@ function cardSrc(name, deck) {
   return null;
 }
 
-export { CARD_ALIAS, CARD_DECKS, CARD_INDEX, cardSlug, cardSrc };
+export { cardSrc };

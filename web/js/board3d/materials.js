@@ -4,6 +4,7 @@
 
 import * as THREE from "three";
 import { dungeon, MAX_ANISOTROPY } from "./core.js";
+import { glowCanvas } from "../shared.js";
 
 // ---------- Procedural textures (canvas) ----------
 function rng(seed) {                      // mulberry32: the same stones every time
@@ -117,15 +118,12 @@ const M = {
 // additively. Its colour is brighter than white, so in full graphics the bloom (post.js) spreads it into a halo;
 // in light graphics it is just the glow. One material for every flame: each flickers by its size (dungeon.js).
 function glowTexture() {
-  const c = document.createElement("canvas");
-  c.width = c.height = 64;
-  const g = c.getContext("2d"), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  gr.addColorStop(0, "rgba(255,244,214,1)");
-  gr.addColorStop(.25, "rgba(255,180,90,.85)");
-  gr.addColorStop(.6, "rgba(255,110,30,.25)");
-  gr.addColorStop(1, "rgba(255,80,10,0)");
-  g.fillStyle = gr;
-  g.fillRect(0, 0, 64, 64);
+  const c = glowCanvas([
+    [0, "rgba(255,244,214,1)"],
+    [.25, "rgba(255,180,90,.85)"],
+    [.6, "rgba(255,110,30,.25)"],
+    [1, "rgba(255,80,10,0)"],
+  ], 64);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;

@@ -3,7 +3,8 @@
 // Split out of the single board.js (issue #8); the modules share state through core.js.
 // Rendering goes through here too (onRender, requestRender, safeRender; issue #127): core.js imports nothing from
 // main.js, so no module does, and the board's modules never load in a cycle with the entry point.
-import { H, isWallEdge, K, reg, REGION, ROOMS, W } from "../layout.js";
+import { H, isWallEdge, K, reg, W } from "../layout.js";
+import { exploredCells } from "../shared.js";
 
 // ---------- Fixed gameboard (the printed board, same for every quest) ----------
 // Its size, rooms and walls (W, H, ROOMS, REGION, reg, isWallEdge, K) are js/layout.js, shared with the 3D view.
@@ -85,14 +86,7 @@ const TRAP_NAME = { pit: "pit trap", spear: "spear trap", block: "falling block 
 // Fog of war: what the heroes have explored. A revealed room (S.rooms) or a corridor square a hero has seen
 // (S.seenCells, kept by the server for the rest of the quest). Games saved before the fog have no seenCells:
 // they show no fog. The #zargon peek view shows everything.
-function exploredSet() {
-  if (!S || !Array.isArray(S.seenCells) || peek()) return null;
-  const out = new Set(S.seenCells), rooms = S.rooms || {};
-  for (let y=0; y<H; y++) for (let x=0; x<W; x++) { const r = reg(x,y); if (r && rooms[r]) out.add(K(x,y)); }
-  const st = S.board && S.board.stairs;
-  if (st) for (const [dx,dy] of [[0,0],[1,0],[0,1],[1,1]]) out.add(K(st.x+dx, st.y+dy));
-  return out;
-}
+function exploredSet() { return exploredCells(S, peek()); }
 
 // Line of sight and reveals run on the server since M3 (hqgm/rules/geometry.py, hqgm/rules/reveal.py):
 // they need the private quest map. The board asks with db.act("step" | "open_door" | "new_game").
@@ -243,4 +237,4 @@ function shownState() {
   return { ...S, ...map, heroes, monsters: shownMonsters() };
 }
 
-export { $, act, acting, adopt, allyMeta, busyWhile, CARD_FILES, CS, esc, escortedBy, exploredSet, figMeta, FURN_LABEL, FX_BAD, FX_LABEL, fxChips, H, hasFx, HERO_META, heroName, heroOpt, hpOf, isWallEdge, K, knownTraps, lastActError, livingAllies, loadRoster, maxHpOf, MON_META, onRender, OPT, parseDoor, peek, reg, REGION, requestRender, rockSet, ROOMS, S, safeRender, send, setStatus, showMsg, shownHero, shownLog, shownMonsters, shownState, SLOW, spellSchoolsOf, T, theFig, theHero, TOPT, TRAP_NAME, W };
+export { $, act, adopt, allyMeta, busyWhile, CARD_FILES, CS, esc, escortedBy, exploredSet, figMeta, FURN_LABEL, FX_BAD, FX_LABEL, fxChips, H, hasFx, HERO_META, heroName, heroOpt, hpOf, isWallEdge, K, knownTraps, lastActError, loadRoster, maxHpOf, MON_META, onRender, OPT, parseDoor, peek, reg, requestRender, rockSet, S, safeRender, send, setStatus, showMsg, shownHero, shownLog, shownMonsters, shownState, spellSchoolsOf, T, theFig, theHero, TOPT, TRAP_NAME, W };

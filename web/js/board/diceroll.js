@@ -7,9 +7,8 @@
 // in the corner (view.js renderDice, which calls throwDice for a new red roll) or the combat dice (fx.js).
 // The overlay ignores the pointer (pointer-events: none), so nothing under it stops working while it plays.
 import { T } from "./core.js";
+import { reducedMotion } from "../shared.js";
 import { sfx } from "./sfx.js";
-
-const reduceMotion = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; } };
 
 // Pips for each face on a 3 x 3 grid (cells 0..8, row by row).
 const PIPS = { 1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
@@ -98,7 +97,7 @@ function throwDice(values, opts = {}) {
   total.querySelector(".n").textContent = values.length > 1 ? `${sum} (${values.join("+")})` : String(sum);
   place(o.querySelector(".dstage"), opts.avoid || null);
   o.classList.add("on");
-  const still = reduceMotion();
+  const still = reducedMotion();
   const fly = T(opts.flyMs || 1050);
   const anims = [];
   values.forEach((v, i) => {

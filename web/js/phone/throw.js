@@ -5,13 +5,13 @@
 // What it owns: the screen's life (from the dice in hand to Back), the touches on the tray, the flying tokens, the
 // result line, and tidying up. A subclass builds the markup, says what one throw sends (submit) and plays its own
 // outcome. What it does not own: the roll. The server rolls; main.js hands each screen the server's event.
+import { cap } from "../shared.js";
 import { faceSvg } from "./art.js";
 import { DiceTray } from "./dice3d.js";
 
 const BACK_MS = 6500;           // the result stays up this long, then the hero comes back
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const buzz = ms => { if (navigator.vibrate) { try { navigator.vibrate(ms); } catch (e) { /* fine */ } } };
-const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 const FLICK = { vx: 0, vy: -1300 };   // a tap on the Roll button throws the dice straight up the tray
 
 class ThrowScreen {

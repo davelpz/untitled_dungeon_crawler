@@ -5,6 +5,7 @@
 
 import * as THREE from "three";
 import { K, reg } from "../layout.js";
+import { figureStats, numberMonsters, slugify } from "../shared.js";
 import { camera, ctx, FACE_DEFAULT, facing, FIG_H, FIGURE_MODELS, FIGURE_VIEWS, figures, HERO, MAX_ANISOTROPY, MON, opt, S } from "./core.js";
 import { canvasTex, cyl, M, rng } from "./materials.js";
 import { models, piece, pieces } from "./models.js";
@@ -88,7 +89,7 @@ function standee(x, z, tex, height, aspect, extra) {
 
 // Which model a monster uses: its own if its name has one (Ulag, the Witch Lord), else its type's.
 function figureKey(m) {
-  const named = m.name && m.name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+  const named = m.name && slugify(m.name);
   return named && models[named] ? named : m.t;
 }
 
@@ -121,90 +122,60 @@ function numBadgeSprite(n) {
   return s;
 }
 
-// Map unnamed monsters of duplicated types to 1..N in deterministic id order.
-function duplicateMonsterNumbers(list) {
-  const byType = new Map();
-  for (const m of list) {
-    if (m.ghost || m.name) continue;
-    if (!byType.has(m.t)) byType.set(m.t, []);
-    byType.get(m.t).push(m);
-  }
-  const nums = new Map();
-  for (const arr of byType.values()) {
-    if (arr.length < 2) continue;
-    arr.sort((a, b) => String(a.id).localeCompare(String(b.id)));
-    arr.forEach((m, i) => nums.set(m.id, i + 1));
-  }
-  return nums;
-}
-
-function addFigures() {
-  const held = ctx.held || {};
-  // A killed monster stays standing until its burst plays (held.ghosts, from fx.js).
-  const ghosts = Object.values(held.ghosts || {}).filter(g => !(S.monsters || {})[g.id])
-    .map(g => ({ id: g.id, t: g.t, name: g.name, x: g.x, y: g.y, body: 0, maxBody: 1, ghost: true }));
-  const mons = [...Object.values(S.monsters || {}), ...ghosts];
-  const dupNums = duplicateMonsterNumbers(mons);
+function addMonsters(mons, held) {
+  const dupNums = numberMonsters(mons);
   for (const m0 of mons) {
-    // A monster whose move has not played yet stays on its old square (held.moves, from fx.js).
     const hold = (held.moves || {})[m0.id];
     const m = hold ? { ...m0, x: hold[0], y: hold[1] } : m0;
     const mm = MON[m.t] || { abbr: "?" };
     const key = figureKey(m);
     const num = dupNums.get(m.id) || null;
-    if (opt.fig === "model" && models[key]) {
-      // A monster has no facing in game/state: it turns to the one it last fought, while that one stands next to
-      // it, else to the nearest living hero.
-      const g = modelFigure(key, m.x + .5, m.y + .5, null);
-      g.getObjectByName("model").rotation.y = monsterFacing(m);
-      dress(g, "m:" + m.id, m);
-      track("m:" + m.id, g);
-      if (m.ghost) continue;
-      const mHp = m.hp ?? m.body, mMax = m.maxHp ?? m.maxBody ?? mHp;
-      if (m.name || mMax > 1) {
-        const l = labelSprite(m.name, mMax > 1 ? [mHp, mMax] : null);
-        l.position.y = FIGURE_MODELS[key].height + .2; g.add(l);
-      }
-      if (num) {
-        const b = numBadgeSprite(num);
-        b.position.y = FIGURE_MODELS[key].height + .48;
-        g.add(b);
-      }
-      monsterProxy(g, m, FIGURE_MODELS[key].height, num);
-      continue;
-    }
-    const g = standee(m.x + .5, m.y + .5, tokenTex(mm.abbr || "?", m.statue ? "#6b6f74" : m.name ? "#1f4d2c" : "#2f6a3c", false, m.statue ? "#c9ced3" : "#0f2416"), .75, 128 / 192);
+    const useModel = opt.fig === "model" && models[key];
+    const g = useModel
+      ? modelFigure(key, m.x + .5, m.y + .5, null)
+      : standee(m.x + .5, m.y + .5, tokenTex(mm.abbr || "?", m.statue ? "#6b6f74" : m.name ? "#1f4d2c" : "#2f6a3c", false, m.statue ? "#c9ced3" : "#0f2416"), .75, 128 / 192);
+    if (useModel) g.getObjectByName("model").rotation.y = monsterFacing(m);
     dress(g, "m:" + m.id, m);
     track("m:" + m.id, g);
     if (m.ghost) continue;
-    const mHp = m.hp ?? m.body, mMax = m.maxHp ?? m.maxBody ?? mHp;
-    if (m.name || mMax > 1) { const l = labelSprite(m.name, mMax > 1 ? [mHp, mMax] : null); l.position.y = 1.0; g.add(l); }
-    if (num) { const b = numBadgeSprite(num); b.position.y = 1.28; g.add(b); }
-    monsterProxy(g, m, .9, num);
+    const { hp: mHp, maxHp: mMax } = figureStats(m);
+    const labelY = useModel ? FIGURE_MODELS[key].height + .2 : 1.0;
+    const badgeY = useModel ? FIGURE_MODELS[key].height + .48 : 1.28;
+    if (m.name || mMax > 1) {
+      const l = labelSprite(m.name, mMax > 1 ? [mHp, mMax] : null);
+      l.position.y = labelY; g.add(l);
+    }
+    if (num) {
+      const b = numBadgeSprite(num);
+      b.position.y = badgeY; g.add(b);
+    }
+    monsterProxy(g, m, useModel ? FIGURE_MODELS[key].height : .9, num);
   }
+}
+
+function addAllies(mons) {
   for (const a of Object.values(S.allies || {})) {
     if (a.alive === false) { fallenToken(a.x, a.y, a.color || "#8a6d1f"); continue; }
-    if (opt.fig === "model" && models[a.id]) {
-      const g = modelFigure(a.id, a.x + .5, a.y + .5, null);
-      g.getObjectByName("model").rotation.y = towardNearestMonster(a.x, a.y, mons) ?? 0;
-      track("a:" + a.id, g);
-      const aHp = a.hp ?? a.body, aMax = a.maxHp ?? a.maxBody ?? aHp;
-      const l = labelSprite(a.name, [aHp, aMax]); l.position.y = FIGURE_MODELS[a.id].height + .2; g.add(l);
-      pickProxy(g, FIGURE_MODELS[a.id].height, { kind: "figure", label: `${a.name}: HP ${aHp}/${aMax}` });
-      continue;
-    }
-    const g = standee(a.x + .5, a.y + .5, tokenTex(a.init || (a.name || "A")[0], a.color || "#8a6d1f", true), .75, 128 / 192);
+    const useModel = opt.fig === "model" && models[a.id];
+    const g = useModel
+      ? modelFigure(a.id, a.x + .5, a.y + .5, null)
+      : standee(a.x + .5, a.y + .5, tokenTex(a.init || (a.name || "A")[0], a.color || "#8a6d1f", true), .75, 128 / 192);
+    if (useModel) g.getObjectByName("model").rotation.y = towardNearestMonster(a.x, a.y, mons) ?? 0;
     track("a:" + a.id, g);
-    const aHp = a.hp ?? a.body, aMax = a.maxHp ?? a.maxBody ?? aHp;
-    const l = labelSprite(a.name, [aHp, aMax]); l.position.y = 1.0; g.add(l);
-    pickProxy(g, .9, { kind: "figure", label: `${a.name}: HP ${aHp}/${aMax}` });
+    const { hp: aHp, maxHp: aMax } = figureStats(a);
+    const l = labelSprite(a.name, [aHp, aMax]);
+    l.position.y = useModel ? FIGURE_MODELS[a.id].height + .2 : 1.0;
+    g.add(l);
+    pickProxy(g, useModel ? FIGURE_MODELS[a.id].height : .9, { kind: "figure", label: `${a.name}: HP ${aHp}/${aMax}` });
   }
+}
+
+function addHeroes(mons) {
   const placed = {};
   for (const id of S.order || []) {
     const h = S.heroes[id], hm = HERO[id] || { color: "#888", init: "?" };
-    if (!h || h.escaped) continue;          // left by the stairs (an escape quest): off the board
+    if (!h || h.escaped) continue;
     if (!h.alive && toppling(id) && opt.fig === "model" && models[id]) {
-      // Just fell: the model topples over (fall anim), then the remains take its place.
       track("h:" + id, modelFigure(id, h.x + .5, h.y + .5, null, QUARTER[facing[id] ?? FACE_DEFAULT]));
       continue;
     }
@@ -215,7 +186,7 @@ function addFigures() {
     let g;
     if (opt.fig === "model" && models[id]) {
       g = modelFigure(id, x, z, id, manual[id] ? null : towardNearestMonster(h.x, h.y, mons));
-      dress(g, "h:" + id, h);                 // what its spells look like (magic.js), before anything else joins the model
+      dress(g, "h:" + id, h);
       g.add(facingArrow());
     } else if (FIGURE_VIEWS[id]) {
       const views = Object.fromEntries(FIGURE_VIEWS[id].map(v => [v, pictureTex(`figures/${id}-${v}.png`)]));
@@ -232,10 +203,20 @@ function addFigures() {
       ring.userData.shared = true;
       g.add(ring);
     }
-    const hHp = h.hp ?? h.body, hMax = h.maxHp ?? h.maxBody ?? hHp;
+    const { hp: hHp, maxHp: hMax } = figureStats(h);
     pickProxy(g, (FIGURE_MODELS[id] || { height: 1 }).height, { kind: "hero", id, label: `${hm.label || id}: HP ${hHp}/${hMax}` });
     track("h:" + id, g);
   }
+}
+
+function addFigures() {
+  const held = ctx.held || {};
+  const ghosts = Object.values(held.ghosts || {}).filter(g => !(S.monsters || {})[g.id])
+    .map(g => ({ id: g.id, t: g.t, name: g.name, x: g.x, y: g.y, body: 0, maxBody: 1, ghost: true }));
+  const mons = [...Object.values(S.monsters || {}), ...ghosts];
+  addMonsters(mons, held);
+  addAllies(mons);
+  addHeroes(mons);
 }
 // An arrow on the floor shows which way a figure faces (4-view pictures and models depend on it).
 function facingArrow() {

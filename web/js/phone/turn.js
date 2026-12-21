@@ -8,6 +8,7 @@
 // button comes from S.options (hqgm/rules/options.py: turn, heroes, dying), the same list the big screen draws its
 // buttons from; the server checks again when the intent arrives.
 import { esc, HERO_META, heroOpt, hpOf, maxHpOf, MON_META, S, theHero, TOPT, TRAP_NAME } from "../board/core.js";
+import { cap, figureStats } from "../shared.js";
 import { hearts, heroArt, icon, medal, monsterArt, zargonArt } from "./art.js";
 import { attackTitle } from "./attack.js";
 import { theMonster } from "./defend.js";
@@ -82,7 +83,7 @@ function actionTiles(hid, t, busy) {
     const m = near[0], close = Math.abs(m.x - S.heroes[hid].x) + Math.abs(m.y - S.heroes[hid].y) <= 1;
     const lbl = freeAtk ? "Free Attack" : "Attack";
     out.push(tile("attack", medal(monsterArt(m), 40, { ring: RED }), lbl,
-      near.length > 1 ? `${near.length} monsters in reach` : `${theMonster(m).replace(/^./, c => c.toUpperCase())} ${close ? "beside you" : "in sight"}`, busy));
+      near.length > 1 ? `${near.length} monsters in reach` : `${cap(theMonster(m))} ${close ? "beside you" : "in sight"}`, busy));
   }
   const activeAb = (heroOpt(hid).abilities || []).filter(ab => !ab.passive && !ab.trigger);
   for (const ab of activeAb) {
@@ -178,14 +179,14 @@ function attackSheet(hid, sheet) {
     return `<button type="button" class="wpn${on ? " on" : ""}" data-act="weapon" data-w="${esc(w.weapon)}">${pic}
       <span class="wt"><b>${esc(title)}</b><small>${esc(sub)}</small></span>${on ? `<span class="tick">${icon("check", 15, "#2a1d06", 3)}</span>` : ""}</button>`;
   }).join("");
-  const mHp = hpOf(m), mMax = maxHpOf(m), mEva = m.evasion ?? 10, mArm = m.armor ?? 0;
+  const { hp: mHp, maxHp: mMax, evasion: mEva, armor: mArm } = figureStats(m);
   const wAcc = way ? (way.accuracy ?? (S.heroes[hid].accuracy ?? 0)) : 0;
   const wPwr = way ? (way.power ?? way.dice ?? 1) : 1;
   return `<div class="sheetbox atk" role="dialog" aria-label="Attack">
     <div class="grab"></div>
     ${pick}
     <div class="foehead">${medal(monsterArt(m), 76, { ring: RED, glow: "rgba(224,74,74,.4)" })}
-      <div><h1>${esc(attackTitle(way ? way.how : "melee", way && way.weapon, m).replace(/^./, c => c.toUpperCase()))}</h1>
+      <div><h1>${esc(cap(attackTitle(way ? way.how : "melee", way && way.weapon, m)))}</h1>
       <div class="foestats"><span>${hearts(mHp, mMax, 14)}${mHp}/${mMax} HP</span>
         <span>${icon("shield", 15, "#e8dbbd")}Eva ${mEva} · Arm ${mArm}</span></div></div></div>
     <div class="orn">With</div>

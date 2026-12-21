@@ -422,4 +422,4 @@ function step(nowMs) {
 }
 const liveCounts = () => ({ glow: pools.glow.live, smoke: pools.smoke.live, gpu: gpuCount(), light: +fireLight.intensity.toFixed(2) });
 
-export { blaze, BUDGET, emit, emitFor, fire, LAMP_Y, liveCounts, onFlash, puff, rnd, sparks, spell, step };
+export { blaze, BUDGET, emit, emitFor, fire, LAMP_Y, liveCounts, onFlash, puff, rnd, spell, step };

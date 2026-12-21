@@ -154,4 +154,4 @@ function staleShadows() {
 }
 const shadowStats = () => ({ draws: shadowDraws, torches: casters.filter(c => c.spot).map(c => [c.spot.x, c.spot.z, +c.light.shadow.intensity.toFixed(2)]) });
 
-export { aimShadows, assignedAt, assignLights, dropLights, fireLight, LIGHTING, lightPool, lightsUsed, resetLights, SHADOWS, shadowStats, spots, staleShadows, stepShadows, torches };
+export { aimShadows, assignedAt, assignLights, dropLights, fireLight, LIGHTING, lightPool, lightsUsed, resetLights, shadowStats, spots, staleShadows, stepShadows, torches };

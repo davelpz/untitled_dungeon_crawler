@@ -121,20 +121,6 @@ function checkFx() {
 }
 // The open panel waits here for the defense roll of the attack it shows (from the panel button or the sidebar).
 let defWaiter = null;
-function waitDefense(pid) {
-  return new Promise(res => {
-    defWaiter = { pid, res };
-    const tick = () => {
-      if (!defWaiter || defWaiter.pid !== pid) return;
-      if (!S || !(S.pending || []).some(p => p.id === pid)) {
-        setTimeout(() => { if (defWaiter && defWaiter.pid === pid) { defWaiter = null; res(null); } }, 400);
-        return;
-      }
-      setTimeout(tick, 250);
-    };
-    tick();
-  });
-}
 // After a reload, or for an attack Zargon sent without an animation: reopen the panel for the first open defense.
 const resumedPids = new Set();
 // Safety net from the sidebar: reopen the battle panel for an open defense if it is not on screen.
@@ -160,12 +146,6 @@ function maybeResume() {
 // pending ids whose attack animation has not finished yet: their Defend button stays locked
 const fxUnplayed = new Set();
 function pendingReady(pid) { return !fxUnplayed.has(pid); }
-function waitPending(pid) {
-  return new Promise(res => {
-    const tick = () => { if (!S || !(S.pending || []).some(p => p.id === pid)) res(); else setTimeout(tick, 200); };
-    tick();
-  });
-}
 function nextFx() {
   let e = fxQ.shift(); const box = $("cbx");
   // Skip attack animations whose defense was cancelled (their target fell to an earlier attack).
@@ -416,27 +396,103 @@ async function playSpell(e) {
   releaseSpell(e);                         // the Body marks, the log, and a hero's portrait or fall, now
   await fxWait(T(700));
 }
+async function playGddCombat(e, A, D, box, { cbA, cbD, R }, isSkipped) {
+  const atkSrc = e.source ? `${e.source} · ` : "";
+  const defArm = e.armor != null && e.armor > 0 ? ` · Arm ${e.armor}` : "";
+  cbD.innerHTML = `<span class="die eva landed">${e.evasion}</span>`;
+  $("cbAn").textContent = `${atkSrc}Hit Check: 1d20 + ${e.accuracy}`;
+  $("cbDn").textContent = `Evasion ${e.evasion}${defArm}`;
+  await tumbleNums(cbA, [e.d20], 20, "d20", () => e.crit ? "crit" : (e.hit ? "hit" : "miss"), isSkipped);
+  $("cbAn").textContent = `${atkSrc}${e.d20} + ${e.accuracy} = ${e.hitTotal} vs Eva ${e.evasion}`;
+  if (e.hit && (e.d6 || []).length) {
+    const dmgRow = $("cbDmgRow"), cbDmg = $("cbDmg"), cbDmgLbl = $("cbDmgLbl"), cbDmgNote = $("cbDmgNote");
+    R.textContent = e.crit ? "CRITICAL HIT!" : "HIT!";
+    R.className = "res " + (e.crit ? "kill" : "hit") + " slam";
+    await fxWait(isSkipped() ? 0 : T(320));
+    R.className = "res";
+    dmgRow.hidden = false;
+    cbDmgLbl.textContent = e.crit ? `CRITICAL DAMAGE (${e.d6.length}d6 · Ignores Armor)` : `DAMAGE ROLL (${e.d6.length}d6)`;
+    cbDmgNote.textContent = "Rolling damage...";
+    const landMs = (isSkipped() || reduceMotion()) ? 0 : throwDice(e.d6, { avoid: box, flyMs: 900, holdMs: 1300 });
+    await tumbleNums(cbDmg, e.d6, 6, "d6", () => e.crit ? "crit" : "hit", isSkipped);
+    if (!isSkipped() && landMs > 0) {
+      const panelMs = T(520 + 110 * Math.max(0, e.d6.length - 1));
+      if (landMs > panelMs) await fxWait(landMs - panelMs);
+    }
+    const sumTxt = e.d6.length > 1 ? `${e.rawDamage} (${e.d6.join("+")})` : `${e.rawDamage}`;
+    const armTxt = e.crit ? " (ignores Armor)" : (e.armor ? ` - ${e.armor} Armor` : "");
+    cbDmgNote.textContent = `${sumTxt}${armTxt} = ${e.dmg} damage`;
+  }
+  if (!e.hit) {
+    return { res: "MISS", cls: "miss", sub: `Rolled ${e.hitTotal} vs Evasion ${e.evasion}`,
+      boardFx: () => { fxLunge(e.a, e.d); setTimeout(() => fxFloat(e.d.x, e.d.y, "MISS", "#d8d2de"), T(220)); } };
+  }
+  if (e.type === "attack" && e.kill) {
+    return { res: e.crit ? "CRITICAL KILL!" : "DESTROYED!", cls: "kill", sub: `${A.label} slays ${who(e.d, D)} (${e.dmg} dmg)`,
+      boardFx: () => { fxLunge(e.a, e.d); setTimeout(() => { fxFlash(e.d.x, e.d.y, "#ffcf5a"); fxBurst(e.d); }, T(200)); } };
+  }
+  if (e.type === "mattack" && e.fell) {
+    return { res: "FALLEN!", cls: "hit", sub: `${D.label} drops to 0 HP (${e.dmg} dmg)`,
+      boardFx: () => { fxLunge(e.a, e.d); setTimeout(() => fxFlash(e.d.x, e.d.y, "#e0483f"), T(200)); } };
+  }
+  if (!e.dmg) {
+    return { res: "NO DAMAGE", cls: "blocked", sub: `${D.label} takes no damage`,
+      boardFx: () => { fxLunge(e.a, e.d); setTimeout(() => { fxFlash(e.d.x, e.d.y, "#5fbf73"); fxFloat(e.d.x, e.d.y, "0 DMG", "#8fe0a0"); }, T(220)); } };
+  }
+  const tag = e.crit ? `CRIT -${e.dmg}` : `-${e.dmg}`;
+  return { res: e.crit ? `CRITICAL! -${e.dmg} HP` : `-${e.dmg} HP`, cls: "hit", sub: `${D.label} has ${e.left} HP left`,
+    boardFx: () => { fxLunge(e.a, e.d); setTimeout(() => { fxFlash(e.d.x, e.d.y, e.crit ? "#ffcf5a" : "#e0483f"); fxFloat(e.d.x, e.d.y, tag, e.crit ? "#ffe07d" : "#ff7a70"); }, T(220)); } };
+}
+
+async function playLegacyCombat(e, A, D, { cbA, cbD }, isSkipped) {
+  if (e.type === "attack") {
+    $("cbAn").textContent = "Attack"; $("cbDn").textContent = (e.def && e.def.length) ? "Defend (black shields block)" : "";
+    await tumbleDice(cbA, e.atk || [], "skull", "hit", isSkipped);
+    if (e.def && e.def.length) { await fxWait(isSkipped() ? 0 : T(200)); await tumbleDice(cbD, e.def, "black", "blk", isSkipped); }
+    if (!e.hits) return { res: "MISS", cls: "miss", sub: "No skulls", boardFx: () => { fxLunge(e.a, e.d); setTimeout(() => fxFloat(e.d.x, e.d.y, "MISS", "#d8d2de"), T(220)); } };
+    if (!e.dmg) return { res: "BLOCKED!", cls: "blocked", sub: `${D.label} blocks every hit`, boardFx: () => { fxLunge(e.a, e.d); setTimeout(() => { fxFlash(e.d.x, e.d.y, "#5fbf73"); fxFloat(e.d.x, e.d.y, "BLOCKED", "#8fe0a0"); }, T(220)); } };
+    if (e.kill) return { res: "DESTROYED!", cls: "kill", sub: `${A.label} slays ${who(e.d, D)}`, boardFx: () => { fxLunge(e.a, e.d); setTimeout(() => { fxFlash(e.d.x, e.d.y, "#ffcf5a"); fxBurst(e.d); }, T(200)); } };
+    return { res: `${e.dmg} HIT${e.dmg === 1 ? "" : "S"}!`, cls: "hit", sub: `${D.label} has ${e.left} Body left`, boardFx: () => { fxLunge(e.a, e.d); setTimeout(() => { fxFlash(e.d.x, e.d.y, "#e0483f"); fxFloat(e.d.x, e.d.y, `-${e.dmg}`, "#ff7a70"); }, T(220)); } };
+  }
+  if (e.type === "mattack") {
+    $("cbAn").textContent = e.resume ? "Incoming" : "Attack";
+    cbD.innerHTML = "";
+    if (e.resume) { cbA.innerHTML = ""; for (let i = 0; i < (e.hits || 0); i++) { const s = dieSpan("skull"); s.classList.add("landed", "hit"); cbA.appendChild(s); } await fxWait(T(300)); }
+    else await tumbleDice(cbA, e.atk || [], "skull", "hit", isSkipped);
+    const n = e.hits ?? (e.atk || []).filter(f => f === "skull").length;
+    if (!n) return { res: "MISS", cls: "miss", sub: "No skulls", mHits: 0, boardFx: () => { fxLunge(e.a, e.d); setTimeout(() => fxFloat(e.d.x, e.d.y, "MISS", "#d8d2de"), T(220)); } };
+    return { res: `${n} SKULL${n === 1 ? "" : "S"}!`, cls: "hit", sub: `${D.label} must defend`, mHits: n, boardFx: e.resume ? () => {} : () => { fxLunge(e.a, e.d); setTimeout(() => fxFlash(e.d.x, e.d.y, "#e0483f"), T(220)); } };
+  }
+  if (e.type === "defend") {
+    $("cbAn").textContent = "Incoming"; $("cbDn").textContent = "Defend (white shields block)";
+    cbA.innerHTML = ""; for (let i = 0; i < (e.hits || 0); i++) { const s = dieSpan("skull"); s.classList.add("hit"); cbA.appendChild(s); }
+    await fxWait(isSkipped() ? 0 : T(250));
+    await tumbleDice(cbD, e.def || [], "white", "blk", isSkipped);
+    if (e.fell) return { res: "FALLEN!", cls: "hit", sub: `${D.label} drops to 0 Body`, boardFx: () => { fxFlash(e.d.x, e.d.y, "#e0483f"); } };
+    if (!e.dmg) return { res: "BLOCKED!", cls: "blocked", sub: `${D.label} takes no damage`, boardFx: () => { fxFlash(e.d.x, e.d.y, "#5fbf73"); fxFloat(e.d.x, e.d.y, "BLOCKED", "#8fe0a0"); } };
+    return { res: `-${e.dmg} BODY`, cls: "hit", sub: `${D.label} has ${e.left} Body left`, boardFx: () => { fxFlash(e.d.x, e.d.y, "#e0483f"); fxFloat(e.d.x, e.d.y, `-${e.dmg}`, "#ff7a70"); } };
+  }
+  return null;
+}
+
 async function playFx(e) {
   if (e.type === "spell") return playSpell(e);
-  // Zargon's turn in 3D: the camera first glides to where it happens (a monster's walk: the middle of its route;
-  // an attack or a Defend roll: the hero), when that is off to one side. The heroes' own attacks happen where the
-  // camera already follows them.
   const route = e.type === "move" ? (e.path && e.path.length ? e.path : (e.a && e.to ? [[e.a.x, e.a.y], e.to] : null)) : null;
   if (route) await fx3d.look((route[0][0] + route[route.length - 1][0]) / 2, (route[0][1] + route[route.length - 1][1]) / 2);
   else if ((e.type === "mattack" || e.type === "defend") && e.d) await fx3d.look(e.d.x, e.d.y);
-  if (e.type === "move") {               // no battle panel: the monster walks in 3D (2D shows it there already)
+  if (e.type === "move") {
     delete held.moves[e.a.id];
     const n = e.path ? e.path.length - 1 : 1;
-    steps(n, 150);                       // its feet, a square at a time (fx3d.move walks 150 ms a square)
+    steps(n, 150);
     await fx3d.move(e);
     return;
   }
-  fx3d.aim(e.a, e.d);                    // in 3D a monster in this battle turns to the one it fights, now
+  fx3d.aim(e.a, e.d);
   const box = $("cbx"); let skipped = false; const isSkipped = () => skipped;
   box.onclick = () => { skipped = true; clearDiceThrow(); if (fxSkip) fxSkip(); };
   const A = fxWho(e.a), D = fxWho(e.d);
   const tokHtml = w => `<span class="tok" style="background:${w.color}">${esc(w.init)}</span>`;
-  box.className = "cbx " + ((e.d && e.d.y < H/2) ? "bottom" : "top");
+  box.className = "cbx " + ((e.d && e.d.y < H / 2) ? "bottom" : "top");
   box.innerHTML = `<span class="skip">click to skip</span>
     <div class="row">
       <div class="col"><div class="who">${tokHtml(A)}${esc(A.label)}</div><div class="dd" id="cbA"></div><div class="note" id="cbAn"></div></div>
@@ -446,85 +502,15 @@ async function playFx(e) {
     <div class="dmgrow" id="cbDmgRow" hidden><div class="dmglbl" id="cbDmgLbl"></div><div class="dd" id="cbDmg"></div><div class="note" id="cbDmgNote"></div></div>
     <div class="res" id="cbR"></div><div class="sub" id="cbS"></div>`;
   box.hidden = false; void box.offsetWidth; box.classList.add("show");
-  const cbA = $("cbA"), cbD = $("cbD"), R = $("cbR"), Sb = $("cbS");
-  let res = "", cls = "", sub = "", boardFx = () => {}, mHits = 0;
-  // The call-out is known before the dice land (the result came with the event): have the server make it
-  // while they tumble, so it plays the moment they stop.
+  const els = { cbA: $("cbA"), cbD: $("cbD"), R: $("cbR"), Sb: $("cbS") };
   if (!e.resume) prefetch(combatLine(e.type, e, e.type === "mattack" ? (e.hits ?? (e.atk || []).filter(f => f === "skull").length) : e,
                                      `${e.fxId}:${e.pid || ""}:${e.type}`));
-  if ((e.type === "attack" || e.type === "mattack") && e.d20 != null) {
-    const atkSrc = e.source ? `${e.source} · ` : "";
-    const defArm = e.armor != null && e.armor > 0 ? ` · Arm ${e.armor}` : "";
-    // Stage 1: Show defender's passive Evasion right away (never spoils hit/miss) and roll d20 Hit Check.
-    cbD.innerHTML = `<span class="die eva landed">${e.evasion}</span>`;
-    $("cbAn").textContent = `${atkSrc}Hit Check: 1d20 + ${e.accuracy}`;
-    $("cbDn").textContent = `Evasion ${e.evasion}${defArm}`;
-    await tumbleNums(cbA, [e.d20], 20, "d20", () => e.crit ? "crit" : (e.hit ? "hit" : "miss"), isSkipped);
-    $("cbAn").textContent = `${atkSrc}${e.d20} + ${e.accuracy} = ${e.hitTotal} vs Eva ${e.evasion}`;
-    if (e.hit && (e.d6 || []).length) {
-      // Stage 2: Dedicated Damage Roll (3D red d6 cubes flying across the board + red d6 dice rolling in the panel).
-      const dmgRow = $("cbDmgRow"), cbDmg = $("cbDmg"), cbDmgLbl = $("cbDmgLbl"), cbDmgNote = $("cbDmgNote");
-      R.textContent = e.crit ? "CRITICAL HIT!" : "HIT!";
-      R.className = "res " + (e.crit ? "kill" : "hit") + " slam";
-      await fxWait(skipped ? 0 : T(320));
-      R.className = "res";
-      dmgRow.hidden = false;
-      cbDmgLbl.textContent = e.crit ? `CRITICAL DAMAGE (${e.d6.length}d6 · Ignores Armor)` : `DAMAGE ROLL (${e.d6.length}d6)`;
-      cbDmgNote.textContent = "Rolling damage...";
-      const landMs = (skipped || reduceMotion()) ? 0 : throwDice(e.d6, { avoid: box, flyMs: 900, holdMs: 1300 });
-      await tumbleNums(cbDmg, e.d6, 6, "d6", () => e.crit ? "crit" : "hit", isSkipped);
-      if (!skipped && landMs > 0) {
-        const panelMs = T(520 + 110 * Math.max(0, e.d6.length - 1));
-        if (landMs > panelMs) await fxWait(landMs - panelMs);
-      }
-      const sumTxt = e.d6.length > 1 ? `${e.rawDamage} (${e.d6.join("+")})` : `${e.rawDamage}`;
-      const armTxt = e.crit ? " (ignores Armor)" : (e.armor ? ` - ${e.armor} Armor` : "");
-      cbDmgNote.textContent = `${sumTxt}${armTxt} = ${e.dmg} damage`;
-    }
-    if (!e.hit) {
-      res = "MISS"; cls = "miss"; sub = `Rolled ${e.hitTotal} vs Evasion ${e.evasion}`;
-      boardFx = () => { fxLunge(e.a, e.d); setTimeout(() => fxFloat(e.d.x, e.d.y, "MISS", "#d8d2de"), T(220)); };
-    } else if (e.type === "attack" && e.kill) {
-      res = e.crit ? "CRITICAL KILL!" : "DESTROYED!"; cls = "kill"; sub = `${A.label} slays ${who(e.d, D)} (${e.dmg} dmg)`;
-      boardFx = () => { fxLunge(e.a, e.d); setTimeout(() => { fxFlash(e.d.x, e.d.y, "#ffcf5a"); fxBurst(e.d); }, T(200)); };
-    } else if (e.type === "mattack" && e.fell) {
-      res = "FALLEN!"; cls = "hit"; sub = `${D.label} drops to 0 HP (${e.dmg} dmg)`;
-      boardFx = () => { fxLunge(e.a, e.d); setTimeout(() => fxFlash(e.d.x, e.d.y, "#e0483f"), T(200)); };
-    } else if (!e.dmg) {
-      res = "NO DAMAGE"; cls = "blocked"; sub = `${D.label} takes no damage`;
-      boardFx = () => { fxLunge(e.a, e.d); setTimeout(() => { fxFlash(e.d.x, e.d.y, "#5fbf73"); fxFloat(e.d.x, e.d.y, "0 DMG", "#8fe0a0"); }, T(220)); };
-    } else {
-      res = e.crit ? `CRITICAL! -${e.dmg} HP` : `-${e.dmg} HP`; cls = "hit"; sub = `${D.label} has ${e.left} HP left`;
-      const tag = e.crit ? `CRIT -${e.dmg}` : `-${e.dmg}`;
-      boardFx = () => { fxLunge(e.a, e.d); setTimeout(() => { fxFlash(e.d.x, e.d.y, e.crit ? "#ffcf5a" : "#e0483f"); fxFloat(e.d.x, e.d.y, tag, e.crit ? "#ffe07d" : "#ff7a70"); }, T(220)); };
-    }
-  } else if (e.type === "attack") {
-    $("cbAn").textContent = "Attack"; $("cbDn").textContent = (e.def && e.def.length) ? "Defend (black shields block)" : "";
-    await tumbleDice(cbA, e.atk || [], "skull", "hit", isSkipped);
-    if (e.def && e.def.length) { await fxWait(skipped ? 0 : T(200)); await tumbleDice(cbD, e.def, "black", "blk", isSkipped); }
-    if (!e.hits) { res = "MISS"; cls = "miss"; sub = "No skulls"; boardFx = () => { fxLunge(e.a, e.d); setTimeout(() => fxFloat(e.d.x, e.d.y, "MISS", "#d8d2de"), T(220)); }; }
-    else if (!e.dmg) { res = "BLOCKED!"; cls = "blocked"; sub = `${D.label} blocks every hit`; boardFx = () => { fxLunge(e.a, e.d); setTimeout(() => { fxFlash(e.d.x, e.d.y, "#5fbf73"); fxFloat(e.d.x, e.d.y, "BLOCKED", "#8fe0a0"); }, T(220)); }; }
-    else if (e.kill) { res = "DESTROYED!"; cls = "kill"; sub = `${A.label} slays ${who(e.d, D)}`; boardFx = () => { fxLunge(e.a, e.d); setTimeout(() => { fxFlash(e.d.x, e.d.y, "#ffcf5a"); fxBurst(e.d); }, T(200)); }; }
-    else { res = `${e.dmg} HIT${e.dmg === 1 ? "" : "S"}!`; cls = "hit"; sub = `${D.label} has ${e.left} Body left`; boardFx = () => { fxLunge(e.a, e.d); setTimeout(() => { fxFlash(e.d.x, e.d.y, "#e0483f"); fxFloat(e.d.x, e.d.y, `-${e.dmg}`, "#ff7a70"); }, T(220)); }; }
-  } else if (e.type === "mattack") {
-    $("cbAn").textContent = e.resume ? "Incoming" : "Attack";
-    cbD.innerHTML = "";
-    if (e.resume) { cbA.innerHTML = ""; for (let i = 0; i < (e.hits || 0); i++) { const s = dieSpan("skull"); s.classList.add("landed", "hit"); cbA.appendChild(s); } await fxWait(T(300)); }
-    else await tumbleDice(cbA, e.atk || [], "skull", "hit", isSkipped);
-    const n = e.hits ?? (e.atk || []).filter(f => f === "skull").length;
-    mHits = n;
-    if (!n) { res = "MISS"; cls = "miss"; sub = "No skulls"; boardFx = () => { fxLunge(e.a, e.d); setTimeout(() => fxFloat(e.d.x, e.d.y, "MISS", "#d8d2de"), T(220)); }; }
-    else { res = `${n} SKULL${n === 1 ? "" : "S"}!`; cls = "hit"; sub = `${D.label} must defend`; boardFx = e.resume ? () => {} : () => { fxLunge(e.a, e.d); setTimeout(() => fxFlash(e.d.x, e.d.y, "#e0483f"), T(220)); }; }
-  } else if (e.type === "defend") {
-    $("cbAn").textContent = "Incoming"; $("cbDn").textContent = "Defend (white shields block)";
-    cbA.innerHTML = ""; for (let i = 0; i < (e.hits || 0); i++) { const s = dieSpan("skull"); s.classList.add("hit"); cbA.appendChild(s); }
-    await fxWait(skipped ? 0 : T(250));
-    await tumbleDice(cbD, e.def || [], "white", "blk", isSkipped);
-    if (e.fell) { res = "FALLEN!"; cls = "hit"; sub = `${D.label} drops to 0 Body`; boardFx = () => { fxFlash(e.d.x, e.d.y, "#e0483f"); }; }
-    else if (!e.dmg) { res = "BLOCKED!"; cls = "blocked"; sub = `${D.label} takes no damage`; boardFx = () => { fxFlash(e.d.x, e.d.y, "#5fbf73"); fxFloat(e.d.x, e.d.y, "BLOCKED", "#8fe0a0"); }; }
-    else { res = `-${e.dmg} BODY`; cls = "hit"; sub = `${D.label} has ${e.left} Body left`; boardFx = () => { fxFlash(e.d.x, e.d.y, "#e0483f"); fxFloat(e.d.x, e.d.y, `-${e.dmg}`, "#ff7a70"); }; }
-  } else { box.classList.remove("show"); return; }
-  R.textContent = res; R.className = "res " + cls + " slam"; Sb.textContent = sub; Sb.classList.add("on");
+  const outcome = ((e.type === "attack" || e.type === "mattack") && e.d20 != null)
+    ? await playGddCombat(e, A, D, box, els, isSkipped)
+    : await playLegacyCombat(e, A, D, els, isSkipped);
+  if (!outcome) { box.classList.remove("show"); return; }
+  const { res, cls, sub, boardFx, mHits = 0 } = outcome;
+  els.R.textContent = res; els.R.className = "res " + cls + " slam"; els.Sb.textContent = sub; els.Sb.classList.add("on");
   try { boardFx(); } catch (err) {}
   if (e.staggered && e.d) setTimeout(() => fxFloat(e.d.x, e.d.y, "STAGGERED!", "#f0cf78"), T(520));
   if (e.triggers && e.triggers.length && e.a) {
@@ -574,4 +560,4 @@ function checkHeroFx() {
   return events;
 }
 
-export { checkFx, checkHeroFx, defWaiter, held, dieSpan, FX_MS, fxBurst, fxBusy, fxFlash, fxFloat, fxLunge, fxQ, fxSkip, fxSvg, fxUnplayed, fxWait, fxWho, heroFxActive, lastFxId, lungeOf, maybeResume, nextFx, nextToast, overlayUp, pendingReady, playFx, prevAlive, resumedPids, showAttack, toast, toastBusy, toastQ, toastTimer, tumbleDice, waitDefense, waitOverlays, waitPending };
+export { checkFx, checkHeroFx, fxBusy, fxQ, fxWho, held, heroFxActive, lungeOf, maybeResume, pendingReady, showAttack, toast };

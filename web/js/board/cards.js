@@ -1,7 +1,7 @@
 // board/cards.js: Cards (full-size view, thumbnails, the reveal flip), the quest note scroll and the deck.
 // Split out of the single board.js (issue #8); the modules share state through core.js.
 import { $, esc, HERO_META, S, T } from "./core.js";
-import { CARD_ALIAS, CARD_DECKS, CARD_INDEX, cardSlug, cardSrc } from "./cardfiles.js";
+import { cardSrc } from "./cardfiles.js";
 import { say, startReading, stopReading, voiceOn } from "./voice.js";
 import { sfx } from "./sfx.js";
 
@@ -140,4 +140,4 @@ function onDeck(d) {
 }
 $("lastCardBtn").addEventListener("click", () => { const r = S && S.reveal; if (r && r.card) showCard(r.card, r.deck, { caption: revealCaption(r) }); });
 
-export { CARD_ALIAS, CARD_DECKS, CARD_INDEX, cardFace, cardSlug, cardSrc, cardThumb, checkNote, checkReveal, closeCard, closeNote, cvFlipTimer, cvSeq, cvTimer, deckSeen, lastNoteId, lastPlayed, lastRevealId, onDeck, playReveal, qnTimer, questScroll, REVEAL, revealCaption, showCard, showNote };
+export { cardFace, cardThumb, checkNote, checkReveal, closeCard, closeNote, onDeck, REVEAL, showCard };

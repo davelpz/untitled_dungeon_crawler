@@ -209,4 +209,4 @@ function bootTitle() {
   showTitle();
 }
 
-export { bootTitle, closeTitle, showTitle, titleEscape, titleGame };
+export { bootTitle, titleEscape, titleGame };

@@ -5,6 +5,7 @@
 
 import * as THREE from "three";
 import { K } from "../layout.js";
+import { figureStats, pathTo } from "../shared.js";
 import { camera, canvas, ctx, MON, opt, S, scene, wake, WALL_FULL, WALL_LOW } from "./core.js";
 import { clear, unitBox } from "./materials.js";
 import { models } from "./models.js";
@@ -70,13 +71,7 @@ function monsterProxy(g, m, height, num = null) {
   if (!(S.monsters || {})[m.id]) return;  // a killed one still standing for its burst: nothing to select
   const baseName = m.name || (MON[m.t] || {}).name || m.t;
   const name = !m.name && num ? `${baseName} ${num}` : baseName;
-  const hp = m.hp ?? m.body ?? m.maxHp ?? m.maxBody;
-  const maxHp = m.maxHp ?? m.maxBody ?? hp;
-  const move = m.movement ?? m.move ?? 0;
-  const acc = m.accuracy ?? 0;
-  const pwr = m.power ?? m.attack ?? 1;
-  const eva = m.evasion ?? 10;
-  const arm = m.armor ?? 0;
+  const { hp, maxHp, movement: move, accuracy: acc, power: pwr, evasion: eva, armor: arm } = figureStats(m);
   pickProxy(g, height, { kind: "monster", id: m.id,
     label: `${name}: HP ${hp}/${maxHp}, Move ${move}, Acc +${acc}, Pwr ${pwr}d6, Eva ${eva}, Arm ${arm}` });
 }
@@ -93,7 +88,6 @@ function tile(mat, x, y, info, lift = .025, edgeMat = MK.edge) {
   marks.add(t);
   return t;
 }
-const pathTo = (prev, from, to) => { const out = []; let k = to; while (k && k !== from) { out.unshift(k); k = prev[k]; } return out; };
 
 // What the active hero can do, from S.options.turn (the server's list); nothing unless the page says it is the
 // player's turn to click (ctx.interactive).

@@ -10,6 +10,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/OrbitControls.js";
 import { wantsWebGL } from "../renderer.js";
+import { reducedMotion } from "../shared.js";
 
 // ---------- Settings ----------
 const WALL_FULL = 0.95, WALL_LOW = 0.3;   // wall heights (a square is 1)
@@ -72,7 +73,6 @@ function setRoster(heroes, monsters) { HERO = heroes; MON = monsters; }
 function setReport(f) { report = f; }
 function setPace(f) { pace = f; }
 function setReady(p) { ready = p; }
-const reducedMotion = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; } };
 // The settings (the board's Settings screen, js/board/settings.js and view3d.js, through setOption and setGraphics):
 // walls: cut (cutaway), full, low. torches: torchlight on or off. camSpeed: how fast dragging and the wheel turn
 // and zoom the camera (1 normal). all: draw the whole map, fog or not (console only). fig: how the figures are

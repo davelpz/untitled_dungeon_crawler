@@ -100,4 +100,4 @@ $("spellModalBody").addEventListener("click", async e => {
 });
 $("spellModal").addEventListener("click", e => { if (e.target.id === "spellModal") closeSpells(); });
 
-export { cancelSpellTarget, closeSpells, confirmSpellTarget, openSpells, pickSpellTarget, renderSpells, spellPick };
+export { cancelSpellTarget, closeSpells, confirmSpellTarget, openSpells, pickSpellTarget, spellPick };

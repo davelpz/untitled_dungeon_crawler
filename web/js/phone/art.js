@@ -7,23 +7,21 @@
 // loads no 3D at all. A figure without one shows its letter on its color instead (see the error handler in main.js:
 // an <img data-alt="..."> tries that file next, and a medal whose picture fails gets the class "noimg").
 import { esc, HERO_META, MON_META } from "../board/core.js";
+import { monsterPortrait, portraitSrc } from "../shared.js";
 
-// The file id of a figure's portrait: a hero or ally id, a named monster's name ("witch_lord"), or a monster type.
-const portraitId = name => String(name).toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
 const MONSTER_COLOR = "#6f8f4a";
 const ZARGON_COLOR = "#9b3b4a";
 
 // Who a figure is, for a medal: {src, alt (another file to try), color, letter, name}.
 function heroArt(id) {
   const m = HERO_META[id] || {};
-  return { src: `portraits/${portraitId(id)}.webp`, color: m.color || "#8a6d1f", letter: m.init || "?", name: m.label || id };
+  return { src: portraitSrc(id), color: m.color || "#8a6d1f", letter: m.init || "?", name: m.label || id };
 }
 function monsterArt(mon) {
   const t = (mon && mon.t) || "";
   const name = (mon && mon.name) || (MON_META[t] ? MON_META[t][0] : t);
-  const own = mon && mon.name ? portraitId(mon.name) : null;
-  return { src: `portraits/${own || portraitId(t)}.webp`, alt: own ? `portraits/${portraitId(t)}.webp` : "",
-           color: MONSTER_COLOR, letter: (name || "?")[0].toUpperCase(), name };
+  const { src, fb } = monsterPortrait(mon);
+  return { src, alt: fb, color: MONSTER_COLOR, letter: (name || "?")[0].toUpperCase(), name };
 }
 const zargonArt = () => ({ src: "portraits/zargon.webp", color: ZARGON_COLOR, letter: "M", name: "Malakor" });
 
@@ -97,4 +95,4 @@ function die(face, size = 68, { mark = "", dim = false } = {}) {
   return `<span class="die${dim ? " dim" : ""}" style="--sz:${size}px${mark ? `;--mark:${mark}` : ""}">${faceSvg(face, Math.round(size * 0.58))}</span>`;
 }
 
-export { die, faceSvg, hearts, heroArt, icon, medal, monsterArt, portraitBox, portraitId, zargonArt };
+export { die, faceSvg, hearts, heroArt, icon, medal, monsterArt, portraitBox, zargonArt };

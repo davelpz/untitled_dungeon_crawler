@@ -57,4 +57,4 @@ $("dyingModalBody").addEventListener("click", async e => {
   }
 });
 
-export { checkDying, hideDying };
+export { checkDying };

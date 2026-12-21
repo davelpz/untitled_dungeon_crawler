@@ -8,6 +8,7 @@
 // campaign (the server does it, and every board reloads: main.js). Each chosen hero may be given a name (issue
 // #98) in the turn order list; the server checks names too (rules.campaign.names_refusal) and says why it refuses.
 import { $, esc, HERO_META, ui } from "./core.js";
+import { figureStats } from "../shared.js";
 
 const STEPS = ["book", "party", "confirm"];
 let opts = null;           // the server's options
@@ -68,11 +69,11 @@ function drawParty() {
   }).join("") + `</div>` : "";
   const offered = opts.heroSets.filter(s => choice.heroSets.includes(s.id)).flatMap(s => s.heroes);
   const cards = offered.map(h => {
-    const at = choice.party.indexOf(h.id), picked = at >= 0;
+    const at = choice.party.indexOf(h.id), picked = at >= 0, st = figureStats(h);
     return `<button type="button" class="nc-hero" data-hero="${esc(h.id)}" aria-pressed="${picked}"${!picked && full ? " disabled" : ""}>
       ${picked ? `<span class="nc-n">${at + 1}</span>` : ""}${portrait(h.id)}
       <span class="nc-hn">${esc(h.label)}</span><small class="nc-role">${esc(h.role || "")}</small>
-      <span class="nc-stats"><span>HP <b>${h.hp ?? h.body}</b></span><span>Move <b>${h.movement ?? 0}</b></span><span>Acc <b>+${h.accuracy ?? 0}</b></span><span>Pwr <b>${h.power ?? h.attack}d6</b></span><span>Eva <b>${h.evasion ?? 10}</b></span><span>Arm <b>${h.armor ?? 0}</b></span></span>
+      <span class="nc-stats"><span>HP <b>${st.hp}</b></span><span>Move <b>${st.movement}</b></span><span>Acc <b>+${st.accuracy}</b></span><span>Pwr <b>${st.power}d6</b></span><span>Eva <b>${st.evasion}</b></span><span>Arm <b>${st.armor}</b></span></span>
     </button>`;
   }).join("");
   const order = choice.party.map((id, i) => `<li><span class="nc-n">${i + 1}</span><span class="nc-ot">${esc(heroInfo(id).label)}</span>

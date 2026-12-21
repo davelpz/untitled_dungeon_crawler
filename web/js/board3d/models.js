@@ -18,6 +18,20 @@ const models = {};
 const furnModels = {};                    // type -> {root, size, center}: furniture models, before fitting
 const pieces = {};                        // name -> {root, size, center}: board pieces (BOARD_PIECES)
 const decorModels = {};                   // id -> {root, size, center}: room dressing (DECOR_MODELS)
+function loadAssetGroup(loader, names, dir, target) {
+  for (const t of names) {
+    const url = `models/${dir}/${t}.glb`;
+    loader.load(url, gltf => {
+      const root = gltf.scene;
+      root.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(root, true);
+      root.traverse(o => { if (o.isMesh) { o.castShadow = opt.gfx !== "light"; o.receiveShadow = true; o.userData.shared = true; } });
+      target[t] = { root, size: box.getSize(new THREE.Vector3()), center: box.getCenter(new THREE.Vector3()) };
+      build();
+    }, undefined, err => { report("Could not load " + url + ": " + (err.message || err)); });
+  }
+}
+
 function loadModels() {
   const loader = new GLTFLoader();
   for (const [id, { height }] of Object.entries(FIGURE_MODELS)) {
@@ -40,39 +54,9 @@ function loadModels() {
       modelReady(id, true);
     }, undefined, err => { modelReady(id, false); report("Could not load " + url + ": " + (err.message || err)); });
   }
-  for (const t of Object.keys(FURNITURE_MODELS)) {
-    const url = "models/furniture/" + t + ".glb";
-    loader.load(url, gltf => {
-      const root = gltf.scene;
-      root.updateMatrixWorld(true);
-      const box = new THREE.Box3().setFromObject(root, true);
-      root.traverse(o => { if (o.isMesh) { o.castShadow = opt.gfx !== "light"; o.receiveShadow = true; o.userData.shared = true; } });
-      furnModels[t] = { root, size: box.getSize(new THREE.Vector3()), center: box.getCenter(new THREE.Vector3()) };
-      build();
-    }, undefined, err => { report("Could not load " + url + ": " + (err.message || err)); });
-  }
-  for (const t of BOARD_PIECES) {
-    const url = "models/board/" + t + ".glb";
-    loader.load(url, gltf => {
-      const root = gltf.scene;
-      root.updateMatrixWorld(true);
-      const box = new THREE.Box3().setFromObject(root, true);
-      root.traverse(o => { if (o.isMesh) { o.castShadow = opt.gfx !== "light"; o.receiveShadow = true; o.userData.shared = true; } });
-      pieces[t] = { root, size: box.getSize(new THREE.Vector3()), center: box.getCenter(new THREE.Vector3()) };
-      build();
-    }, undefined, err => { report("Could not load " + url + ": " + (err.message || err)); });
-  }
-  for (const t of Object.keys(DECOR_MODELS)) {
-    const url = "models/decor/" + t + ".glb";
-    loader.load(url, gltf => {
-      const root = gltf.scene;
-      root.updateMatrixWorld(true);
-      const box = new THREE.Box3().setFromObject(root, true);
-      root.traverse(o => { if (o.isMesh) { o.castShadow = opt.gfx !== "light"; o.receiveShadow = true; o.userData.shared = true; } });
-      decorModels[t] = { root, size: box.getSize(new THREE.Vector3()), center: box.getCenter(new THREE.Vector3()) };
-      build();
-    }, undefined, err => { report("Could not load " + url + ": " + (err.message || err)); });
-  }
+  loadAssetGroup(loader, Object.keys(FURNITURE_MODELS), "furniture", furnModels);
+  loadAssetGroup(loader, BOARD_PIECES, "board", pieces);
+  loadAssetGroup(loader, Object.keys(DECOR_MODELS), "decor", decorModels);
 }
 
 // A copy of a board piece sized to sx by sy by sz (x, height, z), centred on the origin with its bottom at y 0.

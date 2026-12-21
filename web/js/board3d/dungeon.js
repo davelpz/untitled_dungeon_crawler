@@ -6,6 +6,7 @@
 
 import * as THREE from "three";
 import { H, inB, isWallEdge, K, reg, ROOMS, W } from "../layout.js";
+import { exploredCells } from "../shared.js";
 import { camera, controls, cutaway, dungeon, MAX_ANISOTROPY, opt, PIT_DEPTH, report, S, SCONCE_TURN, SCONCE_Y, STAIRS_DEPTH, TORCH_GAP, WALL_FULL, WALL_LOW, WALL_T } from "./core.js";
 import { box, brick, canvasTex, clear, FLAME, M, rng, unitBox } from "./materials.js";
 import { piece, pieces } from "./models.js";
@@ -69,50 +70,15 @@ function loadPainted() {
   }
 }
 
-// ---------- What is known ----------
-function explored() {
-  if (opt.all || !Array.isArray(S.seenCells)) return null;             // null: everything
-  const out = new Set(S.seenCells), rooms = S.rooms || {};
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const r = reg(x, y); if (r && rooms[r]) out.add(K(x, y)); }
-  const st = S.board && S.board.stairs;
-  if (st) for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) out.add(K(st.x + dx, st.y + dy));
-  return out;
-}
-
-function buildDungeon() {
-  clear(dungeon);
-  flames.length = 0;
-  resetLights();
-  cutaway.length = 0;
-  if (!S) return;
-  const WH = opt.walls === "low" ? WALL_LOW : WALL_FULL;
-  const paint = opt.tex === "painted";
-  const wallTex = paint && painted.wall ? painted.wall : brick;
-  M.wall.map = M.post.map = wallTex;
-  wallTex.repeat.set(1, WH / (wallTex === brick ? 0.5 : 1));   // the drawn bricks are half a unit tall
-  const known = explored();
-  const isKnown = (x, y) => !known || known.has(K(x, y));
-  const rock = new Set((S.board && S.board.rock) || []);
-  const isRock = (x, y) => rock.has(K(x, y));
-  const open = (x, y) => inB(x, y) && isKnown(x, y) && !isRock(x, y);
-  const doors = S.doors || {};
-  const secret = new Set(S.secretFound || []);       // found secret doors: stone, not wood
-  const st = S.board && S.board.stairs;
-  const isStairs = (x, y) => st && x >= st.x && x < st.x + 2 && y >= st.y && y < st.y + 2;
-  const pits = new Set(Object.values(S.traps || {}).filter(t => t.kind === "pit" && t.sprung).map(t => K(t.x, t.y)));
-  const fresh = noteReveal(isKnown);
-  fogEdges(isKnown, isRock);
-
-  // Floors: one instanced mesh for room squares, one for corridors.
+// ---------- Dungeon section builders ----------
+function buildFloors(open, isStairs, pits, paint, mtx) {
   const cells = { room: [], corridor: [] };
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++)
     if (open(x, y) && !isStairs(x, y) && !pits.has(K(x, y))) cells[reg(x, y) ? "room" : "corridor"].push([x, y]);
   const tile = FLOOR_TILE_GEO;
-  const mtx = new THREE.Matrix4();
   for (const [kind, list] of Object.entries(cells)) {
     if (!list.length) continue;
     if (paint && painted[kind]) {
-      // Painted: each square shows its own part of the picture, not turned, so the stones join up.
       const P = PAINTED[kind].squares, parts = painted[kind].map(() => []);
       for (const [x, y] of list) parts[(y % P) * P + (x % P)].push([x, y]);
       parts.forEach((sq, p) => {
@@ -129,31 +95,31 @@ function buildDungeon() {
     im.userData.shared = true;
     const r = rng(kind === "room" ? 5 : 6);
     list.forEach(([x, y], i) => {
-      // Turn each tile a random quarter turn so the stones do not repeat.
       mtx.makeRotationY(Math.floor(r() * 4) * Math.PI / 2).setPosition(x + .5, -0.05, y + .5);
       im.setMatrixAt(i, mtx);
     });
     im.receiveShadow = true;
     dungeon.add(im);
   }
+}
 
-  // The stairway (2x2): stone steps going down toward the far side.
-  if (st && isKnown(st.x, st.y) && pieces.stairs) {
-    // The model, sunk so its rim is level with the floor (it is the way down, and figures stand on it).
+function buildStairs(st, isKnown) {
+  if (!st || !isKnown(st.x, st.y)) return;
+  if (pieces.stairs) {
     const m = piece("stairs", 2, STAIRS_DEPTH, 2);
     m.position.add(new THREE.Vector3(st.x + 1, -STAIRS_DEPTH + .02, st.y + 1));
     dungeon.add(m);
-  } else if (st && isKnown(st.x, st.y)) {
-    for (let i = 0; i < 6; i++) {
-      const h = 0.1 - i * 0.035;
-      const m = box(i % 2 ? M.darkStone : M.stone, 2, 0.1, 1 / 3, st.x + 1, h - 0.1, st.y + (i + .5) / 3);
-      m.castShadow = false;
-    }
-    box(M.darkStone, 2.04, 0.18, 0.06, st.x + 1, -0.04, st.y + 0.03);
+    return;
   }
+  for (let i = 0; i < 6; i++) {
+    const h = 0.1 - i * 0.035;
+    const m = box(i % 2 ? M.darkStone : M.stone, 2, 0.1, 1 / 3, st.x + 1, h - 0.1, st.y + (i + .5) / 3);
+    m.castShadow = false;
+  }
+  box(M.darkStone, 2.04, 0.18, 0.06, st.x + 1, -0.04, st.y + 0.03);
+}
 
-  // Walls: a stone segment on every wall edge next to an open square, and a post on every corner a segment
-  // or a door touches, so joints look solid from every side.
+function buildWallsAndRock(open, isRock, doors, secret, WH, mtx) {
   const posts = new Set();
   const edgeSeen = (d, x, y) => {
     const a = d === "V" ? [x - 1, y] : [x, y - 1];
@@ -171,9 +137,9 @@ function buildDungeon() {
       posts.add(K(x, y)); posts.add(d === "V" ? K(x, y + 1) : K(x + 1, y));
     }
   }
+  const q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
   if (segs.length) {
     const im = new THREE.InstancedMesh(unitBox, wallMats, segs.length);
-    const q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
     segs.forEach(([d, x, y], i) => {
       if (d === "V") { s.set(WALL_T, WH, 1); p.set(x, WH / 2, y + .5); } else { s.set(1, WH, WALL_T); p.set(x + .5, WH / 2, y); }
       im.setMatrixAt(i, mtx.compose(p, q, s));
@@ -184,7 +150,7 @@ function buildDungeon() {
   }
   if (posts.size) {
     const im = new THREE.InstancedMesh(unitBox, M.post, posts.size);
-    const q = new THREE.Quaternion(), s = new THREE.Vector3(0.24, WH + 0.04, 0.24), p = new THREE.Vector3();
+    s.set(0.24, WH + 0.04, 0.24);
     [...posts].forEach((k, i) => {
       const [x, y] = k.split(",").map(Number);
       im.setMatrixAt(i, mtx.compose(p.set(x, (WH + .04) / 2, y), q, s));
@@ -193,14 +159,12 @@ function buildDungeon() {
     im.castShadow = true; im.receiveShadow = true;
     dungeon.add(im);
   }
-
-  // Rock: solid masses, only beside open squares (the rest of the rock is never seen).
   const near = (x, y) => [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].some(([dx, dy]) => open(x + dx, y + dy));
   const rocks = [];
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (isRock(x, y) && near(x, y)) rocks.push([x, y]);
   if (rocks.length) {
     const im = new THREE.InstancedMesh(unitBox, M.rock, rocks.length);
-    const q = new THREE.Quaternion(), s = new THREE.Vector3(1, WH - 0.02, 1), p = new THREE.Vector3();
+    s.set(1, WH - 0.02, 1);
     rocks.forEach(([x, y], i) => {
       im.setMatrixAt(i, mtx.compose(p.set(x + .5, (WH - .02) / 2, y + .5), q, s));
       cutaway.push({ im, i, x: x + .5, z: y + .5, sx: 1, sz: 1, full: WH - .02, low: WALL_LOW - .02, h: WH - .02 });
@@ -208,38 +172,31 @@ function buildDungeon() {
     im.castShadow = true; im.receiveShadow = true;
     dungeon.add(im);
   }
+}
 
-  // Furniture, rubble, traps.
+function buildProps(open, isKnown, isRock) {
   for (const f of Object.values(S.furniture || {})) if (isKnown(f.x, f.y)) addFurniture(f, open, isRock);
   for (const b of Object.values(S.blocked || {})) if (isKnown(b.x, b.y)) rubble(b.x, b.y, 0.55, 40 + b.x * 7 + b.y);
   for (const t of Object.values(S.traps || {})) if (isKnown(t.x, t.y)) addTrap(t);
-  for (const k of S.looseCeiling || []) {           // Quest 13: loose ceiling a hero has stepped under
+  for (const k of S.looseCeiling || []) {
     const [lx, ly] = k.split(",").map(Number);
     if (isKnown(lx, ly)) looseStones(lx, ly);
   }
   if (S.mine && S.mine.x != null && isKnown(S.mine.x, S.mine.y)) addMine(S.mine.x, S.mine.y);
+}
 
-  // Torches: a warm flickering light over every explored room, sized to the room, and dimmer ones along the
-  // explored corridors, at least TORCH_GAP squares apart, so the whole board is lit evenly when everything
-  // is on show. (It used to be the 8 rooms nearest the camera's target, which left far rooms dark.) Point
-  // lights without shadows are cheap; a full board is about 22 rooms and 15 corridor torches.
-  const under = new Set();                 // squares with furniture on them
+function buildTorches(open, isRock, isStairs, doors) {
+  const under = new Set();
   for (const f of Object.values(S.furniture || {})) for (let y = f.y; y < f.y + (f.h || 1); y++) for (let x = f.x; x < f.x + (f.w || 1); x++) under.add(K(x, y));
-  const walls = (x, y) => [                 // the four sides of square (x, y): edge, spot on the wall face, turn
+  const walls = (x, y) => [
     ["H", x, y, x + .5, y + WALL_T / 2, 0, x, y - 1], ["V", x, y, x + WALL_T / 2, y + .5, Math.PI / 2, x - 1, y],
     ["V", x + 1, y, x + 1 - WALL_T / 2, y + .5, -Math.PI / 2, x + 1, y], ["H", x, y + 1, x + .5, y + 1 - WALL_T / 2, Math.PI, x, y + 1]];
   const solid = ([d, ex, ey, , , , ox, oy]) => !(`${d}:${ex}:${ey}` in doors) && (isWallEdge(d, ex, ey) || isRock(ox, oy) || !inB(ox, oy));
-  // A room is dressed and lit only if it is seen and not walled off as rock: a quest that leaves rooms out of
-  // play (Quest 2) fills them with rock, and a full reveal (the alarm, or the end of the quest) marks them seen
-  // too, which used to hang torches and decorations in the empty dark where those rooms would be.
   const roomKnown = rects => rects.some(([x1, y1, x2, y2]) => open(x1, y1) && open(x2, y2));
-  const lit = new Set();                    // wall edges with a torch on them (dressRooms leaves them alone)
+  const lit = new Set();
   if (opt.torches) {
     let i = 0;
     const torch = (x, z, base, dist) => spots.push({ x, y: 1.5, z, color: "#ffa24a", base, dist, phase: (i++) * 1.7, t0: warmAt(x, z) });
-    // A torch you can see goes on a wall of each lit room (the north wall's middle first, then outward and round
-    // the other walls, never over a door or furniture) and beside each corridor light. The light itself stays
-    // where it was, high in the middle, so rooms stay evenly lit.
     const sconceOn = (x, y, sides) => {
       const w = walls(x, y).find((e, j) => sides.includes(j) && solid(e));
       if (w) { sconce(w[3], w[4], w[5]); lit.add(w.slice(0, 3).join(":")); }
@@ -249,11 +206,9 @@ function buildDungeon() {
       if (!roomKnown(rects)) continue;
       const [x1, y1, x2, y2] = rects[0], w = x2 - x1 + 1, h = y2 - y1 + 1;
       torch((x1 + x2 + 1) / 2, (y1 + y2 + 1) / 2, 6, Math.max(7, Math.hypot(w, h) + 3));
-      const mid = (a, b) => [...Array(b - a + 1).keys()].map(i => a + i).sort((p, q) => Math.abs(p - (a + b) / 2) - Math.abs(q - (a + b) / 2));
+      const mid = (a, b) => [...Array(b - a + 1).keys()].map(n => a + n).sort((p, q) => Math.abs(p - (a + b) / 2) - Math.abs(q - (a + b) / 2));
       const tries = [...mid(x1, x2).map(x => [x, y1, 0]), ...mid(y1, y2).map(y => [x1, y, 1]), ...mid(y1, y2).map(y => [x2, y, 2]), ...mid(x1, x2).map(x => [x, y2, 3])];
       const at = tries.find(([x, y, side]) => !under.has(K(x, y)) && sconceOn(x, y, [side]));
-      // Full graphics: the light hangs towards the torch you see, so shadows fall away from that flame (issue #135 step
-      // 5). Not all the way: a light on the wall would leave the far side of a big room in the dark.
       if (at && opt.gfx !== "light") {
         const sp = spots[spots.length - 1], [x, y, side] = at, w = walls(x, y)[side];
         sp.x += (w[3] - sp.x) * TORCH_PULL; sp.z += (w[4] - sp.z) * TORCH_PULL; sp.y = TORCH_PULL_Y;
@@ -264,11 +219,44 @@ function buildDungeon() {
       if (reg(x, y) || !open(x, y) || isStairs(x, y)) continue;
       if (lights.some(([lx, ly]) => Math.max(Math.abs(lx - x), Math.abs(ly - y)) < TORCH_GAP)) continue;
       lights.push([x, y]);
-      if (opt.gfx !== "light") torch(x + .5, y + .5, 3, 6);    // light graphics: corridors take the fill light
+      if (opt.gfx !== "light") torch(x + .5, y + .5, 3, 6);
       sconceOn(x, y, [0, 1, 2, 3]);
     }
   }
-  dressRooms({ under, walls, solid, roomKnown, lit, isStairs, doors });
+  return { under, walls, solid, roomKnown, lit };
+}
+
+function buildDungeon() {
+  clear(dungeon);
+  flames.length = 0;
+  resetLights();
+  cutaway.length = 0;
+  if (!S) return;
+  const WH = opt.walls === "low" ? WALL_LOW : WALL_FULL;
+  const paint = opt.tex === "painted";
+  const wallTex = paint && painted.wall ? painted.wall : brick;
+  M.wall.map = M.post.map = wallTex;
+  wallTex.repeat.set(1, WH / (wallTex === brick ? 0.5 : 1));
+  const known = exploredCells(S, opt.all);
+  const isKnown = (x, y) => !known || known.has(K(x, y));
+  const rock = new Set((S.board && S.board.rock) || []);
+  const isRock = (x, y) => rock.has(K(x, y));
+  const open = (x, y) => inB(x, y) && isKnown(x, y) && !isRock(x, y);
+  const doors = S.doors || {};
+  const secret = new Set(S.secretFound || []);
+  const st = S.board && S.board.stairs;
+  const isStairs = (x, y) => st && x >= st.x && x < st.x + 2 && y >= st.y && y < st.y + 2;
+  const pits = new Set(Object.values(S.traps || {}).filter(t => t.kind === "pit" && t.sprung).map(t => K(t.x, t.y)));
+  const fresh = noteReveal(isKnown);
+  fogEdges(isKnown, isRock);
+
+  const mtx = new THREE.Matrix4();
+  buildFloors(open, isStairs, pits, paint, mtx);
+  buildStairs(st, isKnown);
+  buildWallsAndRock(open, isRock, doors, secret, WH, mtx);
+  buildProps(open, isKnown, isRock);
+  const roomInfo = buildTorches(open, isRock, isStairs, doors);
+  dressRooms({ ...roomInfo, isStairs, doors });
   assignLights();
   if (fresh) liftVeils(fresh);
 }

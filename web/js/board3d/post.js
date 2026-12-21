@@ -40,4 +40,4 @@ function present() {
 }
 const isGlowing = () => glowing;
 
-export { GLOW, isGlowing, present, VIGNETTE };
+export { isGlowing, present };

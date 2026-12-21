@@ -143,5 +143,3 @@ onRender(render);         // every other module redraws through core.js requestR
 Object.assign(window, { closeSpells, combatLine, exploredSet, moveHero, openDoor, openSpells, render, say, ui });
 Object.defineProperty(window, "S", { get: () => S });
 Object.defineProperty(window, "db", { get: () => ui.db });
-
-export { newGame, render };

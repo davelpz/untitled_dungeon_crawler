@@ -12,6 +12,7 @@
 // hands over with resolve(). When the defense was rolled on the big screen instead, the same event throws the dice by
 // itself, so the player still sees their roll.
 import { esc, HERO_META, OPT, S } from "../board/core.js";
+import { monsterPhrase } from "../shared.js";
 import { die, hearts, heroArt, medal, monsterArt } from "./art.js";
 import { diceSound } from "./dice3d.js";
 import { buzz, cap, ThrowScreen, wait } from "./throw.js";
@@ -20,9 +21,7 @@ const RED = "#e04a4a";
 const ARRIVE_MS = 260;          // between the monster's skulls dropping in
 
 function theMonster(m) {
-  if (!m) return "a monster";
-  if (m.name) return m.titled ? `the ${m.name}` : m.name;
-  return `the ${monsterArt(m).name}`;
+  return m ? monsterPhrase(m, monsterArt(m).name) : "a monster";
 }
 
 class DefendThrow extends ThrowScreen {
