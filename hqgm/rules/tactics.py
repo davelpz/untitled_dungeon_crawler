@@ -31,7 +31,7 @@ from .. import cards
 from ..board import cell_key, in_bounds, reg
 from . import effects as fx_
 from .brief import Wish
-from .figures import ORTHOGONAL, ally_squares, blocked_squares, can_see, hero_squares, living_allies
+from .figures import ORTHOGONAL, ally_squares, blocked_squares, can_see, fig_hp, fig_max_hp, hero_squares, living_allies
 from .geometry import can_melee, step_edge_blocks
 from .movement import attack_options, monster_move_speed, monster_reach
 from .reveal import explored
@@ -190,9 +190,7 @@ def _flee(turn: TurnInPlay, mid: str, m: Monster) -> list[Any] | None:
     doors = state.get("doors") or {}
     cornered = any(h.get("alive", True) and can_melee(doors, m["x"], m["y"], h["x"], h["y"])
                    for h in state["heroes"].values())
-    cur_hp = int(m["hp"]) if "hp" in m else int(m.get("body") or 0)
-    max_hp = int(m["maxHp"]) if "maxHp" in m else int(m.get("maxBody") or cur_hp)
-    if cur_hp >= max_hp and not cornered:
+    if fig_hp(m) >= fig_max_hp(m) and not cornered:
         return None
     out = cast_dread_spell(state, quest, mid, spell, None, turn.fx, in_turn=True, set_ids=turn.set_ids)
     moved: list[Any] | None = out.pop("questMonsters", None)     # None: no free square to flee to, nothing changed
@@ -210,7 +208,7 @@ def _pick_spell(state: GameState, quest: Quest, mid: str, m: Monster, names: lis
     seen = [hid for hid, h in state["heroes"].items()
             if h.get("alive", True) and not fx_.stone_block(state, hid)
             and can_see(state, quest, (m["x"], m["y"]), (h["x"], h["y"]), viewer_side="monster")]
-    seen.sort(key=lambda hid: (hid != favour, int(state["heroes"][hid].get("hp") or 0), hid))
+    seen.sort(key=lambda hid: (hid != favour, fig_hp(state["heroes"][hid]), hid))
     for name in names:
         card = cards.find(name, "dreadSpells") or {}
         if card.get("flees"):

@@ -36,11 +36,11 @@ combat so old saves keep working.
 
 from __future__ import annotations
 
-from typing import Any, cast
+from typing import Any
 
 from .. import cards, dice
 from ..roster import monster_name
-from .figures import The, label, the
+from .figures import The, fig_hp, fig_max_hp, label, set_fig_hp, the
 from .reveal import log
 from .schema import Effect, Figure, GameState, Monster
 
@@ -111,30 +111,6 @@ def stone_block(state: GameState, hid: str) -> str | None:
 
 def cannot_defend(fig: Figure) -> bool:
     return has(fig, "sleep") or has(fig, "paralyzed")
-
-
-def _hero_hp(h: dict[str, Any]) -> int:
-    return int(h["hp"]) if "hp" in h else int(h.get("body") or 0)
-
-
-def _hero_max_hp(h: dict[str, Any]) -> int:
-    return int(h["maxHp"]) if "maxHp" in h else int(h.get("maxBody") or _hero_hp(h))
-
-
-def _set_hero_hp(h: dict[str, Any], val: int) -> None:
-    h["hp"] = val
-    if "body" in h:
-        h["body"] = val
-
-
-def _monster_hp(m: dict[str, Any]) -> int:
-    return int(m["hp"]) if "hp" in m else int(m.get("body") or 0)
-
-
-def _set_monster_hp(m: dict[str, Any], val: int) -> None:
-    m["hp"] = val
-    if "body" in m:
-        m["body"] = val
 
 
 def mind_break_roll(mind: int = 1) -> tuple[list[int], bool]:
@@ -235,15 +211,14 @@ def dying(state: GameState) -> list[str]:
 def damage_hero(state: GameState, hid: str, amount: int, why: str, *, log_hit: bool = True) -> int:
     """Take ``amount`` HP from a hero (not below 0), fell them at 0. Returns the damage done."""
     h = state["heroes"][hid]
-    hd = cast(dict[str, Any], h)
     if stone(h):
         if log_hit:
             log(state, f"{why}: {the(hid, state)} is a stone statue and cannot be harmed.", True)
         return 0
-    cur = _hero_hp(hd)
+    cur = fig_hp(h)
     dmg = max(0, min(amount, cur))
     left = cur - dmg
-    _set_hero_hp(hd, left)
+    set_fig_hp(h, left)
     hero_damaged(state, hid, dmg)
     msg = (f"{why}: {the(hid, state)} loses {dmg} HP ({left} left)." if dmg
            else f"{why}: {the(hid, state)} takes no damage.")
@@ -294,15 +269,14 @@ def damage_monster(state: GameState, mid: str, amount: int, why: str, *, by: str
                    spell: str | None = None) -> int:
     """Take ``amount`` HP from a monster; at 0 it is removed and listed in ``dead``."""
     m = state["monsters"][mid]
-    md = cast(dict[str, Any], m)
     name = monster_name(m)
     blocked = immune(m, spell=spell) if spell else None
     if blocked or m.get("statue"):
         log(state, f"{why}: {blocked or name + ' is stone and takes no damage.'}", True)
         return 0
     dmg = max(0, amount)
-    left = _monster_hp(md) - dmg
-    _set_monster_hp(md, left)
+    left = fig_hp(m) - dmg
+    set_fig_hp(m, left)
     if dmg and left <= 0:
         record_kill(state, mid, m, by)
         log(state, f"{why}: {name} is destroyed!", True)
@@ -316,13 +290,12 @@ def damage_monster(state: GameState, mid: str, amount: int, why: str, *, by: str
 def heal_hero(state: GameState, hid: str, amount: int, why: str) -> int:
     """Restore up to ``amount`` HP, not above max HP. A fallen hero healed above 0 rises."""
     h = state["heroes"][hid]
-    hd = cast(dict[str, Any], h)
     if h.get("escaped"):
         return 0                          # off the board (escape quests): out of reach of any healing
-    cur, top = _hero_hp(hd), _hero_max_hp(hd)
+    cur, top = fig_hp(h), fig_max_hp(h)
     healed = max(0, min(amount, top - cur))
     now_hp = cur + healed
-    _set_hero_hp(hd, now_hp)
+    set_fig_hp(h, now_hp)
     msg = f"{why}: {the(hid, state)} regains {healed} HP ({now_hp}/{top})."
     if now_hp > 0 and not h.get("alive"):
         h["alive"] = True

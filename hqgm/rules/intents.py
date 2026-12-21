@@ -27,7 +27,20 @@ from typing import Any
 from .. import roster
 from ..board import cell_key, reg
 from . import STATE_SCHEMA, Illegal, allies, ask, effects, ending, equipment, traps, turns
-from .figures import The, blocker_at, can_see, door_refusal, hero_step_refusal, label, on_stairs, search_refusal, the
+from .figures import (
+    The,
+    blocker_at,
+    can_see,
+    door_refusal,
+    fig_hp,
+    fig_max_hp,
+    hero_step_refusal,
+    label,
+    on_stairs,
+    search_refusal,
+    set_fig_hp,
+    the,
+)
 from .geometry import can_melee
 from .reveal import log, open_door_reveal, quest_door, reveal_from, rock_set
 from .schema import GameState, Hero, PublicBoard, Quest, QuestMonster
@@ -447,14 +460,11 @@ def adjust_hp(state: GameState, hero: str, delta: int) -> None:
         raise Illegal(f"No hero {hero!r}.")
     if delta not in (-1, 1):
         raise Illegal("Adjust HP by +1 or -1.")
-    cur = int(h["hp"]) if "hp" in h else int(h.get("body") or 0)
-    top = int(h["maxHp"]) if "maxHp" in h else int(h.get("maxBody") or cur)
+    cur, top = fig_hp(h), fig_max_hp(h)
     nb = max(0, min(top, cur + delta))
     if nb == cur:
         raise Illegal("HP is already at its limit.")
-    h["hp"] = nb
-    if "body" in h:
-        h["body"] = nb
+    set_fig_hp(h, nb)
     who = label(hero, state)
     if nb == 0 and h.get("alive"):
         effects.fall(state, hero)

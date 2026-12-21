@@ -12,6 +12,7 @@ Unequipped gear, consumables, and Toolkit live in the hero's uncapped Backpack (
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any, cast
 
 from .. import cards, roster
@@ -26,8 +27,10 @@ ACTIVE_SLOTS: tuple[str, ...] = ("mainHand", "offHand", "body", "accessory")
 STAT_MOD_KEYS = ("accuracy", "power", "evasion", "armor", "movement")
 
 
-def item_card(name: str) -> dict[str, Any]:
+def item_card(name: str | None) -> dict[str, Any]:
     """Look up an item in the armory or artifacts catalog."""
+    if not name:
+        return {}
     return cards.find(name, "armory") or cards.find(name, "artifacts") or {}
 
 
@@ -41,8 +44,8 @@ def is_two_handed(name: str | None) -> bool:
     return bool(name and item_card(name).get("twoHanded"))
 
 
-def hero_slots(h: Hero) -> EquipmentSlots:
-    """Normalized 4-slot dict for hero ``h``."""
+def hero_slots(h: Mapping[str, Any]) -> EquipmentSlots:
+    """Normalized 4-slot dict for a Hero or CampaignHero."""
     raw = h.get("slots") or {}
     return {
         "mainHand": raw.get("mainHand"),
@@ -50,6 +53,33 @@ def hero_slots(h: Hero) -> EquipmentSlots:
         "body": raw.get("body"),
         "accessory": raw.get("accessory"),
     }
+
+
+def has_two_handed_conflict(slots: EquipmentSlots, slot: str, item: str) -> bool:
+    """True when equipping ``item`` in ``slot`` conflicts with a 2-Hand weapon or an occupied Off-Hand."""
+    return (
+        (slot == "mainHand" and is_two_handed(item) and bool(slots.get("offHand")))
+        or (slot == "offHand" and is_two_handed(slots.get("mainHand")))
+    )
+
+
+def apply_slot_equip(slots: EquipmentSlots, bag: list[str], item: str, slot: str) -> list[str]:
+    """Move ``item`` from ``bag`` into ``slots[slot]``, returning any displaced item(s) to ``bag``.
+    Handles 2-Hand Main Hand / Off-Hand swaps automatically. Mutates ``slots`` and ``bag`` in place."""
+    slots_d = cast(dict[str, str | None], slots)
+    displaced: list[str] = []
+    bag.remove(item)
+    if slots_d.get(slot):
+        displaced.append(str(slots_d[slot]))
+    slots_d[slot] = item
+    if slot == "mainHand" and is_two_handed(item) and slots.get("offHand"):
+        displaced.append(str(slots["offHand"]))
+        slots["offHand"] = None
+    elif slot == "offHand" and is_two_handed(slots.get("mainHand")):
+        displaced.append(str(slots["mainHand"]))
+        slots["mainHand"] = None
+    bag.extend(displaced)
+    return displaced
 
 
 def backpack_of(state: GameState, hid: str) -> list[str]:
@@ -152,26 +182,11 @@ def equip_from_backpack(state: GameState, hid: str, item: str) -> str:
         raise Illegal(why)
     h = state["heroes"][hid]
     slots = hero_slots(h)
-    slots_d = cast(dict[str, str | None], slots)
     bag = backpack_of(state, hid)
     slot = slot_of(item)
     assert slot is not None
 
-    displaced: list[str] = []
-    bag.remove(item)
-
-    if slots_d.get(slot):
-        displaced.append(str(slots_d[slot]))
-    slots_d[slot] = item
-
-    if slot == "mainHand" and is_two_handed(item) and slots.get("offHand"):
-        displaced.append(str(slots["offHand"]))
-        slots["offHand"] = None
-    elif slot == "offHand" and is_two_handed(slots.get("mainHand")):
-        displaced.append(str(slots["mainHand"]))
-        slots["mainHand"] = None
-
-    bag.extend(displaced)
+    displaced = apply_slot_equip(slots, bag, item, slot)
     h["slots"] = slots
     sync_stats(hid, h)
     tail = f" (returned {', '.join(displaced)} to Backpack)" if displaced else ""

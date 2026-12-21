@@ -28,7 +28,7 @@ from typing import Any
 from .. import cards
 from ..roster import hero_label, monster_name, monster_type_name
 from . import effects as fx_
-from .figures import can_see, label
+from .figures import can_see, fig_hp, fig_max_hp, label
 from .options import spellbook
 from .schema import GameState, Monster, Quest, ZargonMemory
 from .zargon import spells_left
@@ -125,7 +125,7 @@ def question_brief(state: GameState, quest: Quest, request: dict[str, Any]) -> s
             f"- {monster_type_name(m['t'])}: Move {m.get('movement', m.get('move', 0))}, "
             f"Acc +{m.get('accuracy', 0)}, Power {m.get('power', m.get('attack', 1))}d6, "
             f"Evasion {m.get('evasion', 10)}, Armor {m.get('armor', 0)}, "
-            f"HP {m.get('maxHp', m.get('hp', m.get('maxBody', m.get('body', 1))))}"
+            f"HP {fig_max_hp(m, fig_hp(m, 1))}"
         )
         for m in (state.get("monsters") or {}).values()
     }
@@ -184,8 +184,7 @@ def _hero_line(state: GameState, hid: str) -> str:
         return text + "got away by the stairs"
     if not h.get("alive", True):
         return text + "fallen"
-    hp = h.get("hp", h.get("body", 0))
-    max_hp = h.get("maxHp", h.get("maxBody", hp))
+    hp, max_hp = fig_hp(h), fig_max_hp(h)
     text += f"HP {hp} of {max_hp}"
     spells = sorted({str(e.get("src")) for e in fx_.effects(h) if e.get("src")})
     return text + (f", under {', '.join(spells)}" if spells else "")
@@ -201,8 +200,7 @@ def _monster_lines(state: GameState, quest: Quest) -> list[str]:
             kind = monster_type_name(m["t"])
             crowd[kind] = crowd.get(kind, 0) + 1
             continue
-        m_hp = m.get("hp", m.get("body", 1))
-        m_max = m.get("maxHp", m.get("maxBody", m_hp))
+        m_hp, m_max = fig_hp(m, 1), fig_max_hp(m, fig_hp(m, 1))
         text = f"- {monster_name(m)} (id {mid}, {monster_type_name(m['t'])}): HP {m_hp} of {m_max}"
         if spells:
             seen = _in_sight(state, quest, m)

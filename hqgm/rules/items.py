@@ -20,7 +20,7 @@ from .. import cards
 from ..roster import The_monster, the_monster
 from . import Illegal, equipment, events, turns
 from . import effects as fx_
-from .figures import The, can_see, label, the
+from .figures import The, can_see, fig_max_hp, label, set_fig_hp, the
 from .reveal import log, reveal_from
 from .schema import GameState, Hero, Quest, QuestItem
 from .turns import end_turn
@@ -195,10 +195,9 @@ def _elixir_of_life(c: ItemUse) -> None:
     t = c.state["heroes"].get(c.target or "")
     if not t or t.get("alive") or t.get("escaped"):
         raise Illegal("Elixir of Life brings back a fallen hero: give that hero as the target.")
-    top = int(t["maxHp"]) if "maxHp" in t else int(t.get("maxBody") or 8)
-    t["hp"], t["alive"] = top, True
-    if "body" in t:
-        t["body"] = top
+    top = fig_max_hp(t, 8)
+    set_fig_hp(t, top)
+    t["alive"] = True
     turns.spend_action(c.state)
     log(c.state, f"Elixir of Life: {the(c.target, c.state)} returns at full HP ({top}).", True)
     c.caption += f" on {the(c.target, c.state)}"

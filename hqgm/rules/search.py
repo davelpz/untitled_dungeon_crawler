@@ -37,7 +37,7 @@ from ..roster import is_monster_type, monster_name, new_monster
 from . import Illegal, ask, events
 from . import effects as fx_
 from .combat import attack_now
-from .figures import The, free_squares_around, label, the
+from .figures import The, free_squares_around, label, room_note, the
 from .reveal import find_secret_door, log, visible_corridor
 from .schema import GameState, Hero, Note, Quest
 from .traps import KIND_NAMES, found_by_search
@@ -46,16 +46,6 @@ from .turns import end_turn
 
 def _note(state: GameState, rev: int, now: int, title: str, text: str, gold: int, hero: str) -> None:
     state["note"] = {"id": f"n{rev}", "title": title, "text": text, "gold": gold, "hero": hero, "ts": now}
-
-
-def _room_note(quest: Quest, x: int, y: int) -> tuple[str, Note] | tuple[None, None]:
-    room = reg(x, y)
-    if not room:
-        return None, None
-    for letter, (lx, ly) in (quest.get("letters") or {}).items():
-        if reg(lx, ly) == room and letter in (quest.get("notes") or {}):
-            return letter, quest["notes"][letter]
-    return None, None
 
 
 def _in_view(state: GameState, quest: Quest, x: int, y: int) -> set[str]:
@@ -157,7 +147,7 @@ def _search_treasure(s: _Search, deck: dict[str, Any] | None, x: int, y: int) ->
     """A treasure search from (x, y): the room's quest note wins; without one, a Treasure card. Returns the
     deck patch when a card was drawn."""
     state = s.state
-    letter, note = _room_note(s.quest, x, y)
+    letter, note = room_note(s.quest, x, y)
     if not note:
         return _draw_treasure(s, deck)
     taken = letter in (state.get("notesTaken") or [])

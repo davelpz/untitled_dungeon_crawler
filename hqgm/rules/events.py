@@ -61,7 +61,7 @@ from dataclasses import dataclass
 from typing import Any, cast
 
 from ..board import reg
-from ..roster import monster_name, monster_stats
+from ..roster import monster_name
 from . import Illegal, equipment
 from . import effects as fx_
 from .allies import add_ally
@@ -69,8 +69,8 @@ from .combat import attack_now
 from .figures import The, blocked_squares, furniture_in_place, mref, occupied, the
 from .geometry import can_melee
 from .movement import monster_reach, monster_route
-from .reveal import QUEST_MONSTER_FIELDS, find_secret_door, log, reveal_all
-from .schema import GameState, Monster, Note, Quest, QuestEffect
+from .reveal import add_monster, find_secret_door, log, reveal_all
+from .schema import GameState, Note, Quest, QuestEffect, QuestMonster
 
 
 @dataclass
@@ -125,17 +125,9 @@ def _place_monster(e: dict[str, Any], c: Ctx) -> dict[str, Any]:
     mid = spec["id"]
     if mid in (c.state.get("monsters") or {}) or mid in (c.state.get("dead") or []):
         return {"placed": None, "note": f"{mid} is already on the board or dead."}
-    st = monster_stats(spec["t"])
-    rec: dict[str, Any] = {"id": mid, "t": spec["t"], "x": int(spec["x"]), "y": int(spec["y"]), "name": spec.get("name")}
-    for k in ("hp", "movement", "accuracy", "power", "evasion", "armor"):
-        rec[k] = int(spec.get(k, st[k]))
-    rec["maxHp"] = int(spec.get("maxHp", rec["hp"]))
-    for k in QUEST_MONSTER_FIELDS:
-        if spec.get(k) is not None:
-            rec[k] = spec[k]
-    c.state.setdefault("monsters", {})[mid] = cast(Monster, rec)
-    c.state.setdefault("seenM", []).append(mid)
-    log(c.state, f"{monster_name(rec)} appears!", True)
+    spec["x"], spec["y"] = int(spec["x"]), int(spec["y"])
+    add_monster(c.state, cast(QuestMonster, spec))
+    log(c.state, f"{monster_name(c.state['monsters'][mid])} appears!", True)
     return {"placed": mid}
 
 

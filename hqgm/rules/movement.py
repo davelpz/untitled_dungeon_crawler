@@ -21,7 +21,7 @@ from collections import deque
 from typing import Any
 
 from ..board import cell_key, door_cells, in_bounds
-from .figures import ally_squares, blocked_squares, hero_squares, living_allies, monster_squares
+from .figures import ally_squares, blocked_squares, fig_hp, hero_squares, living_allies, monster_squares
 from .geometry import can_melee, step_edge_blocks
 from .schema import GameState, Quest
 
@@ -104,7 +104,7 @@ def attack_options(state: GameState, quest: Quest, mid: str,
                 if best is None or reach[k] < best[1] or (reach[k] == best[1] and (nx, ny) < tuple(best[0])):
                     best = ([nx, ny], reach[k])
         if best:
-            hp = int(h["hp"]) if "hp" in h else int(h.get("body") or 0)
+            hp = fig_hp(h)
             out.append({"hero": hid, "from": best[0], "steps": best[1], "heroHp": hp, "heroBody": hp}
                        | ({"ally": True} if is_ally else {}))
     out.sort(key=lambda o: (o["heroHp"], o["steps"], o["hero"]))

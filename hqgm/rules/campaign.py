@@ -57,7 +57,7 @@ ELEMENTAL_SCHOOLS = ("Fire", "Water", "Earth", "Air")
 
 
 def _card(name: str) -> dict[str, Any]:
-    c = cards.find(name, "armory") or cards.find(name, "artifacts")
+    c = equipment.item_card(name)
     if not c:
         raise Illegal(f"No armory or artifact card named {name!r}.")
     return c
@@ -297,16 +297,6 @@ def party(campaign: Campaign | None) -> list[str]:
     return list(campaign.get("party") or campaign["heroes"])
 
 
-def _slots_of(ch: CampaignHero) -> EquipmentSlots:
-    raw = ch.get("slots") or {}
-    return {
-        "mainHand": raw.get("mainHand"),
-        "offHand": raw.get("offHand"),
-        "body": raw.get("body"),
-        "accessory": raw.get("accessory"),
-    }
-
-
 def _backpack_of(ch: CampaignHero) -> list[str]:
     if "backpack" in ch:
         return list(ch.get("backpack") or [])
@@ -316,7 +306,7 @@ def _backpack_of(ch: CampaignHero) -> list[str]:
 def hero_stats(hid: str, ch: CampaignHero) -> Hero:
     """Compute a Hero record (HP + 5 attributes + slots) from character card and equipped gear."""
     out: Hero = {
-        "slots": _slots_of(ch),
+        "slots": equipment.hero_slots(ch),
         "talismanMode": ch.get("talismanMode", "accuracy"),
         "spellSchools": list(ch.get("spellSchools") or roster.spell_schools(hid)),
         "abilities": roster.hero_abilities(hid),
@@ -429,7 +419,7 @@ def _bring_home(campaign: Campaign, state: GameState, quest: Quest, hid: str) ->
 def _hand_on(campaign: Campaign, state: GameState, hid: str, heir: str | None) -> dict[str, Any]:
     """A fallen hero's gear and gold go to ``heir``'s Backpack, or monsters claim them (artifacts -> lostArtifacts)."""
     ch = campaign["heroes"][hid]
-    slots = _slots_of(ch)
+    slots = equipment.hero_slots(ch)
     slots_d = cast(dict[str, str | None], slots)
     equipped = [str(slots_d[s]) for s in equipment.ACTIVE_SLOTS if slots_d.get(s)]
     things = equipped + _backpack_of(ch)
@@ -521,14 +511,10 @@ def buy(campaign: Campaign, hid: str, item: str) -> str:
         raise Illegal(f"{The(hid, campaign)} already owns a Toolkit.")
 
     slot = c.get("slot")
-    slots = _slots_of(ch)
+    slots = equipment.hero_slots(ch)
     auto_equipped = False
     if slot in equipment.ACTIVE_SLOTS and not slots.get(slot):
-        blocked_2h = (
-            (slot == "mainHand" and equipment.is_two_handed(item) and bool(slots.get("offHand")))
-            or (slot == "offHand" and equipment.is_two_handed(slots.get("mainHand")))
-        )
-        if not blocked_2h:
+        if not equipment.has_two_handed_conflict(slots, slot, item):
             slots[slot] = item  # type: ignore[literal-required]
             ch["slots"] = slots
             auto_equipped = True
@@ -554,20 +540,8 @@ def equip(campaign: Campaign, hid: str, item: str) -> str:
     bag = _backpack_of(ch)
     if item not in bag:
         raise Illegal(f"{The(hid, campaign)} does not have {item} in their Backpack.")
-    slots = _slots_of(ch)
-    slots_d = cast(dict[str, str | None], slots)
-    displaced: list[str] = []
-    bag.remove(item)
-    if slots_d.get(slot):
-        displaced.append(str(slots_d[slot]))
-    slots_d[slot] = item
-    if slot == "mainHand" and equipment.is_two_handed(item) and slots.get("offHand"):
-        displaced.append(str(slots["offHand"]))
-        slots["offHand"] = None
-    elif slot == "offHand" and equipment.is_two_handed(slots.get("mainHand")):
-        displaced.append(str(slots["mainHand"]))
-        slots["mainHand"] = None
-    bag.extend(displaced)
+    slots = equipment.hero_slots(ch)
+    displaced = equipment.apply_slot_equip(slots, bag, item, slot)
     ch["slots"] = slots
     ch["backpack"] = bag
     ch["items"] = list(bag)

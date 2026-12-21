@@ -22,7 +22,9 @@ The rules themselves:
 * ``ask``: a hero's question to Zargon, and the answer as a scroll.
 * ``search``: resolving a hero's request (treasure, secret doors, traps, questions).
 * ``traps``: springing, jumping and disarming traps, and fighting from a pit.
-* ``spells``: hero spells and Dread spells, as their cards say.
+* ``spell_fx``: shared spell animation events, card reveals, set-in-play checks, and log ordering.
+* ``dread_spells``: Malakor's Dread spells, cast by spellcasting monsters.
+* ``spells``: hero elemental spells and public spell facade.
 * ``abilities``: hero active, passive, and triggered abilities and cooldowns.
 * ``items``: potions and usable artifacts, and handing items over.
 * ``equipment``: equipment taken away until it is found (Quest 6).
@@ -31,7 +33,9 @@ The rules themselves:
 * ``events``: quest notes that happen by themselves.
 * ``ending``: escaping by the stairs; noticing a quest is won or lost.
 * ``after_change``: what runs after every change, whoever made it.
-* ``zargon``: Claude's view of the game and Zargon's checked actions.
+* ``zargon_views``: read-only GM views (``situation``, ``monster_options``, ``next_step``).
+* ``gm_adjust``: GM rulings, ``narrate``, ``trigger_event``, and ``place_monster``.
+* ``zargon``: Malakor's turn execution (``zargon_turn``, ``TurnInPlay``) and GM facade.
 * ``tactics``: the built-in Zargon: how the monsters play a turn without Claude.
 * ``brief``: what Claude is told when he speaks as Zargon, and what his answer may do.
 * ``campaign``: what carries from one quest to the next, and the armory.

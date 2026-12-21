@@ -188,10 +188,6 @@ def disarmable(state: GameState, hid: str) -> list[dict[str, Any]]:
 
 # ----- attacks -----
 
-def _weapon_card(name: str) -> dict[str, Any]:
-    return cards.find(name, "armory") or cards.find(name, "artifacts") or {}
-
-
 def _public_sight(state: GameState, a: tuple[int, int], b: tuple[int, int]) -> bool:
     """Line of sight from what the heroes know (GDD section 11.1: allies never block LoS; enemies block)."""
     blocked = {cell_key(o["x"], o["y"]) for o in (state.get("blocked") or {}).values()}
@@ -207,7 +203,7 @@ def attacks(state: GameState, hid: str, h: Hero, m: Monster) -> list[dict[str, A
     st = equipment.effective_stats(hid, h)
     out: list[dict[str, Any]] = []
     if main and main not in thrown_away and not fx_.immune(m, weapon=main):
-        c = _weapon_card(main)
+        c = equipment.item_card(main)
         diagonal = bool(c.get("diagonal"))
         base_opt = {"weapon": main, "accuracy": st["accuracy"], "power": st["power"], "dice": st["power"]}
         if c.get("ranged"):
@@ -220,7 +216,7 @@ def attacks(state: GameState, hid: str, h: Hero, m: Monster) -> list[dict[str, A
     if beside and not any(o["how"] == "melee" for o in out) and not fx_.immune(m, weapon=FISTS):
         f_acc, f_pwr = st["accuracy"], st["power"]
         if main and main not in thrown_away and not equipment.taken(h):
-            mcard = _weapon_card(main)
+            mcard = equipment.item_card(main)
             f_acc -= int(mcard.get("accuracy") or 0)
             f_pwr = max(1, f_pwr - int(mcard.get("power") or 0))
         out.append({"weapon": FISTS, "how": "fists", "accuracy": f_acc, "power": f_pwr, "dice": f_pwr})

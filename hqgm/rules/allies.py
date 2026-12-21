@@ -29,7 +29,19 @@ from typing import Any
 
 from ..board import cell_key
 from . import Illegal
-from .figures import The, ally_at, check_step, free_neighbours, hero_at, known_traps, on_stairs, the
+from .figures import (
+    The,
+    ally_at,
+    check_step,
+    fig_hp,
+    fig_max_hp,
+    free_neighbours,
+    hero_at,
+    known_traps,
+    on_stairs,
+    set_fig_hp,
+    the,
+)
 from .reveal import log
 from .schema import Ally, GameState, Quest
 from .traps import Victim, spring_square, square_trap
@@ -42,8 +54,8 @@ def allies(state: GameState) -> dict[str, Ally]:
 def add_ally(state: GameState, spec: dict[str, Any], escort: str | None) -> Ally:
     """Put the ally from a quest note on the board. ``escort``: the hero who moves them (None: Malakor picks)."""
     aid = spec["id"]
-    hp = int(spec.get("hp", spec.get("body", 6)))
-    max_hp = int(spec.get("maxHp", spec.get("maxBody", hp)))
+    hp = fig_hp(spec, 6)
+    max_hp = fig_max_hp(spec, hp)
     movement = int(spec.get("movement", 4))
     evasion = int(spec.get("evasion", 10))
     armor = int(spec.get("armor", 1))
@@ -132,11 +144,8 @@ def step(state: GameState, quest: Quest, aid: str, to: list[int] | tuple[int, in
 
 
 def _damage(state: GameState, a: Ally, n: int, src: str) -> int:
-    cur = int(a["hp"]) if "hp" in a else int(a.get("body") or 0)
-    left = max(0, cur - n)
-    a["hp"] = left
-    if "body" in a:
-        a["body"] = left
+    left = max(0, fig_hp(a) - n)
+    set_fig_hp(a, left)
     if n:
         log(state, f"{src}: {a['name']} loses {n} HP ({left} left).", True)
     if left <= 0:
@@ -186,8 +195,7 @@ def summary_lines(state: GameState) -> list[str]:
     for a in allies(state).values():
         esc = a.get("escort")
         alive_esc = esc and state["heroes"].get(esc, {}).get("alive")
-        hp = int(a["hp"]) if "hp" in a else int(a.get("body") or 0)
-        max_hp = int(a["maxHp"]) if "maxHp" in a else int(a.get("maxBody") or hp)
+        hp, max_hp = fig_hp(a), fig_max_hp(a)
         mv = int(a.get("movement") or 4)
         eva = int(a.get("evasion") or 10)
         arm = int(a["armor"]) if "armor" in a else 1

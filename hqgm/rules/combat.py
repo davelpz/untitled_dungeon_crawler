@@ -5,7 +5,7 @@ Every weapon strike, monster attack, and offensive spell resolves through :func:
 2. **Damage Check (d6s):** ``sum(roll_d6(Power)) - Armor`` (minimum 1 damage on any hit). Natural 20
    (or an armor-ignoring spell/ability) bypasses Armor completely.
 
-Because defense is passive (Evasion + static Armor), both hero and monster attacks resolve immediately—
+Because defense is passive (Evasion + static Armor), both hero and monster attacks resolve immediately:
 there is no ``pending`` defense queue. If a hero drops to 0 HP, they enter ``dying`` so they may
 immediately drink a Potion of Healing to survive (GDD section 3.3).
 """
@@ -19,19 +19,17 @@ from ..roster import has_ability, has_tag, monster_name, the_monster
 from . import Illegal, equipment, turns
 from . import effects as fx_
 from .allies import fall as ally_fall
-from .figures import The, can_see, label, mref, the
+from .figures import The, can_see, fig_hp, label, mref, set_fig_hp, the
 from .geometry import can_melee, can_melee_diagonal
 from .reveal import log
-from .schema import GameState, Monster, Quest
+from .schema import GameState, Hero, Monster, Quest
 from .turns import end_turn
 
 FISTS = "fists"
 
 
 def _weapon_card(name: str | None) -> dict[str, Any]:
-    if not name or name == FISTS:
-        return {}
-    return cards.find(name, "armory") or cards.find(name, "artifacts") or {}
+    return {} if (not name or name == FISTS) else equipment.item_card(name)
 
 
 def resolve_strike(
@@ -87,16 +85,6 @@ def resolve_strike(
 
 def _int(val: int | None, default: int) -> int:
     return default if val is None else int(val)
-
-
-def _monster_hp(m: Monster) -> int:
-    return int(m["hp"]) if "hp" in m else int(m.get("body") or 0)
-
-
-def _set_monster_hp(m: Monster, val: int) -> None:
-    m["hp"] = val
-    if "body" in m:
-        m["body"] = val
 
 
 def _has_adjacent_monster(state: GameState, hid: str, *, exclude: str | None = None) -> bool:
@@ -162,12 +150,10 @@ def _attack_profile(
     acc = st["accuracy"]
     pwr = st["power"]
     if used == FISTS and main and main not in thrown_away and not equipment.taken(h):
-        # Fighting bare-handed while holding an unthrown weapon: strip mainHand modifiers.
         mcard = _weapon_card(main)
         acc -= int(mcard.get("accuracy") or 0)
         pwr = max(1, pwr - int(mcard.get("power") or 0))
 
-    # Weapon vs-tag bonus (e.g. Spirit Blade vs undead):
     for tag, n in (card.get("powerVs") or {}).items():
         if has_tag(m["t"], tag):
             pwr += max(0, int(n) - int(card.get("power") or 0))
@@ -175,44 +161,8 @@ def _attack_profile(
     return used, acc, pwr, ranged
 
 
-def attack(
-    state: GameState,
-    hid: str,
-    mid: str,
-    fx: dict[str, Any],
-    weapon: str | None = None,
-    quest: Quest | None = None,
-    *,
-    accuracy_bonus: int = 0,
-    power_bonus: int = 0,
-    ignores_armor: bool = False,
-    melee_only: bool = False,
-    on_hit_stagger: bool = False,
-    source_label: str | None = None,
-    free_action: bool = False,
-    use_free_attacks: bool = True,
-) -> dict[str, Any]:
-    """Active hero ``hid`` makes a weapon attack against monster ``mid`` (GDD section 4)."""
-    turn = state["turn"]
-    h = state["heroes"][hid]
-    if h.get("mineGold"):
-        raise Illegal("Carrying the mine's gold, a hero may not attack. Put it down first.")
-    m = (state.get("monsters") or {}).get(mid)
-    if not m:
-        raise Illegal("There is no such monster on the board.")
-
-    use_free = free_action or (use_free_attacks and int(turn.get("freeAttacks") or 0) > 0)
-    if not use_free:
-        turns.require_action(state)
-
-    used, acc, pwr, ranged = _attack_profile(state, hid, m, weapon, quest, melee_only=melee_only)
-    blocked = fx_.immune(m, weapon=used)
-    if blocked:
-        raise Illegal(blocked)
-
-    # Apply hero attack buffs/debuffs:
-    acc += accuracy_bonus
-    pwr += power_bonus
+def _apply_hero_attack_modifiers(h: Hero, acc: int, pwr: int, ranged: bool) -> tuple[int, int]:
+    """Apply Courage, Potion of Strength (powerBonus), and Fear modifiers to a hero's strike."""
     if not ranged:
         for e in fx_.get(h, "courage"):
             acc += int(e.get("accuracy") or 1)
@@ -222,27 +172,12 @@ def attack(
     if fx_.has(h, "fear"):
         acc -= 2
         pwr = max(1, pwr - 1)
+    return acc, pwr
 
-    evasion = _int(m.get("evasion"), 10)
-    armor = _int(m.get("armor"), 0)
-    w_card = _weapon_card(used)
-    used_items = (state.get("itemsUsed") or {}).get(hid, [])
-    phantom_pierce = (
-        not ignores_armor
-        and bool(w_card.get("ignoresArmorOnce"))
-        and armor > 0
-        and cards.norm(used) not in {cards.norm(i) for i in used_items}
-    )
-    res = resolve_strike(acc, pwr, evasion, armor, ignores_armor=ignores_armor or phantom_pierce)
-    if phantom_pierce and res["hit"]:
-        state.setdefault("itemsUsed", {}).setdefault(hid, []).append(used)
 
-    # Mark thrown weapon as awaiting out-of-combat recovery and sync stats without it:
-    if ranged and _weapon_card(used).get("thrown"):
-        h.setdefault("thrownWeapons", []).append(used)
-        equipment.sync_stats(hid, h)
-
-    # Spend Action or Free Attack:
+def _spend_attack_action(state: GameState, *, free_action: bool, use_free_attacks: bool) -> None:
+    """Consume a free attack or an Action and lock move undo."""
+    turn = state["turn"]
     if not free_action:
         if use_free_attacks and int(turn.get("freeAttacks") or 0) > 0:
             turn["freeAttacks"] = int(turn["freeAttacks"]) - 1
@@ -252,12 +187,23 @@ def attack(
     else:
         turns.clear_move_undo(state)
 
-    dmg = 0 if m.get("statue") else int(res["damage"])
-    before_hp = _monster_hp(m)
-    after_hp = max(0, before_hp - dmg)
-    killed = res["hit"] and dmg > 0 and after_hp <= 0
 
-    name = monster_name(m)
+def _record_hero_attack_fx(
+    state: GameState,
+    hid: str,
+    h: Hero,
+    m: Monster,
+    fx: dict[str, Any],
+    *,
+    used: str,
+    source_label: str | None,
+    ranged: bool,
+    res: dict[str, Any],
+    dmg: int,
+    killed: bool,
+    after_hp: int,
+) -> dict[str, Any]:
+    """Write ``state['fx']`` and ``state['dice']`` for a hero attack and return the attack fx event."""
     a_ref: dict[str, Any] = {"k": "h", "id": hid, "x": h["x"], "y": h["y"]}
     if ranged:
         a_ref["ranged"] = True
@@ -292,33 +238,120 @@ def attack(
         "d6": res["d6"],
         "dmg": dmg,
     }
+    return ev
 
+
+def _apply_hero_attack_outcome(
+    state: GameState,
+    hid: str,
+    mid: str,
+    m: Monster,
+    ev: dict[str, Any],
+    *,
+    source_label: str | None,
+    res: dict[str, Any],
+    dmg: int,
+    killed: bool,
+    after_hp: int,
+    on_hit_stagger: bool,
+) -> None:
+    """Apply HP loss / kill / stagger on monster ``mid`` and log the hero's attack roll."""
     who = label(hid, state)
+    name = monster_name(m)
     tag = f" with {source_label}" if source_label else ""
     if not res["hit"]:
         log(state, f"{who} attacks {name}{tag}: rolls {res['d20']}+{res['accuracy']}={res['hitTotal']} "
-                   f"vs Evasion {res['evasion']} — Miss!")
+                   f"vs Evasion {res['evasion']} \u2014 Miss!")
+        return
+    set_fig_hp(m, after_hp)
+    crit_txt = " CRITICAL HIT!" if res["crit"] else ""
+    t_arm = res.get("targetArmor", res["armor"])
+    armor_txt = f" (ignores {t_arm} Armor)" if res["ignoresArmor"] else f" - {res['armor']} Armor"
+    raw_txt = dice.format_roll(res["d6"])
+    msg = (f"{who} attacks {name}{tag}: rolls {res['d20']}+{res['accuracy']}={res['hitTotal']} "
+           f"vs Evasion {res['evasion']}{crit_txt} \u2014 Hit for {raw_txt}{armor_txt} = {dmg} dmg.")
+    if killed:
+        fx_.record_kill(state, mid, m, hid)
+        msg += f" {name} is destroyed!"
+    elif m.get("statue"):
+        msg += " It is stone: no damage."
     else:
-        _set_monster_hp(m, after_hp)
-        crit_txt = " CRITICAL HIT!" if res["crit"] else ""
-        t_arm = res.get("targetArmor", res["armor"])
-        armor_txt = f" (ignores {t_arm} Armor)" if res["ignoresArmor"] else f" - {res['armor']} Armor"
-        raw_txt = dice.format_roll(res["d6"])
-        msg = (f"{who} attacks {name}{tag}: rolls {res['d20']}+{res['accuracy']}={res['hitTotal']} "
-               f"vs Evasion {res['evasion']}{crit_txt} — Hit for {raw_txt}{armor_txt} = {dmg} dmg.")
-        if killed:
-            fx_.record_kill(state, mid, m, hid)
-            msg += f" {name} is destroyed!"
-        elif m.get("statue"):
-            msg += " It is stone: no damage."
-        else:
-            msg += f" ({after_hp} HP left)."
-            if on_hit_stagger:
-                m["actionsPenalty"] = int(m.get("actionsPenalty") or 0) + 1
-                ev["staggered"] = True
-                msg += f" {name} is staggered (-1 Action next turn)!"
-        log(state, msg)
+        msg += f" ({after_hp} HP left)."
+        if on_hit_stagger:
+            m["actionsPenalty"] = int(m.get("actionsPenalty") or 0) + 1
+            ev["staggered"] = True
+            msg += f" {name} is staggered (-1 Action next turn)!"
+    log(state, msg)
 
+
+def attack(
+    state: GameState,
+    hid: str,
+    mid: str,
+    fx: dict[str, Any],
+    weapon: str | None = None,
+    quest: Quest | None = None,
+    *,
+    accuracy_bonus: int = 0,
+    power_bonus: int = 0,
+    ignores_armor: bool = False,
+    melee_only: bool = False,
+    on_hit_stagger: bool = False,
+    source_label: str | None = None,
+    free_action: bool = False,
+    use_free_attacks: bool = True,
+) -> dict[str, Any]:
+    """Active hero ``hid`` makes a weapon attack against monster ``mid`` (GDD section 4)."""
+    turn = state["turn"]
+    h = state["heroes"][hid]
+    if h.get("mineGold"):
+        raise Illegal("Carrying the mine's gold, a hero may not attack. Put it down first.")
+    m = (state.get("monsters") or {}).get(mid)
+    if not m:
+        raise Illegal("There is no such monster on the board.")
+
+    use_free = free_action or (use_free_attacks and int(turn.get("freeAttacks") or 0) > 0)
+    if not use_free:
+        turns.require_action(state)
+
+    used, acc, pwr, ranged = _attack_profile(state, hid, m, weapon, quest, melee_only=melee_only)
+    if blocked := fx_.immune(m, weapon=used):
+        raise Illegal(blocked)
+
+    acc, pwr = _apply_hero_attack_modifiers(h, acc + accuracy_bonus, pwr + power_bonus, ranged)
+    evasion, armor = _int(m.get("evasion"), 10), _int(m.get("armor"), 0)
+    w_card = _weapon_card(used)
+    used_items = (state.get("itemsUsed") or {}).get(hid, [])
+    phantom_pierce = (
+        not ignores_armor
+        and bool(w_card.get("ignoresArmorOnce"))
+        and armor > 0
+        and cards.norm(used) not in {cards.norm(i) for i in used_items}
+    )
+    res = resolve_strike(acc, pwr, evasion, armor, ignores_armor=ignores_armor or phantom_pierce)
+    if phantom_pierce and res["hit"]:
+        state.setdefault("itemsUsed", {}).setdefault(hid, []).append(used)
+
+    if ranged and w_card.get("thrown"):
+        h.setdefault("thrownWeapons", []).append(used)
+        equipment.sync_stats(hid, h)
+
+    _spend_attack_action(state, free_action=free_action, use_free_attacks=use_free_attacks)
+
+    dmg = 0 if m.get("statue") else int(res["damage"])
+    after_hp = max(0, fig_hp(m) - dmg)
+    killed = res["hit"] and dmg > 0 and after_hp <= 0
+
+    ev = _record_hero_attack_fx(
+        state, hid, h, m, fx,
+        used=used, source_label=source_label, ranged=ranged,
+        res=res, dmg=dmg, killed=killed, after_hp=after_hp,
+    )
+    _apply_hero_attack_outcome(
+        state, hid, mid, m, ev,
+        source_label=source_label, res=res, dmg=dmg, killed=killed,
+        after_hp=after_hp, on_hit_stagger=on_hit_stagger,
+    )
     triggers = _apply_post_attack_triggers(state, hid, mid, m, used, ranged, killed)
     if triggers:
         ev["triggers"] = triggers
@@ -360,6 +393,62 @@ def _apply_post_attack_triggers(
     return out
 
 
+def _resolve_ally_strike(
+    state: GameState, target: str, m_acc: int, m_pow: int,
+) -> tuple[dict[str, Any], int, int, bool, dict[str, Any], str]:
+    """Roll a monster strike against an ally and compute HP left (ally_fall runs after logging)."""
+    a = state["allies"][target]
+    res = resolve_strike(m_acc, m_pow, _int(a.get("evasion"), 10), _int(a.get("armor"), 1))
+    dmg = int(res["damage"])
+    left = max(0, fig_hp(a) - dmg)
+    set_fig_hp(a, left)
+    fell = res["hit"] and left <= 0
+    d_ref: dict[str, Any] = {"k": "a", "id": target, "name": a["name"], "x": a["x"], "y": a["y"]}
+    return res, dmg, left, fell, d_ref, a["name"]
+
+
+def _resolve_hero_strike(
+    state: GameState, target: str, m_acc: int, m_pow: int,
+) -> tuple[dict[str, Any], int, int, bool, dict[str, Any], str]:
+    """Roll a monster strike against a hero (HP mutation runs after logging via effects.damage_hero)."""
+    h = state["heroes"][target]
+    if fx_.stone(h):
+        res: dict[str, Any] = {
+            "d20": 0, "accuracy": m_acc, "hitTotal": 0, "evasion": 99, "crit": False, "hit": False,
+            "d6": [], "power": m_pow, "rawDamage": 0, "armor": 0, "ignoresArmor": False, "damage": 0,
+        }
+        dmg, left, fell = 0, fig_hp(h), False
+    else:
+        st = equipment.effective_stats(target, h)
+        evasion = 1 if (fx_.cannot_defend(h) or h.get("mineGold")) else st["evasion"]
+        armor = 0 if (fx_.cannot_defend(h) or h.get("mineGold")) else st["armor"]
+        res = resolve_strike(m_acc, m_pow, evasion, armor)
+        cur_hp = fig_hp(h)
+        dmg = min(int(res["damage"]), cur_hp) if res["hit"] else 0
+        left = max(0, cur_hp - dmg)
+        fell = res["hit"] and dmg > 0 and left <= 0 and bool(h.get("alive", True))
+    d_ref: dict[str, Any] = {"k": "h", "id": target, "x": h["x"], "y": h["y"]}
+    return res, dmg, left, fell, d_ref, the(target, state)
+
+
+def _format_monster_attack_log(
+    state: GameState, m_name: str, target: str, target_label: str, *,
+    is_ally: bool, res: dict[str, Any], dmg: int, left: int, fell: bool,
+) -> str:
+    if not res["hit"]:
+        return (f"{m_name} attacks {target_label}: rolls {res['d20']}+{res['accuracy']}={res['hitTotal']} "
+                f"vs Evasion {res['evasion']} \u2014 Miss!")
+    crit_txt = " CRITICAL HIT!" if res["crit"] else ""
+    t_arm = res.get("targetArmor", res["armor"])
+    armor_txt = f" (ignores {t_arm} Armor)" if res["ignoresArmor"] else f" - {res['armor']} Armor"
+    raw_txt = dice.format_roll(res["d6"])
+    line = (f"{m_name} attacks {target_label}: rolls {res['d20']}+{res['accuracy']}={res['hitTotal']} "
+            f"vs Evasion {res['evasion']}{crit_txt} \u2014 Hit for {raw_txt}{armor_txt} = {dmg} dmg ({left} HP left).")
+    if fell and not is_ally:
+        line += f" {The(target, state)} has fallen!"
+    return line
+
+
 def resolve_monster_attack(
     state: GameState,
     mid: str,
@@ -372,61 +461,14 @@ def resolve_monster_attack(
     Returns ``(result_dict, fx_event, log_line)``. Mutates target HP / alive / Rock Skin / dying.
     """
     m = state["monsters"][mid]
-    m_acc = _int(m.get("accuracy"), 1)
-    m_pow = _int(m.get("power"), 2)
-    m_name = monster_name(m)
-
-    if is_ally:
-        a = state["allies"][target]
-        evasion = _int(a.get("evasion"), 10)
-        armor = _int(a.get("armor"), 1)
-        res = resolve_strike(m_acc, m_pow, evasion, armor)
-        dmg = int(res["damage"])
-        cur_hp = int(a["hp"]) if "hp" in a else int(a.get("body") or 0)
-        left = max(0, cur_hp - dmg)
-        a["hp"] = left
-        if "body" in a:
-            a["body"] = left
-        fell = res["hit"] and left <= 0
-        d_ref = {"k": "a", "id": target, "name": a["name"], "x": a["x"], "y": a["y"]}
-        target_label = a["name"]
-    else:
-        h = state["heroes"][target]
-        if fx_.stone(h):
-            res = {
-                "d20": 0, "accuracy": m_acc, "hitTotal": 0, "evasion": 99, "crit": False, "hit": False,
-                "d6": [], "power": m_pow, "rawDamage": 0, "armor": 0, "ignoresArmor": False, "damage": 0,
-            }
-            dmg = 0
-            left = int(h["hp"]) if "hp" in h else int(h.get("body") or 0)
-            fell = False
-        else:
-            st = equipment.effective_stats(target, h)
-            evasion = st["evasion"]
-            armor = st["armor"]
-            if fx_.cannot_defend(h) or h.get("mineGold"):
-                evasion = 1
-                armor = 0
-            res = resolve_strike(m_acc, m_pow, evasion, armor)
-            cur_hp = int(h["hp"]) if "hp" in h else int(h.get("body") or 0)
-            dmg = min(int(res["damage"]), cur_hp) if res["hit"] else 0
-            left = max(0, cur_hp - dmg)
-            fell = res["hit"] and dmg > 0 and left <= 0 and bool(h.get("alive", True))
-        d_ref = {"k": "h", "id": target, "x": h["x"], "y": h["y"]}
-        target_label = the(target, state)
-
-    if not res["hit"]:
-        line = (f"{m_name} attacks {target_label}: rolls {res['d20']}+{res['accuracy']}={res['hitTotal']} "
-                f"vs Evasion {res['evasion']} — Miss!")
-    else:
-        crit_txt = " CRITICAL HIT!" if res["crit"] else ""
-        t_arm = res.get("targetArmor", res["armor"])
-        armor_txt = f" (ignores {t_arm} Armor)" if res["ignoresArmor"] else f" - {res['armor']} Armor"
-        raw_txt = dice.format_roll(res["d6"])
-        line = (f"{m_name} attacks {target_label}: rolls {res['d20']}+{res['accuracy']}={res['hitTotal']} "
-                f"vs Evasion {res['evasion']}{crit_txt} — Hit for {raw_txt}{armor_txt} = {dmg} dmg ({left} HP left).")
-        if fell and not is_ally:
-            line += f" {The(target, state)} has fallen!"
+    m_acc, m_pow, m_name = _int(m.get("accuracy"), 1), _int(m.get("power"), 2), monster_name(m)
+    res, dmg, left, fell, d_ref, target_label = (
+        _resolve_ally_strike(state, target, m_acc, m_pow)
+        if is_ally else _resolve_hero_strike(state, target, m_acc, m_pow)
+    )
+    line = _format_monster_attack_log(
+        state, m_name, target, target_label, is_ally=is_ally, res=res, dmg=dmg, left=left, fell=fell,
+    )
     log(state, line, True)
 
     # Apply HP loss / Rock Skin / fall AFTER logging the attack so secondary log lines appear chronologically after it.
@@ -435,7 +477,7 @@ def resolve_monster_attack(
             ally_fall(state, state["allies"][target])
     elif res["hit"] and dmg > 0:
         dmg = fx_.damage_hero(state, target, dmg, f"{m_name}'s attack", log_hit=False)
-        left = int(state["heroes"][target]["hp"])
+        left = fig_hp(state["heroes"][target])
         fell = not state["heroes"][target].get("alive", True)
 
     ev: dict[str, Any] = {
@@ -455,8 +497,7 @@ def resolve_monster_attack(
         "fell": fell,
         "left": left,
     }
-    out = {**res, "attack": target, "damage": dmg, "fell": fell, "left": left}
-    return out, ev, line
+    return {**res, "attack": target, "damage": dmg, "fell": fell, "left": left}, ev, line
 
 
 def attack_now(state: GameState, mid: str, hid: str, fx: dict[str, Any], tag: str = "w") -> dict[str, Any]:

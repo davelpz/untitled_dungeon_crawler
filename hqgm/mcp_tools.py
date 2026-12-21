@@ -86,11 +86,8 @@ def _raw_merge(data: dict[str, Any]) -> Any:
     return run
 
 
-def build_mcp(store: DocStore, cards_path: Path) -> MCPServer:
-    """Create the MCP server bound to ``store``."""
-    mcp = MCPServer(name="heroquest", title="Blade & Sorcery Table", instructions=INSTRUCTIONS, version=__version__)
-    cards = json.loads(cards_path.read_text(encoding="utf-8"))
-
+def _register_doc_tools(mcp: MCPServer, store: DocStore) -> None:
+    """Low-level document, dice, and door tools."""
     @mcp.tool()
     def get_doc(path: str) -> dict[str, Any]:
         """Read one document, for example "game/state", "zargon/quest1" or "zargon/deck".
@@ -120,14 +117,11 @@ def build_mcp(store: DocStore, cards_path: Path) -> MCPServer:
                 assert new is not None
                 doc = new
             elif path == "game/state":
-                # Replacing the whole state (or writing the first one) is a repair or a restore, not a move in
-                # the game, and the document may not be a whole game yet: stored stamped, without the
-                # after-change checks, which run on the next change.
                 if if_version is not None and if_version != (current.version if current else 0):
                     raise VersionConflict(path, if_version, current.version if current else 0)
                 base = current
                 if op == "merge":
-                    data = {**(current.data if current else {}), **data}   # no state yet: nothing to merge into
+                    data = {**(current.data if current else {}), **data}
                 doc = await commit(store, base, data, "zargon")           # type: ignore[arg-type]
             elif op == "set":
                 doc = await store.set(path, data, if_version)
@@ -180,8 +174,9 @@ def build_mcp(store: DocStore, cards_path: Path) -> MCPServer:
         return {"ok": True, "version": doc.version, "rev": doc.data.get("rev"),
                 "revealed": [{"id": m["id"], "t": m["t"], "x": m["x"], "y": m["y"]} for m in revealed]}
 
-    # ----- Zargon tools v2 (M5): checked actions instead of raw document writes -----
 
+def _register_gm_tools(mcp: MCPServer, store: DocStore, cards: dict[str, Any]) -> None:
+    """Checked GM turn, narration, ruling, search, spell, item, and quest-event tools."""
     @mcp.tool()
     async def get_situation() -> dict[str, Any]:
         """Start every "go" (and ZT, resolve) here. ``next`` says what to do now: {"do": "resolve" (an open
@@ -245,10 +240,7 @@ def build_mcp(store: DocStore, cards_path: Path) -> MCPServer:
     @mcp.tool(description=PLACE_MONSTER.format(types=", ".join(roster.monster_types())))
     async def place_monster(type: str, at: list[int], name: str | None = None,
                             monster_id: str | None = None, expect_rev: int | None = None) -> dict[str, Any]:
-        # The description is PLACE_MONSTER, with the monster types of data/monsters.json (issue #122).
         return await zg.place_monster(store, type, at, name, monster_id, expect_rev)
-
-    # ----- M6: searches, spells, items -----
 
     @mcp.tool()
     async def resolve_request(index: int | None = None, ruling: str | None = None,
@@ -312,8 +304,9 @@ def build_mcp(store: DocStore, cards_path: Path) -> MCPServer:
         """
         return await zg.trigger_event(store, letter, escort, expect_rev)
 
-    # ----- M7: campaign -----
 
+def _register_campaign_tools(mcp: MCPServer, store: DocStore, cards: dict[str, Any]) -> None:
+    """Campaign lifecycle and card lookup tools."""
     @mcp.tool()
     async def end_quest(outcome: str, reward_each: int = 0, give: dict[str, str | None] | None = None,
                         epilogue: str = "", expect_rev: int | None = None) -> dict[str, Any]:
@@ -357,4 +350,12 @@ def build_mcp(store: DocStore, cards_path: Path) -> MCPServer:
                 for card in items if card.get("name", "").lower() == key]
         return {"matches": hits}
 
+
+def build_mcp(store: DocStore, cards_path: Path) -> MCPServer:
+    """Create the MCP server bound to ``store``."""
+    mcp = MCPServer(name="heroquest", title="Blade & Sorcery Table", instructions=INSTRUCTIONS, version=__version__)
+    cards = json.loads(cards_path.read_text(encoding="utf-8"))
+    _register_doc_tools(mcp, store)
+    _register_gm_tools(mcp, store, cards)
+    _register_campaign_tools(mcp, store, cards)
     return mcp

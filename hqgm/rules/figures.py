@@ -38,7 +38,7 @@ from ..roster import hero_label
 from . import Illegal
 from .geometry import los, step_edge_blocks
 from .reveal import all_blocked, rock_set
-from .schema import Ally, GameState, Monster, Quest, QuestFurniture, Trap
+from .schema import Ally, GameState, Monster, Note, Quest, QuestFurniture, Trap
 
 ORTHOGONAL = ((1, 0), (-1, 0), (0, 1), (0, -1))
 
@@ -89,6 +89,46 @@ def mref(m: Monster) -> dict[str, Any]:
     monster whose name is a title: the call-outs say "the Witch Lord" but "Balur" (who() in voice.js)."""
     ref: dict[str, Any] = {"k": "m", "id": m["id"], "t": m["t"], "name": m.get("name"), "x": m["x"], "y": m["y"]}
     return ref | {"titled": True} if m.get("titled") else ref
+
+
+# ----- hit points & quest room notes -----
+
+def fig_hp(fig: Mapping[str, Any], default: int = 0) -> int:
+    """Current HP of a hero, monster, or ally (falling back to legacy ``body``)."""
+    if fig.get("hp") is not None:
+        return int(fig["hp"])
+    if fig.get("body") is not None:
+        return int(fig["body"])
+    return default
+
+
+def fig_max_hp(fig: Mapping[str, Any], default: int | None = None) -> int:
+    """Maximum HP of a hero, monster, or ally (falling back to legacy ``maxBody``, or current HP)."""
+    if fig.get("maxHp") is not None:
+        return int(fig["maxHp"])
+    if fig.get("maxBody") is not None:
+        return int(fig["maxBody"])
+    return fig_hp(fig) if default is None else default
+
+
+def set_fig_hp(fig: Any, val: int) -> None:
+    """Set a figure's current HP, keeping legacy ``body`` in sync when present."""
+    d = cast(dict[str, Any], fig)
+    d["hp"] = val
+    if "body" in d:
+        d["body"] = val
+
+
+def room_note(quest: Quest, x: int, y: int) -> tuple[str, Note] | tuple[None, None]:
+    """The quest note whose letter sits in the same room as ``(x, y)``, or ``(None, None)``."""
+    room = reg(x, y)
+    if not room:
+        return None, None
+    notes = quest.get("notes") or {}
+    for letter, (lx, ly) in (quest.get("letters") or {}).items():
+        if reg(lx, ly) == room and letter in notes:
+            return letter, notes[letter]
+    return None, None
 
 
 # ----- who stands where -----

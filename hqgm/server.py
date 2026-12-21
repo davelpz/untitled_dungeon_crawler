@@ -49,7 +49,7 @@ import contextlib
 import json
 import logging
 from collections import deque
-from collections.abc import Iterable
+from collections.abc import Awaitable, Callable, Iterable
 from pathlib import Path
 from typing import Any, cast
 from urllib.parse import urlsplit
@@ -311,44 +311,15 @@ def enabled_sets(store: DocStore) -> list[str]:
     return sets.enabled(cdoc.data if cdoc else None)
 
 
-def create_app(save_file: Path | None = None, speaker: tts.Speaker | None = None,
-               saves_dir: Path | None = None, allowed_hosts: Iterable[str] = (), mind: Mind | None = None,
-               join_url: str | None = None) -> FastAPI:
-    """The app. ``save_file``: play that one save (``--save``, tests). Without it the campaign save slots under
-    ``saves_dir`` (default saves/) are used and the slot played last is opened. ``allowed_hosts``: host names
-    the server answers to besides LOCAL_HOSTS (hqgm.__main__: the bind address, the home-network names). ``mind``:
-    who speaks for Zargon when a campaign wants a voice (default Claude; tests pass a fake). ``join_url``: the phone
-    page's address on the home network, for the board's QR code (hqgm.__main__ with --host 0.0.0.0; issue #106)."""
-    slots = None if save_file else Slots(saves_dir or SAVES)
-    store = DocStore(save_file)
-    store.writer = build_label()
-    # One backup writer, a store listener once the save is loaded; migrations use it for "premigrate" (issue #125).
-    round_backups = RoundBackups(store)
-    words = ZargonVoice(store, mind or ClaudeMind())
-    auto = AutoZargon(store, voice=words)          # a listener once the save is loaded, like the backups
-    voice = speaker or tts.Speaker()
-    hub = Hub()
-    store.add_listener(hub.broadcast)
-    presence = phones.Presence()            # which heroes are on a phone right now (issue #106; memory only)
-    mcp = build_mcp(store, DATA / "cards.json")
-    # The SDK builds a tiny Starlette app with one route at /mcp. We lift that route into our own
-    # router (a Mount would answer only /mcp/ and send a bare /mcp to the static files).
-    mcp_app = mcp.streamable_http_app(streamable_http_path="/mcp")
+SlotOpener = Callable[[str, Campaign | None], Awaitable[None]]
 
-    # One campaign operation at a time (issue #120): opening a slot is a switch, then several writes (seeding or
-    # migrations), each awaiting the boards. A second open, a new campaign or a delete in one of those gaps moved
-    # the store to another save, and the rest of the first one's writes landed there. Hold it across all of them.
-    slot_lock = asyncio.Lock()
 
+def _make_slot_opener(slots: Slots | None, store: DocStore, round_backups: RoundBackups) -> SlotOpener:
+    """Return the coroutine that opens a campaign slot (caller holds ``slot_lock``)."""
     async def open_slot(slug: str, campaign: Campaign | None = None) -> None:
-        """Open a campaign slot: switch the store to its save, then seed it (a new slot, with ``campaign``) or
-        bring it up to date (migrations), and remember it as the slot played last. A save that cannot be read
-        raises SaveUnreadable with the store still on the campaign it had (DocStore.switch, issue #114), and one
-        a newer version of the game wrote raises SaveTooNew the same way (issue #125). The caller holds
-        ``slot_lock``."""
         assert slots is not None
         entry = slots.find(slug) or {"name": slug}
-        migrations.check_save(slots.save_file(slug))       # before anything opens it: nothing is written to it
+        migrations.check_save(slots.save_file(slug))
 
         async def _migrate() -> None:
             for line in await migrations.migrate_store(store, round_backups.write):
@@ -365,20 +336,33 @@ def create_app(save_file: Path | None = None, speaker: tts.Speaker | None = None
         slots.played(slug)
         log.info("campaign %r open (%s)", entry["name"], store.save_path)
 
+    return open_slot
+
+
+def _build_lifespan(
+    slots: Slots | None,
+    save_file: Path | None,
+    store: DocStore,
+    round_backups: RoundBackups,
+    slot_lock: asyncio.Lock,
+    open_slot: SlotOpener,
+    voice: tts.Speaker,
+    words: ZargonVoice,
+    auto: AutoZargon,
+    mcp: Any,
+) -> Any:
+    """FastAPI lifespan: load/migrate/seed the initial save, log voice status, start AutoZargon and MCP."""
     @contextlib.asynccontextmanager
     async def lifespan(app: FastAPI):
         log.info("Blade & Sorcery table %s", build_label())
         if slots is not None:
-            # RoundBackups follows the store from slot to slot (it takes the round of each save it opens).
             store.add_listener(round_backups)
             async with slot_lock:
-                await open_slot(slots.to_open())
+                await open_slot(slots.to_open(), None)
         else:
             if save_file is not None:
-                migrations.check_save(save_file)             # never play a save from a newer version (#125)
+                migrations.check_save(save_file)
             loaded = store.load()
-            # Registered after load (so the round in progress gets no duplicate backup) but before seeding
-            # (so a brand new game gets its round 1 backup).
             round_backups.follow()
             store.add_listener(round_backups)
             if not loaded:
@@ -393,37 +377,31 @@ def create_app(save_file: Path | None = None, speaker: tts.Speaker | None = None
             gone = await asyncio.to_thread(voice.prune)
             log.info("server voice ready%s", f"; pruned {gone} old clips" if gone else "")
         why = words.status()["why"]
-        log.info("Malakor's words from Claude: %s", f"not available. {why}" if why else "ready, for campaigns that turn them on")
+        log.info("Malakor's words from Claude: %s",
+                 f"not available. {why}" if why else "ready, for campaigns that turn them on")
         store.add_listener(auto)
-        auto.check()                                # a save left in the middle of Zargon's turn goes on
+        auto.check()
         try:
-            async with mcp.session_manager.run():   # the MCP transport needs its task group running
+            async with mcp.session_manager.run():
                 yield
         finally:
             await auto.stop()
 
-    app = FastAPI(title="Blade & Sorcery Table", lifespan=lifespan)
-    app.state.store = store
-    # The last added runs first: a foreign Host is refused before anything looks at the Origin (issue #116).
-    app.add_middleware(SameOriginOnly)
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=[*LOCAL_HOSTS, *allowed_hosts])
+    return lifespan
 
+
+def _register_page_routes(app: FastAPI, store: DocStore, join_url: str | None) -> None:
+    """Board & phone HTML pages plus read-only public catalog and health API endpoints."""
     @app.get("/")
     async def index() -> FileResponse:
         return FileResponse(WEB / "index.html", headers={"Cache-Control": "no-cache"})
 
     @app.get("/phone")
     async def phone() -> FileResponse:
-        """The phone controller (issue #106): each player plays their hero from their own phone or tablet, while
-        this page's board stays on the big screen. Same socket, same game/state, same intents as the board."""
         return FileResponse(WEB / "phone.html", headers={"Cache-Control": "no-cache"})
 
     @app.get("/api/join")
     async def join(request: Request) -> JSONResponse:
-        """What the board's "Join with your phone" panel shows: the phone page's address and its QR code
-        (hqgm.phones.join_info). The address a phone can open: the one --host 0.0.0.0 found, or failing that the
-        name this board was opened with when it is not this computer's own (another computer at home is showing
-        the board, so its address works for a phone too)."""
         url = join_url
         if not url and request.url.hostname not in LOCAL_HOSTS:
             url = f"{str(request.base_url).rstrip('/')}/phone"
@@ -431,8 +409,6 @@ def create_app(save_file: Path | None = None, speaker: tts.Speaker | None = None
 
     @app.get("/api/armory")
     async def armory() -> JSONResponse:
-        """The armory deck for the board's shop screen (public card data: name, cost, slot, dice, who may use it).
-        One entry per card name (the earliest printing)."""
         seen: dict[str, dict[str, Any]] = {}
         in_play = enabled_sets(store)
         slot_order = {"mainHand": 0, "body": 1, "offHand": 2, "accessory": 3, "gear": 4, "consumable": 5}
@@ -441,16 +417,12 @@ def create_app(save_file: Path | None = None, speaker: tts.Speaker | None = None
             "diagonal", "ranged", "thrown", "spellBonusToggle", "actionCost", "timing", "heal", "notFor", "text", "year",
         )
         for c in cardmod.all_cards().get("armory", []):
-            if c["name"] not in seen and cardmod.in_play(c, in_play):     # the campaign's sets only
+            if c["name"] not in seen and cardmod.in_play(c, in_play):
                 seen[c["name"]] = {k: c.get(k) for k in armory_fields}
         return JSONResponse(sorted(seen.values(), key=lambda c: (slot_order.get(str(c["slot"]), 9), c["cost"] or 0)))
 
     @app.get("/api/roster")
     async def roster_api() -> JSONResponse:
-        """Heroes and monster types for the board to draw and label figures (hqgm.roster.public_catalog):
-        names, token colors and letters, spell schools, abilities. Public card facts only. ``cardFiles``: the
-        card pictures of the open campaign's sets (:func:`card_files`). ``party``: the open campaign's heroes in
-        turn order, for the title screen's hall (issue #122: it had its own list of the four base heroes)."""
         cdoc = store.get("campaign")
         party = camp.party(cast(Campaign, cdoc.data) if cdoc else None)
         return JSONResponse(roster.public_catalog() | {"cardFiles": card_files(enabled_sets(store)), "party": party},
@@ -458,17 +430,45 @@ def create_app(save_file: Path | None = None, speaker: tts.Speaker | None = None
 
     @app.get("/api/sets")
     async def sets_api() -> JSONResponse:
-        """The game sets (data/sets.json): titles, heroes and quest books, for the opening screens."""
         return JSONResponse(sets.public(), headers={"Cache-Control": "no-cache"})
 
+    @app.get("/api/questbook")
+    async def questbook_api() -> JSONResponse:
+        cdoc, sdoc = store.get("campaign"), store.get("game/state")
+        campaign = cast(Campaign, cdoc.data) if cdoc else None
+        book = (campaign or {}).get("questBook") or sets.BASE
+        size, ready = sets.quest_book_size(book), sets.quests_ready(book)
+        status = camp.quest_book_status(campaign, size, ready)
+        for q in status["quests"]:
+            q["name"] = quest_name(book, q["n"]) if q["n"] in ready else None
+        phase = sdoc.data.get("phase") if sdoc else None
+        return JSONResponse({"ok": True, "title": sets.quest_book_title(book), **status,
+                             "between": phase in ("armory", "over"), "playing": sdoc.data.get("quest") if sdoc else None},
+                            headers={"Cache-Control": "no-cache"})
+
+    @app.get("/api/version")
+    async def version_api() -> JSONResponse:
+        return JSONResponse(build_info() | {"label": build_label()}, headers={"Cache-Control": "no-cache"})
+
+    @app.get("/api/health")
+    async def health() -> JSONResponse:
+        return JSONResponse({"ok": True, "docs": store.versions()})
+
+
+def _register_campaign_routes(
+    app: FastAPI,
+    slots: Slots | None,
+    store: DocStore,
+    slot_lock: asyncio.Lock,
+    open_slot: SlotOpener,
+) -> None:
+    """Campaign slot management routes (/api/campaigns*)."""
     def no_slots() -> JSONResponse:
         return JSONResponse({"ok": False, "error": "no-slots",
                              "message": "This server plays one save file (--save): it has no campaign slots."},
                             status_code=409)
 
     def slot_card(entry: dict[str, Any]) -> dict[str, Any]:
-        """A slot's index entry with its public summary (hqgm.slots.summary) for the Load screen: the open slot's
-        from the store, the others' from their save files."""
         if entry["slug"] == store.info.get("slot"):
             docs = {p: d.data for p in ("campaign", "game/state") if (d := store.get(p)) is not None}
         else:
@@ -479,8 +479,6 @@ def create_app(save_file: Path | None = None, speaker: tts.Speaker | None = None
 
     @app.get("/api/campaigns")
     async def campaigns_api() -> JSONResponse:
-        """The campaign save slots, the one played most recently first, each with its party, quest book and
-        progress, and the slot open now."""
         if slots is None:
             return no_slots()
         return JSONResponse({"ok": True, "slots": [slot_card(s) for s in slots.slots()],
@@ -488,17 +486,12 @@ def create_app(save_file: Path | None = None, speaker: tts.Speaker | None = None
 
     @app.get("/api/campaigns/new")
     async def new_campaign_options_api() -> JSONResponse:
-        """What the New campaign screen may offer: quest books, the sets' heroes with their card stats, the party
-        size (hqgm.rules.campaign.new_campaign_options). POST /api/campaigns checks the choice again."""
         if slots is None:
             return no_slots()
         return JSONResponse({"ok": True, **camp.new_campaign_options()}, headers={"Cache-Control": "no-cache"})
 
     @app.post("/api/campaigns")
     async def new_campaign_api(body: dict[str, Any]) -> JSONResponse:
-        """Start a new campaign in a new slot and open it: {"name", "questBook", "heroSets", "party", "names"}
-        (all optional: the base game, its four heroes; "names" maps a hero id to the name the players gave them,
-        issue #98). Quest 1 of the quest book is set up and ready."""
         if slots is None:
             return no_slots()
         book = body.get("questBook") or sets.BASE
@@ -516,7 +509,6 @@ def create_app(save_file: Path | None = None, speaker: tts.Speaker | None = None
 
     @app.post("/api/campaigns/{slug}/open")
     async def open_campaign_api(slug: str) -> JSONResponse:
-        """Open a saved campaign: every board switches to it (they are sent its documents)."""
         if slots is None:
             return no_slots()
         if not slots.find(slug):
@@ -524,9 +516,8 @@ def create_app(save_file: Path | None = None, speaker: tts.Speaker | None = None
                                 status_code=404)
         try:
             async with slot_lock:
-                await open_slot(slug)
+                await open_slot(slug, None)
         except SaveUnreadable as e:
-            # Refused before anything changed: the open campaign stays open and the bad file is never written.
             log.error("%s", e)
             name = (slots.find(slug) or {}).get("name", slug)
             return JSONResponse({"ok": False, "error": "save-unreadable",
@@ -534,7 +525,6 @@ def create_app(save_file: Path | None = None, speaker: tts.Speaker | None = None
                                             + unreadable_advice(e.path, slug)},
                                 status_code=409)
         except SaveTooNew as e:
-            # A newer version of the game wrote it (issue #125): refused before it was opened, so it is unchanged.
             log.error("%s", e)
             name = (slots.find(slug) or {}).get("name", slug)
             return JSONResponse({"ok": False, "error": "save-too-new",
@@ -547,11 +537,9 @@ def create_app(save_file: Path | None = None, speaker: tts.Speaker | None = None
 
     @app.delete("/api/campaigns/{slug}")
     async def delete_campaign_api(slug: str) -> JSONResponse:
-        """Delete a saved campaign (the title screen's Load list, issue #67). Its folder is moved to
-        saves/deleted/, never removed. The campaign that is open cannot be deleted: load another first."""
         if slots is None:
             return no_slots()
-        async with slot_lock:                       # so it cannot be the slot an open in progress is opening
+        async with slot_lock:
             if slug == store.info.get("slot"):
                 return JSONResponse({"ok": False, "error": "campaign-open",
                                      "message": "That campaign is open. Load another campaign first, then delete it."},
@@ -562,99 +550,35 @@ def create_app(save_file: Path | None = None, speaker: tts.Speaker | None = None
         log.info("campaign %r deleted (moved to %s)", slug, slots.root / "deleted")
         return JSONResponse({"ok": True})
 
-    @app.get("/api/questbook")
-    async def questbook_api() -> JSONResponse:
-        """The open campaign's quest book for the board's Quest book screen (issue #69): each quest's number,
-        name and status (hqgm.rules.campaign.quest_book_status), which quests may be started (the board's
-        start_quest action checks again), and whether the party is between quests. Names only: no quest notes,
-        no map."""
-        cdoc, sdoc = store.get("campaign"), store.get("game/state")
-        campaign = cast(Campaign, cdoc.data) if cdoc else None
-        book = (campaign or {}).get("questBook") or sets.BASE
-        size, ready = sets.quest_book_size(book), sets.quests_ready(book)
-        status = camp.quest_book_status(campaign, size, ready)
-        for q in status["quests"]:
-            q["name"] = quest_name(book, q["n"]) if q["n"] in ready else None
-        phase = sdoc.data.get("phase") if sdoc else None
-        return JSONResponse({"ok": True, "title": sets.quest_book_title(book), **status,
-                             "between": phase in ("armory", "over"), "playing": sdoc.data.get("quest") if sdoc else None},
-                            headers={"Cache-Control": "no-cache"})
 
+def _register_voice_routes(app: FastAPI, voice: tts.Speaker, words: ZargonVoice) -> None:
+    """TTS synthesis and Malakor voice-status routes."""
     @app.get("/api/tts/status")
     async def tts_status() -> JSONResponse:
-        """Whether the server can speak (hqgm.tts). The board asks once at load; when it cannot, the board
-        uses the browser's own voice instead."""
         why = voice.unavailable_reason()
         return JSONResponse({"ok": why is None, "roles": voice.roles(), "why": why}, headers={"Cache-Control": "no-cache"})
 
     @app.get("/api/tts")
     async def tts_clip(role: str = "callout", text: str = "") -> Response:
-        """One spoken clip as WAV. The clip for the same text and voice settings never changes (the cache key
-        holds the settings), so the browser may keep it a day. Made in a worker thread: the game's event loop
-        never waits on the speech engine."""
         try:
             data = await asyncio.to_thread(voice.clip, role, text)
         except tts.VoiceError as e:
             return JSONResponse({"ok": False, "error": e.code, "message": str(e)}, status_code=400)
         except RuntimeError as e:
             return JSONResponse({"ok": False, "error": "voice-unavailable", "message": str(e)}, status_code=503)
-        except Exception as e:   # the engine choked on this text: the board says it in the browser's voice
+        except Exception as e:
             log.exception("could not speak %r", text[:80])
             return JSONResponse({"ok": False, "error": "voice-failed", "message": str(e)}, status_code=500)
         return Response(data, media_type="audio/wav", headers={"Cache-Control": "max-age=86400"})
 
     @app.get("/api/zargon")
     async def zargon_api() -> JSONResponse:
-        """Whether Claude can speak for Zargon on this computer, the models to choose from, and what this campaign has
-        spent on it, for the Settings screen. His notebook itself never leaves the server."""
         return JSONResponse(words.status(), headers={"Cache-Control": "no-cache"})
 
-    @app.get("/api/version")
-    async def version_api() -> JSONResponse:
-        """The build the server runs (hqgm.version): the board's Settings panel shows it."""
-        return JSONResponse(build_info() | {"label": build_label()}, headers={"Cache-Control": "no-cache"})
 
-    @app.get("/api/health")
-    async def health() -> JSONResponse:
-        return JSONResponse({"ok": True, "docs": store.versions()})
-
-    @app.websocket("/ws")
-    async def ws_endpoint(ws: WebSocket) -> None:
-        """One board's socket: a reader that handles its requests and a sender (Client.run) that sends its
-        outbox. When either ends (the board went away, or it stopped taking frames) the other is stopped and the
-        socket closed; the board reconnects by itself (web/js/hqdb.js)."""
-        await ws.accept()
-        client = hub.clients[ws] = Client(ws)
-
-        async def read() -> None:
-            while True:
-                try:
-                    msg = json.loads(await ws.receive_text())
-                except ValueError:
-                    msg = None
-                if not isinstance(msg, dict):    # not JSON, or not an object such as [1]: say so, keep the socket
-                    client.reply({"op": "err", "code": "bad-frame", "message": "send one JSON object per frame"})
-                    continue
-                await handle(client, msg)
-
-        reader, sender = asyncio.create_task(read()), asyncio.create_task(client.run())
-        try:
-            done, _ = await asyncio.wait({reader, sender}, return_when=asyncio.FIRST_COMPLETED)
-            for task in done:
-                e = task.exception()
-                if e is not None and not isinstance(e, WebSocketDisconnect):
-                    log.info("dropped a board connection: %s", type(e).__name__)
-        finally:
-            hub.clients.pop(ws, None)
-            if presence.drop(client):           # a phone went away: the boards take its mark off at once
-                await hub.broadcast(phones.PATH, presence.doc())
-            for task in (reader, sender):
-                task.cancel()
-            with contextlib.suppress(Exception):
-                await asyncio.wait_for(ws.close(), timeout=1)
-
+def _register_ws(app: FastAPI, store: DocStore, hub: Hub, presence: phones.Presence) -> None:
+    """WebSocket /ws endpoint for live board and phone sync."""
     def read(path: str) -> Doc | None:
-        """A document a board may read: from the store, or the presence the hub keeps (not stored)."""
         return presence.doc() if path == phones.PATH else store.get(path)
 
     async def handle(client: Client, msg: dict[str, Any]) -> None:
@@ -673,12 +597,9 @@ def create_app(save_file: Path | None = None, speaker: tts.Speaker | None = None
             w = wire(path, read(path))
             reply({"op": "ok", "id": rid, "exists": w["exists"], "version": w["version"], "data": w["data"]})
         elif op in ("set", "merge"):
-            # Browsers write nothing since M4. The ops are still answered by name, so an old board (or a
-            # stray script) is told what to send instead rather than getting "unknown op".
             reply({"op": "err", "id": rid, "code": "permission-denied",
                    "message": f"cannot write {path}: browsers send intents (op \"act\") since M4"})
         elif op == "hello":
-            # A phone page says which heroes it plays (issue #106), on connecting and again after each reconnect.
             heroes = phones.clean_heroes(msg.get("heroes"))
             if heroes is None:
                 if rid is not None:
@@ -699,18 +620,76 @@ def create_app(save_file: Path | None = None, speaker: tts.Speaker | None = None
                 reply({"op": "err", "id": rid, "code": "conflict", "message": str(e), "version": e.actual})
                 return
             except Exception as e:
-                # A bug in a handler or the rules (issue #72). Before, the exception closed the socket and the
-                # board waited for this reply forever. Log it for Dave, answer the board, keep the socket open.
-                # Every write of an action is one store transaction (hqgm.changes), so nothing was stored.
                 log.exception("action %r failed", msg.get("action"))
                 reply({"op": "err", "id": rid, "code": "server-error", "message": f"{type(e).__name__}: {e}"})
                 return
-            # The new public state comes back in the reply, so the board can carry on without waiting
-            # for the pushed copy (which it ignores while it animates a move).
             reply({"op": "ok", "id": rid, "version": doc.version, "data": browser_view("game/state", doc)})
         elif rid is not None:
             reply({"op": "err", "id": rid, "code": "bad-op", "message": f"unknown op {op!r}"})
 
+    @app.websocket("/ws")
+    async def ws_endpoint(ws: WebSocket) -> None:
+        await ws.accept()
+        client = hub.clients[ws] = Client(ws)
+
+        async def read_loop() -> None:
+            while True:
+                try:
+                    msg = json.loads(await ws.receive_text())
+                except ValueError:
+                    msg = None
+                if not isinstance(msg, dict):
+                    client.reply({"op": "err", "code": "bad-frame", "message": "send one JSON object per frame"})
+                    continue
+                await handle(client, msg)
+
+        reader, sender = asyncio.create_task(read_loop()), asyncio.create_task(client.run())
+        try:
+            done, _ = await asyncio.wait({reader, sender}, return_when=asyncio.FIRST_COMPLETED)
+            for task in done:
+                e = task.exception()
+                if e is not None and not isinstance(e, WebSocketDisconnect):
+                    log.info("dropped a board connection: %s", type(e).__name__)
+        finally:
+            hub.clients.pop(ws, None)
+            if presence.drop(client):
+                await hub.broadcast(phones.PATH, presence.doc())
+            for task in (reader, sender):
+                task.cancel()
+            with contextlib.suppress(Exception):
+                await asyncio.wait_for(ws.close(), timeout=1)
+
+
+def create_app(save_file: Path | None = None, speaker: tts.Speaker | None = None,
+               saves_dir: Path | None = None, allowed_hosts: Iterable[str] = (), mind: Mind | None = None,
+               join_url: str | None = None) -> FastAPI:
+    """Create the FastAPI app serving the board, phone controller, REST API, WebSocket hub, and MCP."""
+    slots = None if save_file else Slots(saves_dir or SAVES)
+    store = DocStore(save_file)
+    store.writer = build_label()
+    round_backups = RoundBackups(store)
+    words = ZargonVoice(store, mind or ClaudeMind())
+    auto = AutoZargon(store, voice=words)
+    voice = speaker or tts.Speaker()
+    hub = Hub()
+    store.add_listener(hub.broadcast)
+    presence = phones.Presence()
+    mcp = build_mcp(store, DATA / "cards.json")
+    mcp_app = mcp.streamable_http_app(streamable_http_path="/mcp")
+    slot_lock = asyncio.Lock()
+    open_slot = _make_slot_opener(slots, store, round_backups)
+    lifespan = _build_lifespan(slots, save_file, store, round_backups, slot_lock, open_slot, voice, words, auto, mcp)
+
+    app = FastAPI(title="Blade & Sorcery Table", lifespan=lifespan)
+    app.state.store = store
+    app.add_middleware(SameOriginOnly)
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=[*LOCAL_HOSTS, *allowed_hosts])
+
+    _register_page_routes(app, store, join_url)
+    _register_campaign_routes(app, slots, store, slot_lock, open_slot)
+    _register_voice_routes(app, voice, words)
+    _register_ws(app, store, hub, presence)
+
     app.router.routes.extend(mcp_app.routes)
-    app.mount("/", NoCache(StaticFiles(directory=WEB)), name="web")   # css/, js/, cards/
+    app.mount("/", NoCache(StaticFiles(directory=WEB)), name="web")
     return app
