@@ -622,7 +622,7 @@
   },
   "X": {
    "kind": "event",
-   "text": "Finding Sir Ragnar: an alarm sounds. Place all remaining monsters, doors and furniture on the board; all doors are now open. Sir Ragnar is moved by the hero who opened the door to his cell: that hero takes their own turn first, then rolls 1 red die to move him. Heroes cannot search for treasure in the cell. He may not attack but rolls 2 Defend dice, and has 2 Body Points left. He must reach the stairs alive for the reward.",
+   "text": "Finding Sir Ragnar: an alarm sounds. Place all remaining monsters, doors and furniture on the board; all doors are now open. Sir Ragnar is moved by the hero who opened the door to his cell: that hero takes their own turn first, then moves him up to 4 squares. Heroes cannot search for treasure in the cell. He may not attack, has 6 HP, 10 Evasion, and 1 Armor. He must reach the stairs alive for the reward.",
    "when": {
     "revealed": "X"
    },

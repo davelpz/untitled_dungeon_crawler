@@ -1,4 +1,4 @@
-# Start the HeroQuest table on Windows. Run from the repo root:  .\scripts\run.ps1
+# Start the Blade & Sorcery table on Windows. Run from the repo root:  .\scripts\run.ps1
 # First time only:  py -3.12 -m venv .venv ; .\.venv\Scripts\pip install -r requirements-dev.lock ; .\.venv\Scripts\pip install -e . --no-deps
 $ErrorActionPreference = "Stop"
 Set-Location (Split-Path $PSScriptRoot -Parent)

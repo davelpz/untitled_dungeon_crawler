@@ -583,7 +583,7 @@
    "when": {
     "enter": "D"
    },
-   "text": "The tomb of the Witch Lord. The first hero to enter the room releases him at X. He is not affected by any weapon or spell; only the Spirit Blade can harm him. He moves 1 square a turn, rolls 2 Attack dice and knows Summon Undead, Fear, Command and Ball of Flame.",
+   "text": "The tomb of the Witch Lord. The first hero to enter the room releases him at X. He is not affected by any weapon or spell; only the Spirit Blade can harm him. He moves 1 square a turn, strikes with +4 Accuracy and 3d6 Power, has 20 HP, 12 Evasion, and 4 Armor, and knows Summon Undead, Fear, Command and Ball of Flame.",
    "do": [
     {
      "do": "placeMonster",

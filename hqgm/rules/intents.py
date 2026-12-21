@@ -152,12 +152,9 @@ def active_hero(state: GameState, hero: str | None = None) -> tuple[str, Hero]:
 
 
 def no_open_defense(state: GameState) -> None:
-    """Refuse a hero action while a defense roll is waiting (a wandering monster on a hero turn) or an attack
-    roll waits for the Potion of Battle choice. The board hides the hero buttons then too."""
+    """Refuse a hero action while a legacy defense roll is pending."""
     if state.get("pending"):
-        raise Illegal("Roll defense for the attack first.")
-    if (state.get("turn") or {}).get("attackRoll"):
-        raise Illegal("Finish the attack first: keep the roll or drink the Potion of Battle.")
+        raise Illegal("Resolve the pending defense first.")
 
 
 def start_move(state: GameState, hero: str | None = None) -> int:
@@ -329,7 +326,7 @@ def pick_up(state: GameState, quest: Quest, furniture: str, hero: str | None = N
     state["furnitureGone"] = (state.get("furnitureGone") or []) + [furniture]
     state.setdefault("items", {}).setdefault(hid, []).append(item)
     h["carrying"] = item
-    log(state, f"{The(hid, state)} picks up a {item}. Carrying it, they roll only 1 red die to move.")
+    log(state, f"{The(hid, state)} picks up a {item}. Carrying it, they move at half speed.")
 
 
 def free_hero(state: GameState, target: str, hero: str | None = None) -> None:

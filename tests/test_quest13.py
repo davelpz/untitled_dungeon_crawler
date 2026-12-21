@@ -45,7 +45,7 @@ def test_a_4_on_the_red_die_costs_1_body_and_the_hero_walks_on(rig):
     b = s["heroes"]["barbarian"]
     assert b["hp"] == hp - 1 and (b["x"], b["y"]) == (9, 11)
     assert s["active"] == "barbarian" and s["turn"]["moveLeft"] == 5      # the move goes on
-    assert s["note"]["title"] == "Falling rubble!" and "rolls a 4 on the red die" in s["note"]["text"]
+    assert s["note"]["title"] == "Falling rubble!" and "rolls a 4 on 1d6" in s["note"]["text"]
     assert (s.get("dice") or {}).get("label") != "Loose ceiling"          # the movement tray keeps the move
     assert s["looseCeiling"] == ["9,11"]                                    # known now: the board marks it
     assert "9,11" not in rubble(s) and "9,11" not in (s.get("traps") or {})   # nothing falls, no tile

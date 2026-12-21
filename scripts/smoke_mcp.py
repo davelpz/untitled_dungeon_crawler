@@ -1,7 +1,7 @@
 """Smoke test for a running server:  python scripts/smoke_mcp.py [http://127.0.0.1:8765/mcp]
 
 Connects as an MCP client, lists the tools, reads game/state, rolls dice and writes one log line.
-Watch the board: a red Zargon line should appear in the log.
+Watch the board: a red Malakor line should appear in the log.
 """
 
 import asyncio
@@ -30,8 +30,8 @@ async def main() -> None:
                 print("game/state does not exist yet: open the board in a browser first.")
                 return
             print("round", state["data"]["round"], "phase", state["data"]["phase"], "version", state["version"])
-            print("dice:", payload(await s.call_tool("roll_dice", {"combat": 2, "red": 1})))
-            log = state["data"].get("log", []) + [{"r": state["data"]["round"], "m": "Zargon stirs (smoke test).", "z": True}]
+            print("dice:", payload(await s.call_tool("roll_dice", {"d20": 1, "d6": 2})))
+            log = state["data"].get("log", []) + [{"r": state["data"]["round"], "m": "Malakor stirs (smoke test).", "z": True}]
             print("write:", payload(await s.call_tool("write_doc", {"path": "game/state", "data": {"log": log},
                                                                     "if_version": state["version"]})))
 

@@ -6,10 +6,7 @@
  "parchment": "Ulag's foul offspring, Grak, has sworn revenge on those who killed his father. Although it has taken him several months, he has finally tracked you down and captured you in an ambush. Now you are all held prisoner in his dungeons while he decides when and how you will meet your fate. While the guard sleeps outside your cell, you manage to pick the lock with an old rat bone. You must find your equipment and escape to the stairway.",
  "win": {},
  "escape": true,
- "equipmentTaken": {
-  "attack": 1,
-  "defend": 2
- },
+ "equipmentTaken": true,
  "start": [
   [
    5,

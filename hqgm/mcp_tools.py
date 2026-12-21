@@ -53,7 +53,7 @@ instructions (docs/MALAKOR_PROJECT_INSTRUCTIONS.md in the repo). Each tool's des
 # place_monster's description. The types come from data/monsters.json when the server is built, so a new monster
 # type (an expansion's) is listed without touching this text (issue #122: the hand list had missed dread_sorcerer).
 PLACE_MONSTER = """Put a monster on the board (wandering monster, summons) with its card stats. ``type`` is one of
-{types}. ``at`` = [x, y], a free square. The id is wm1, wm2, ... unless you give one. It attacks on Zargon's turn
+{types}. ``at`` = [x, y], a free square. The id is wm1, wm2, ... unless you give one. It acts on Malakor's turn
 like any other monster. Wandering monsters from a treasure search come from resolve_request, which also makes them
 attack at once.
 ``expect_rev``: optional, the ``rev`` from your last get_situation. The call is refused, with nothing applied, if
@@ -163,7 +163,7 @@ def build_mcp(store: DocStore, cards_path: Path) -> MCPServer:
 
     @mcp.tool()
     async def open_door(key: str) -> dict[str, Any]:
-        """Open a door as Zargon (Genie spell, a ruling) and reveal what lies beyond, exactly like a hero
+        """Open a door as Malakor (for a GM ruling) and reveal what lies beyond, exactly like a hero
         opening it on the board: both rooms show their furniture and monsters, and the active hero looks
         through. ``key`` is the door's edge key from zargon/questN.doors, for example "H:3:18".
 
@@ -185,7 +185,7 @@ def build_mcp(store: DocStore, cards_path: Path) -> MCPServer:
     @mcp.tool()
     async def get_situation() -> dict[str, Any]:
         """Start every "go" (and ZT, resolve) here. ``next`` says what to do now: {"do": "resolve" (an open
-        request), "zargon_turn" (Zargon's phase, monsters not moved yet), "end_quest" (won or lost, with
+        request), "zargon_turn" (Malakor's phase, monsters not moved yet), "end_quest" (won or lost, with
         "outcome": the quest file's goal is done and every hero is home, or every hero fell) or "wait", "why": a
         few words for the players}. Also a compact picture of the game: round, phase, each hero
         (position, HP, Evasion, Armor, buffs, items), each monster on the board (stats, stagger/chill status,
@@ -204,7 +204,7 @@ def build_mcp(store: DocStore, cards_path: Path) -> MCPServer:
     @mcp.tool()
     async def zargon_turn(actions: list[dict[str, Any]], narration: str = "",
                           expect_rev: int | None = None) -> dict[str, Any]:
-        """Play Zargon's whole turn in one call. Each monster has 2 Actions (max 1 Attack per turn; staggered
+        """Play Malakor's whole turn in one call. Each monster has 2 Actions (max 1 Attack per turn; staggered
         monsters have 1 Action): Move+Attack ({"monster": "or2", "to": [8, 9], "attack": "elf"}), Attack+Move
         ({"monster": "or2", "attack": "elf", "afterTo": [6, 9]}), double-Move ({"monster": "go1", "to": [x, y]}
         up to 2x Movement), or Move+Cast ({"monster": "dw1", "to": [5, 5], "cast": {"spell": "Fear", "target": "elf"}}).
@@ -220,7 +220,7 @@ def build_mcp(store: DocStore, cards_path: Path) -> MCPServer:
     @mcp.tool()
     async def narrate(text: str = "", note: dict[str, Any] | None = None,
                       card: dict[str, Any] | None = None, expect_rev: int | None = None) -> dict[str, Any]:
-        """Tell the table something. ``text`` goes in the log in Zargon's voice. ``note`` shows a parchment
+        """Tell the table something. ``text`` goes in the log in Malakor's voice. ``note`` shows a parchment
         scroll: {"title", "text", "gold"?, "hero"?}. ``card`` flips a card up big: {"card": exact name,
         "deck"?, "hero"?, "caption"?} (use for spells cast, potions drunk, items gained). Ids and times are
         filled in for you.
@@ -255,12 +255,10 @@ def build_mcp(store: DocStore, cards_path: Path) -> MCPServer:
                               expect_rev: int | None = None) -> dict[str, Any]:
         """Resolve an open request from get_situation (the first one, or ``index``). Treasure: applies the
         quest note in that room, or draws from the Treasure deck and applies the card (gold, potion to items,
-        Hazard! costs 1 Body and ends the turn, Wandering Monster appears next to the searcher and attacks at
-        once). Secret doors: checks the quest data and shows the result. Traps: every trap in the room or in
-        sight is shown on the board (found, not sprung); the players then jump or disarm it on the board. A
-        question ("other"): clears
-        it and logs ``ruling``. ``ruling`` also replaces the scroll text, in your own words. Returns what
-        happened so you can narrate.
+        Hazard! costs 1 HP and ends the turn, Wandering Monster appears next to the searcher and attacks at
+        once). Traps & secret doors: reveals found secret doors and shows unsprung traps on the board so the
+        players can jump or disarm them. A question ("other"): clears it and logs ``ruling``. ``ruling`` also
+        replaces the scroll text, in your own words. Returns what happened so you can narrate.
         ``expect_rev``: optional, the ``rev`` from your last get_situation. The call is refused, with nothing
         applied, if the game changed since: use it to call again after an error that says the call MAY have
         been applied, so it never happens twice.
@@ -273,14 +271,13 @@ def build_mcp(store: DocStore, cards_path: Path) -> MCPServer:
                          adjacent_casters: int = 0, item: str | None = None,
                          expect_rev: int | None = None) -> dict[str, Any]:
         """Cast a spell with its card's effect, checked and rolled by the server.
-        Hero spell: caster = "wizard" or "elf" on their turn; target = a hero or monster id; Genie opens a
-        door with ``door`` = its key instead. ``at_death``: a healing spell at the moment a hero falls
-        (their own, or the Wizard's Water of Healing for 1 Mind), even on Zargon's turn.
-        Dread spell: caster = a monster id, on Zargon's turn before zargon_turn (that monster may still move
-        but not attack). ``direction`` for Lightning Bolt (N, S, E, W, NE, NW, SE, SW); ``adjacent_casters``
-        for Channel Dread; ``item`` = "sword" or "helmet" for Rust. To move first and then cast, put
+        Hero spell: caster = "wizard" or "elf" on their turn (costs 1 Action, sets spell cooldown); target = a
+        hero or monster id in Line of Sight.
+        Dread spell: caster = a monster id, on Malakor's turn before zargon_turn (that monster may still move
+        but not attack). ``direction`` for Lightning Bolt (N, S, E, W, NE, NW, SE, SW). Rust corrodes a hero's
+        equipped non-artifact metal sword (Shortsword or Broadsword). To move first and then cast, put
         "cast": {"spell", "target", ...} in that monster's zargon_turn action instead of "attack".
-        Escape needs the quest's escapeTo square; Summon Specters needs a ruling (no stat card yet).
+        Escape needs the quest's escapeTo square.
         Players usually cast hero spells themselves from the board's spell picker.
         ``expect_rev``: optional, the ``rev`` from your last get_situation. The call is refused, with nothing
         applied, if the game changed since: use it to call again after an error that says the call MAY have
@@ -292,10 +289,9 @@ def build_mcp(store: DocStore, cards_path: Path) -> MCPServer:
     @mcp.tool()
     async def use_item(hero: str, item: str, target: str | None = None,
                        expect_rev: int | None = None) -> dict[str, Any]:
-        """Use a potion or artifact a hero carries (the board has Use buttons too). target: a monster for Holy
-        Water or the Rod of Telekinesis, a fallen hero for Elixir of Life. A Potion of Healing works at the
-        moment of death. Potion of Battle: only right after the hero's attack roll (the board offers it).
-        Venom Antidote heals poison damage only: record it in the hero's poisonDamage with gm_adjust.
+        """Use a potion or relic a hero carries in their Backpack (the board has Use buttons too). target: a
+        monster in Line of Sight for the Rod of Telekinesis, or a fallen hero for Elixir of Life. A Potion of
+        Healing restores 4 HP (1 Action) and may also be drunk immediately at 0 HP to survive.
         ``expect_rev``: optional, the ``rev`` from your last get_situation. The call is refused, with nothing
         applied, if the game changed since: use it to call again after an error that says the call MAY have
         been applied, so it never happens twice.
@@ -328,8 +324,8 @@ def build_mcp(store: DocStore, cards_path: Path) -> MCPServer:
         hero on top of that, only for a ruling of your own (normally 0). ``give``: for each dead hero, the living hero in
         the same room who picks up their weapons, armor, gold and treasure, e.g. {"elf": "dwarf"}; a dead hero
         left out is robbed by the monsters (stolen artifacts come back as treasure early in the next quest:
-        see lostArtifacts). Gold, items and kit are saved to the campaign; Body, Mind and spells are restored.
-        ``epilogue``: two to four sentences closing the story, as Mentor (he opens every quest; the Quest Book has no
+        see lostArtifacts). Gold, active slots and Backpack are saved to the campaign; HP and cooldowns are restored.
+        ``epilogue``: two to four sentences closing the story, as Vaelen (he opens every quest; the Quest Book has no
         ending text), read in the storyteller's voice and shown on the ending scroll with the rewards and the fallen;
         please write one.
         ``expect_rev``: optional, the ``rev`` from your last get_situation. The call is refused, with nothing

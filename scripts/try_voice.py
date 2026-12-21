@@ -1,7 +1,7 @@
 """Hear a line in the board's voices, to pick voices and tune data/voices.json without playing a game.
 
     .venv\\Scripts\\python scripts\\try_voice.py zargon "You will never leave my dungeon."
-    .venv\\Scripts\\python scripts\\try_voice.py callout "The Orc attacks the Elf! Two skulls." --voice bm_fable
+    .venv\\Scripts\\python scripts\\try_voice.py callout "The Orc hits the Elf for 5 damage!" --voice bm_fable
     .venv\\Scripts\\python scripts\\try_voice.py story --voice bm_george bm_daniel bm_fable   (a parchment line)
     .venv\\Scripts\\python scripts\\try_voice.py --list
 
@@ -24,7 +24,7 @@ from hqgm import tts  # noqa: E402  (after the path fix above)
 
 SAMPLE = {
     "story": "Prince Magnus has ordered that the renegade Orc Warlord, Ulag, be found and destroyed.",
-    "callout": "The Orc attacks the Barbarian! Two skulls.",
+    "callout": "The Orc hits the Barbarian for 5 damage! The Barbarian has 9 HP left.",
     "zargon": "Foolish heroes. You will never leave my dungeon alive.",
 }
 

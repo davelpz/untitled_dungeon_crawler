@@ -317,10 +317,10 @@ def loose_ceiling(state: GameState, hid: str, fx: dict[str, Any] | None = None) 
         known.append(cell_key(h["x"], h["y"]))
     hit = roll[0] >= (6 if helmet else 4)
     out: dict[str, Any] = {"trap": "loose", "at": [h["x"], h["y"]], "roll": roll, "helmet": helmet}
-    rolled = f"{The(hid, state)} rolls a {roll[0]} on the red die"
+    rolled = f"{The(hid, state)} rolls a {roll[0]} on 1d6"
     if hit:
         note(state, fx, "Falling rubble!", f"{rolled}: stones break loose from the ceiling and strike "
-             f"{the(hid, state)}{', denting the helmet' if helmet else ''}. 1 Body lost.", hid)
+             f"{the(hid, state)}{', denting their armor' if helmet else ''}. 1 HP lost.", hid)
         out["damage"] = fx_.damage_hero(state, hid, 1, "Falling rubble")
         if not h.get("alive") and state.get("active") == hid:
             end_turn(state)

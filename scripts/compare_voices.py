@@ -1,4 +1,4 @@
-"""Hear the models Zargon can speak with side by side, on the same six moments of a game (issue #105, step 2).
+"""Hear the models Malakor can speak with side by side, on the same six moments of a game (issue #105, step 2).
 
     .venv\\Scripts\\python scripts\\compare_voices.py                  every model, every moment (18 paid requests)
     .venv\\Scripts\\python scripts\\compare_voices.py opus haiku       only these models
@@ -27,13 +27,13 @@ from hqgm.zargon_voice import task_text
 QUEST = json.loads((Path(__file__).resolve().parent.parent / "data/quests/base/quest1.json").read_text(encoding="utf-8"))
 
 
-def moment(log: list[str], monsters: list[dict[str, Any]], round_no: int = 4, **bodies: int) -> dict[str, Any]:
-    """A game of Quest 1 in the middle of Zargon's turn, with this log, these monsters and the heroes this hurt."""
+def moment(log: list[str], monsters: list[dict[str, Any]], round_no: int = 4, **hps: int) -> dict[str, Any]:
+    """A game of Quest 1 in the middle of Malakor's turn, with this log, these monsters and the heroes this hurt."""
     s: Any = new_game(QUEST)
     s.update(phase="zargon", active=None, turn=None, round=round_no, monsters={m["id"]: m for m in monsters},
              log=[{"r": round_no, "m": line} for line in log])
-    for hid, body in bodies.items():
-        s["heroes"][hid].update(body=body, alive=body > 0)
+    for hid, hp in hps.items():
+        s["heroes"][hid].update(hp=hp, body=hp, alive=hp > 0)
     return s
 
 
@@ -41,7 +41,7 @@ def monster(kind: str, mid: str, x: int, y: int, name: str | None = None, **extr
     return {**new_monster(kind, mid, x, y, name), **extra}
 
 
-BALUR = monster("dread_sorcerer", "balur", 1, 16, "Balur", body=2, spells={"Ball of Flame": 1, "Fear": 1, "Tempest": 1})
+BALUR = monster("dread_sorcerer", "balur", 1, 16, "Balur", hp=4, spells={"Ball of Flame": 1, "Fear": 1, "Tempest": 1})
 OLD = {"notes": ["The Dwarf slew Ulag, my warlord, in Quest 3.",
                  "The Elf fled down the stairs in Quest 2 and left the Wizard behind.",
                  "I promised the Barbarian a cell with no window."], "grudge": "dwarf",
@@ -50,21 +50,23 @@ OLD = {"notes": ["The Dwarf slew Ulag, my warlord, in Quest 3.",
 # (title, game, notebook, news between his turns)
 MOMENTS: list[tuple[str, dict[str, Any], dict[str, Any], str]] = [
     ("The first turn ever", moment(["Barbarian opens a door: 2 Goblins.",
-                                    "Barbarian attacks Goblin: 1 skull, Goblin blocks 1. No damage."],
+                                    "Barbarian attacks Goblin: rolls 5+4=9 vs Evasion 11, miss!"],
                                    [monster("goblin", "g1", 3, 15), monster("goblin", "g2", 3, 16)], 1), {}, ""),
-    ("A hero nearly dies", moment(["Orc attacks the Wizard: 3 skulls.", "Wizard blocks 0 of 3 and loses 3 Body (1 left).",
-                                   "Wizard drinks a Potion of Healing: 2 Body restored."],
-                                  [monster("orc", "o1", 3, 15)], wizard=3), {}, ""),
+    ("A hero nearly dies", moment(["Orc attacks the Wizard: rolls 15+2=17 vs Evasion 11, hit for 7(4+3) = 7 dmg (1 HP left).",
+                                   "Wizard drinks a Potion of Healing: 4 HP restored."],
+                                  [monster("orc", "o1", 3, 15)], wizard=5), {}, ""),
     ("The heroes search instead of fighting",
-     moment(["Dwarf searches for treasure: 25 gold.", "Elf searches for treasure: nothing.", "Barbarian rolls 3 for movement."],
+     moment(["Dwarf searches for treasure: 25 gold.", "Elf searches for treasure: nothing.",
+             "Barbarian moves (up to 6 squares)."],
             [monster("orc", "o1", 3, 15)]), OLD, ""),
     ("A sorcerer with spells, and an old grudge",
-     moment(["Dwarf attacks Balur: 2 skulls, Balur blocks 1. Balur has 2 Body left."],
+     moment(["Dwarf attacks Balur: rolls 14+4=18 vs Evasion 11, hit for 8(5+3) - 1 Armor = 7 dmg (4 HP left)."],
             [BALUR, monster("orc", "o1", 3, 15)], dwarf=5, elf=2), OLD, ""),
-    ("The Elf falls", moment(["Orc attacks the Elf: 2 skulls.", "Elf blocks 0 of 2 and loses 2 Body (0 left). Elf has fallen!"],
+    ("The Elf falls", moment(["Orc attacks the Elf: rolls 16+2=18 vs Evasion 12, hit for 10(5+5) = 10 dmg (0 HP left). "
+                              "The Elf has fallen!"],
                              [monster("orc", "o1", 3, 15)], elf=0), OLD, "Elf just fell."),
     ("His gargoyle is destroyed",
-     moment(["Barbarian attacks Verag: 3 skulls, Verag blocks 0. Verag is destroyed!"], [], barbarian=2), OLD,
+     moment(["Barbarian attacks Verag: rolls 20+4=24 vs Evasion 10 CRITICAL HIT! Verag is destroyed!"], [], barbarian=2), OLD,
      "The heroes just destroyed Verag, one of your own."),
 ]
 
@@ -102,7 +104,7 @@ async def compare(models: list[str]) -> int:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Compare the models Zargon can speak with.")
+    ap = argparse.ArgumentParser(description="Compare the models Malakor can speak with.")
     ap.add_argument("models", nargs="*", help=f"any of {', '.join(MODELS)} (default: all)")
     ap.add_argument("--show", action="store_true", help="print the character text and the reports, and ask nothing")
     args = ap.parse_args()

@@ -585,7 +585,7 @@
   "B": {
    "kind": "monster",
    "monster": "balur",
-   "text": "Balur, the fire mage (the Dread sorcerer figure). Fire spells do not affect him. He has the following spells, which he may use once during the quest: Ball of Flame, Firestorm, Tempest, Summon Orcs, Fear and Escape. The Escape spell teleports him to the square marked XX in the middle room. If Balur uses the Escape spell, do not put him onto that square until the heroes open the door. Zargon's tactics (the table's own, not the Quest Book's): Balur is a coward with only 3 Body. Cast his spells early from the back of his room, and cast Escape as soon as he is wounded or a hero stands next to him, so the last fight is in the middle room."
+   "text": "Balur, the fire mage (the Dread sorcerer figure). Fire spells do not affect him. He has the following spells, which he may use once during the quest: Ball of Flame, Firestorm, Tempest, Summon Orcs, Fear and Escape. The Escape spell teleports him to the square marked XX in the middle room. If Balur uses the Escape spell, do not put him onto that square until the heroes open the door. Malakor's tactics (the table's own, not the Quest Book's): Balur is a coward with only 11 HP and 1 Armor. Cast his spells early from the back of his room, and cast Escape as soon as he is wounded or a hero stands next to him, so the last fight is in the middle room."
   }
  },
  "traps": [

@@ -458,7 +458,7 @@ class Quest(TypedDict, total=False):
     escape: bool              # heroes leave the board on the stairway (Quests 6, 9, 10)
     reward: Reward | list[Reward]
     win: WinCondition | list[WinCondition]
-    equipmentTaken: dict[str, int]  # {"attack", "defend"}: the bare dice (Quest 6)
+    equipmentTaken: bool | dict[str, int]  # heroes start stripped of gear (Quest 6)
     questItems: dict[str, QuestItem]
     bounty: dict[str, int]    # monster type -> gold to the hero who destroyed it (Quest 11)
     fallingBlocks: str        # "hurt": falling-block squares cost Body on a red die and never block (Quest 13)

@@ -6,10 +6,10 @@
     "zargon":  {"voice": "am_onyx",   "speed": 0.95, "pitch": 0.84, "echo": 0.25}
   },
   "say": {
-    "Zargon": "Zargonn",
+    "Malakor": "Mal-ah-kor",
+    "Vaelen": "Vay-len",
     "Loretome": "Lore tome",
     "Gulthor": "Gul thor",
-    "Bellthor": "Bell thor",
-    "Fimir": "Feemeer"
+    "Bellthor": "Bell thor"
   }
 }

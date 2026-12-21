@@ -489,13 +489,16 @@ class _Effects:
 
 
 def _check_equipment(q: dict[str, Any]) -> list[str]:
-    """``equipmentTaken`` (Quest 6, hqgm.rules.equipment): the bare dice, and a note that finds the kit."""
+    """``equipmentTaken`` (Quest 6, hqgm.rules.equipment): True (or legacy bare dice dict), plus a note that finds the kit."""
     bare = q.get("equipmentTaken")
-    if bare is None:
+    if not bare:
         return []
     out = []
-    if not isinstance(bare, dict) or set(bare) - {"attack", "defend"}             or not all(isinstance(v, int) and v >= 1 for v in bare.values()):
-        out.append('equipmentTaken must be {"attack": n, "defend": n} (the dice a hero rolls without it)')
+    if not isinstance(bare, bool) and (
+        not isinstance(bare, dict) or set(bare) - {"attack", "defend"}
+        or not all(isinstance(v, int) and v >= 1 for v in bare.values())
+    ):
+        out.append('equipmentTaken must be true or {"attack": n, "defend": n}')
     if not any(isinstance(e, dict) and e.get("do") == "findEquipment"
                for n in q["notes"].values() for e in n.get("do") or []):
         out.append('equipmentTaken: no note finds the equipment again (give one {"do": "findEquipment"})')

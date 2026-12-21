@@ -662,7 +662,7 @@
   "A": {
    "kind": "carry",
    "item": "Royal Chest",
-   "text": "These are the three chests, marked with the prince's royal seal. Each is locked and holds 250 gold coins and other items of value to Prince Magnus and the King. A hero can carry only one chest at a time, and rolls only 1 red die for movement while carrying it. The heroes cannot keep the gold inside the chests."
+   "text": "These are the three chests, marked with the prince's royal seal. Each is locked and holds 250 gold coins and other items of value to Prince Magnus and the King. A hero can carry only one chest at a time, and moves at half speed while carrying it. The heroes cannot keep the gold inside the chests."
   }
  },
  "_comment": "Transcribed 24 Nov 2026 from the 2021 Quest Book page 11 (docs/F3649...rulebook.pdf, PDF page 19), checked with scripts/quest_check.py and the overlay. Gulthor uses the standard Dread warrior stats (the quest gives none). Traps are on the map without notes; the server does not spring traps yet."

@@ -80,9 +80,7 @@ def _escorted(state: GameState, aid: str, hero: str | None) -> tuple[str, Ally]:
         raise Illegal(f"{a['name']} is moved by {the(esc, state)}." if esc
                       else f"Nobody escorts {a['name']} yet: ask Malakor.")
     if state.get("pending"):
-        raise Illegal("Roll defense for the attack first.")
-    if (state["turn"] or {}).get("attackRoll"):
-        raise Illegal("Finish the attack first: keep the roll or drink the Potion of Battle.")
+        raise Illegal("Resolve the pending defense first.")
     return hid, a
 
 

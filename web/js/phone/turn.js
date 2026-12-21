@@ -281,7 +281,7 @@ function searchSheet(hid, sheet) {
   const why = tOpt().searchWhy || {};
   return `<div class="sheetbox search" role="dialog" aria-label="Search">
     <div class="grab"></div><h1 class="sh">Search</h1>
-    <p class="hint small">A search is your action for this turn. Malakor tells you what you find.</p>
+    <p class="hint small">A search costs 1 Action. Malakor tells you what you find.</p>
     ${SEARCH.map(s => `<button type="button" class="srow" data-act="searchgo" data-kind="${s.kind}" ${why[s.kind] ? "disabled" : ""}>
       <span class="lead">${icon(s.ic, 24, s.col)}</span><span class="wt"><b>${s.label}</b>${why[s.kind] ? `<small>${esc(why[s.kind])}</small>` : ""}</span></button>`).join("")}
     ${sheetMsg(sheet)}

@@ -75,7 +75,7 @@ def main() -> int:
             return 1
         page = browser.new_context(viewport={"width": 1280, "height": 800}).new_page()
         # The 3D view loads the models; the title screen stays up, so nothing in the game is touched.
-        page.add_init_script("localStorage.setItem('hq.boardView', '3d')")
+        page.add_init_script("localStorage.setItem('bs.boardView', '3d')")
         page.goto(args.url)
         page.wait_for_function("() => window.b3d && window.b3d.portrait", timeout=120_000)
         failed = []

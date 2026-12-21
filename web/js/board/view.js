@@ -193,12 +193,12 @@ function renderBoard() {
       stroke: "#3a322c", "stroke-width": 1.6, fill: "none", opacity: .8 }, gg);
     for (const [cx, cy, r] of [[.66,.68,.07],[.28,.78,.05],[.74,.22,.05],[.52,.58,.04]])
       el("circle", { cx: x+cx*CS, cy: y+cy*CS, r: r*CS, fill: "#8d8378", stroke: "#3a322c", "stroke-width": 1 }, gg);
-    el("title", {}, gg, "Loose ceiling: roll 1 red die on stepping here (4 to 6 costs 1 Body; only a 6 with a helmet)");
+    el("title", {}, gg, "Loose ceiling: roll 1d6 on stepping here (4 to 6 costs 1 HP)");
   }
   for (const j of (to && to.jumps) || []) {
     const [lx,ly] = j.to;
     const r = el("rect", { x:lx*CS+5, y:ly*CS+5, width:CS-10, height:CS-10, rx:5, fill:"#4f7fd955", stroke:"#4f7fd9", "stroke-width":2, "stroke-dasharray":"4 3", class:"cell-hot" }, g);
-    el("title", {}, r, `Jump the ${TRAP_NAME[(S.traps[K(j.trap[0], j.trap[1])] || {}).kind] || "trap"} to here (2 moves, fails on a skull)`);
+    el("title", {}, r, `Jump the ${TRAP_NAME[(S.traps[K(j.trap[0], j.trap[1])] || {}).kind] || "trap"} to here (2 moves, fails on a 1 on 1d6)`);
     r.addEventListener("click", () => { if (!ui.busy) send("jump", { hero: S.active, trap: j.trap, to: j.to }); });
   }
   // walls
@@ -558,7 +558,7 @@ function renderSide() {
     btn("End turn", endTurn, ui.busy || !!t.leaveBlock, "wide primary", "end");
     if (ally && !hint) hint = `You escort ${allyMeta(ally).label}: take your own turn first, then move him (${ally.movement ?? 4} sq; ends your own moves and actions).`;
     if (t.leaveBlock) hint = "The ceiling is coming down! Click a square next to you to scramble clear: that ends your turn.";
-    else if ((to.jumps || []).length && !hint) hint = "Blue squares: jump the trap (2 moves, a skull means you fall in).";
+    else if ((to.jumps || []).length && !hint) hint = "Blue squares: jump the trap (2 moves, fails on a 1 on 1d6).";
     if (hint) { /* a trap hint (above) wins */ }
     else if (near.length > 1 && !adj && (canAct || fa > 0)) hint = "Several monsters are in reach (red rings). Click the one to attack.";
     else if (ui.selected && monsNow[ui.selected] && !opts.length) hint = "Move next to a monster to attack it.";
