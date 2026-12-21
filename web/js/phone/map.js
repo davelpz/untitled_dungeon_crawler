@@ -252,7 +252,7 @@ function mapScreen(hid, view, aspect, pick, mine, busy) {
   const t = S.turn || {}, hm = HERO_META[hid] || {}, h = (S.heroes || {})[hid] || {};
   const stepsLeft = (t.moveLeft || 0) + (t.freeSteps || 0);
   const dice = mine && stepsLeft > 0 ? `<span class="rdie sm">${stepsLeft}</span>` : "";
-  const sub = !mine ? (S.phase === "heroes" && S.active && HERO_META[S.active] ? `${HERO_META[S.active].label}'s turn` : "Watching the dungeon")
+  const sub = !mine ? (S.phase === "heroes" && S.active && HERO_META[S.active] ? `${esc(HERO_META[S.active].label)}'s turn` : "Watching the dungeon")
     : t.allyRoll != null ? `Your companion: ${t.allyLeft || 0} square${t.allyLeft === 1 ? "" : "s"} left`
     : stepsLeft > 0 ? `<b>${stepsLeft}</b> square${stepsLeft === 1 ? "" : "s"} left`
     : `Move ${h.movement ?? 0} (${t.actionsLeft ?? 0}A left)`;

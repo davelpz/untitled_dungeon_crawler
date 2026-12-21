@@ -39,5 +39,6 @@ async function submit() {
 }
 
 function closeAsk() { $("askModal").hidden = true; }
+$("askModal").addEventListener("click", e => { if (e.target.id === "askModal") closeAsk(); });
 
 export { closeAsk, openAsk };

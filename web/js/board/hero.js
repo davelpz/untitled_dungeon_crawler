@@ -64,7 +64,7 @@ function openHero(id) {
   }).join("")}</div></div>` : "";
   const html = `
     <div class="mhead"><div><h2 id="heroModalTitle"><span style="width:16px;height:16px;border-radius:50%;background:${hm.color};flex:none"></span>${esc(hm.label)}${h.name ? ` <small class="htype">${esc(hm.type)}</small>` : ""}${h.alive ? "" : h.escaped ? " (escaped)" : " (fallen)"}</h2>
-      <div class="sub">${(h.titles || []).length ? `<b class="htitle">${esc(h.titles.join(", "))}</b> · ` : ""}${hm.role || ""} · Move ${move}</div></div>
+      <div class="sub">${(h.titles || []).length ? `<b class="htitle">${esc(h.titles.join(", "))}</b> · ` : ""}${esc(hm.role || "")} · Move ${move}</div></div>
       <button type="button" class="x" data-act="close" aria-label="Close">&#x2715;</button></div>
     <div class="mbody">
       <div class="tiles tiles-6">${tile("HP", `${hp} / ${maxHp}`, "#7fc47a")}${tile("Move", move)}${tile("Accuracy", `+${acc}`)}${tile("Power", `${pwr}d6`, "#e6a95c")}${tile("Evasion", eva, "#86a3e0")}${tile("Armor", arm)}</div>
@@ -77,7 +77,7 @@ function openHero(id) {
         ${itemMsg ? `<div class="spellmsg" role="alert">${esc(itemMsg)}</div>` : ""}</div>
       ${abilitiesHtml}
       ${schools.length ? `<div><div class="sec">Spells (${totalReady}/${book.length} ready${kit ? ", none can be cast yet" : ""})</div>
-        ${schools.length > 1 ? `<div class="chips" style="margin-bottom:12px">${schools.map(sc => `<button type="button" class="chip school${openSchool === sc ? " on" : ""}" data-school="${sc}" aria-pressed="${openSchool === sc}">${sc} (${readyIn(sc)})</button>`).join("")}</div>` : ""}
+        ${schools.length > 1 ? `<div class="chips" style="margin-bottom:12px">${schools.map(sc => `<button type="button" class="chip school${openSchool === sc ? " on" : ""}" data-school="${esc(sc)}" aria-pressed="${openSchool === sc}">${esc(sc)} (${readyIn(sc)})</button>`).join("")}</div>` : ""}
         <div class="cardgrid">${book.filter(c => c.school === openSchool).map(c => {
           const cd = c.cooldownLeft || 0;
           const stamp = cd > 0 ? `CD ${cd}T` : (c.used ? "CD" : "");

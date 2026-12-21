@@ -57,5 +57,6 @@ function openEnding() {
 }
 
 function closeEnding() { $("endModal").hidden = true; }
+$("endModal").addEventListener("click", e => { if (e.target.id === "endModal") closeEnding(); });
 
 export { checkEnding, closeEnding, endQuest };

@@ -15,6 +15,8 @@ import { dressRooms } from "./dressing.js";
 import { fogEdges, liftVeils, noteReveal, warmAt } from "./reveal.js";
 import { build } from "./board3d.js";
 
+const FLOOR_TILE_GEO = new THREE.BoxGeometry(1, 0.1, 1);
+
 // ---------- Painted textures ----------
 // opt.tex "painted" (the default) dresses the floors and walls in the hand-painted pictures in
 // web/models/textures/ instead of the drawn ones (materials.js); "drawn" goes back (the Settings screen's Textures).
@@ -105,7 +107,7 @@ function buildDungeon() {
   const cells = { room: [], corridor: [] };
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++)
     if (open(x, y) && !isStairs(x, y) && !pits.has(K(x, y))) cells[reg(x, y) ? "room" : "corridor"].push([x, y]);
-  const tile = new THREE.BoxGeometry(1, 0.1, 1);
+  const tile = FLOOR_TILE_GEO;
   const mtx = new THREE.Matrix4();
   for (const [kind, list] of Object.entries(cells)) {
     if (!list.length) continue;
@@ -116,6 +118,7 @@ function buildDungeon() {
       parts.forEach((sq, p) => {
         if (!sq.length) return;
         const im = new THREE.InstancedMesh(tile, painted[kind][p], sq.length);
+        im.userData.shared = true;
         sq.forEach(([x, y], i) => { mtx.makeTranslation(x + .5, -0.05, y + .5); im.setMatrixAt(i, mtx); });
         im.receiveShadow = true;
         dungeon.add(im);
@@ -123,6 +126,7 @@ function buildDungeon() {
       continue;
     }
     const im = new THREE.InstancedMesh(tile, M[kind], list.length);
+    im.userData.shared = true;
     const r = rng(kind === "room" ? 5 : 6);
     list.forEach(([x, y], i) => {
       // Turn each tile a random quarter turn so the stones do not repeat.

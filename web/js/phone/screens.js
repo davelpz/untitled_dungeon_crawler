@@ -161,7 +161,7 @@ function heroScreen(hid, mine, notice) {
       <header class="hhead">${medal(heroArt(hid), 64, { cls: h.alive ? "" : "gone" })}
         <div class="who"><div class="name">${esc(m.label || hid)}</div><div class="role">${esc([m.label !== m.type ? m.type : "", m.role].filter(Boolean).join(" · "))}</div></div>
         <button type="button" class="iconbtn" data-act="menu" aria-label="Menu">${icon("menu", 22)}</button></header>
-      ${notice ? `<div class="notice">${notice}</div>` : ""}
+      ${notice ? `<div class="notice">${esc(notice)}</div>` : ""}
       ${turnBanner(hid)}
       <div class="panel sheet">
         <div class="pips"><span class="row">${hearts(hp, maxHp, 18)}</span><span class="num"><b class="body">${hp}</b> / ${maxHp} HP</span></div>

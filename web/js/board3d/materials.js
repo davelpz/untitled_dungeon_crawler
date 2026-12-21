@@ -151,11 +151,39 @@ function cyl(mat, r, h, x, y0, z, parent, seg = 14) {
   return m;
 }
 
+function disposeObject(root) {
+  const seenGeo = new Set(), seenMat = new Set(), seenTex = new Set();
+  root.traverse(o => {
+    if (o.isInstancedMesh && typeof o.dispose === "function") o.dispose();
+    if (o.geometry && o.geometry !== unitBox && !o.userData.shared && !seenGeo.has(o.geometry)) {
+      seenGeo.add(o.geometry);
+      o.geometry.dispose();
+    }
+    if (o.userData.ownMat && o.material) {
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const mat of mats) {
+        if (o.userData.ownTex && mat.map && !seenTex.has(mat.map)) {
+          seenTex.add(mat.map);
+          mat.map.dispose();
+        }
+        if (!seenMat.has(mat)) {
+          seenMat.add(mat);
+          mat.dispose();
+        }
+      }
+    }
+    if (o.userData.ownMat && o.customDepthMaterial && !seenMat.has(o.customDepthMaterial)) {
+      seenMat.add(o.customDepthMaterial);
+      o.customDepthMaterial.dispose();
+    }
+  });
+}
+
 function clear(group) {
   for (const c of [...group.children]) {
     group.remove(c);
-    c.traverse(o => { if (o.geometry && o.geometry !== unitBox && !o.userData.shared) o.geometry.dispose(); });
+    disposeObject(c);
   }
 }
 
-export { box, brick, canvasTex, clear, cyl, FLAME, M, rng, unitBox };
+export { box, brick, canvasTex, clear, cyl, disposeObject, FLAME, M, rng, unitBox };

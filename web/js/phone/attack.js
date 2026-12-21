@@ -62,8 +62,8 @@ class AttackThrow extends ThrowScreen {
       <header class="foe">${medal(monsterArt(this.mon), 52, { ring: RED, glow: "rgba(224,74,74,.5)" })}
         <div class="who"><b>${esc(cap(attackTitle(this.how, this.weapon, this.mon)))}</b>
           <div class="row hearts">${hearts(this.body, this.maxBody, 18)}</div></div>
-        <div class="foedice" aria-label="Its Defend dice"></div></header>
-      <div class="tray" aria-label="Your Attack dice"><div class="trayhint"></div><div class="pop" aria-live="polite"></div></div>
+        <div class="foedice" aria-label="Roll results"></div></header>
+      <div class="tray" aria-label="Attack roll tray"><div class="trayhint"></div><div class="pop" aria-live="polite"></div></div>
       <footer class="me">${medal(heroArt(this.hid), 46)}<div class="who"><b>${esc(hm.label || this.hid)}</b>
           <small>${icon("sword", 14, "#ff8f86")} ${esc(what)} · 1d20+${this.accuracy} · ${this.n}d6</small></div>
         <button type="button" class="btn blood rollbtn" data-act="throw" disabled>Strike</button></footer>
@@ -72,7 +72,7 @@ class AttackThrow extends ThrowScreen {
   }
 
   stateText(s) {
-    if (s === "ready") return `Hold your ${this.n} Attack ${this.n === 1 ? "die" : "dice"}, then flick ${this.n === 1 ? "it" : "them"} at ${theMonster(this.mon)}`;
+    if (s === "ready") return `Hold and flick (or tap Strike) to attack ${theMonster(this.mon)}`;
     return super.stateText(s);
   }
 
@@ -133,6 +133,7 @@ class AttackThrow extends ThrowScreen {
 
   async outcomeGdd(ev) {
     this.state = "outcome";
+    if (this.tray) this.tray.clear();
     const box = this.$(".foedice");
     const rollInfo = `d20(${ev.d20})+${ev.accuracy}=${ev.hitTotal} vs Eva ${ev.evasion}`;
     // Stage 1: Hit Check (d20)

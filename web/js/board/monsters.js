@@ -1,5 +1,5 @@
 // board/monsters.js: Right-side monster rail (grouped by type, named bosses separate) and click-to-inspect modal.
-import { $, esc, fxChips, hpOf, maxHpOf, MON_META, requestRender, shownMonsters, ui } from "./core.js";
+import { $, esc, fxChips, hpOf, maxHpOf, MON_META, requestRender, S, shownMonsters, ui } from "./core.js";
 import { statHtml } from "./hud.js";
 
 let openMonsterKey = null;
@@ -161,9 +161,9 @@ function openMonster(key) {
     const label = g.members.length > 1 ? `${g.label} ${i + 1}` : g.label;
     const isSel = ui.selected === x.id;
     const status = [];
-    if (x.actionsPenalty) status.push(`Staggered (-${x.actionsPenalty} Action)`);
+    if (x.actionsPenalty) status.push(`Staggered (-${x.actionsPenalty} Action${x.actionsPenalty === 1 ? "" : "s"})`);
     if (x.movePenalty) status.push(`Chilled (-${x.movePenalty} Move)`);
-    if (x.skipsThisTurn) status.push("Skips next turn");
+    if ((S && x.skipRound === S.round) || (x.actionsPenalty || 0) >= 2) status.push("Skips next turn");
     const statusTxt = status.length ? `<span class="m-status">${esc(status.join(" · "))}</span>` : "";
     return `<div class="m-row${isSel ? " selected" : ""}">
       <div class="m-row-main">

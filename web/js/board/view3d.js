@@ -55,7 +55,7 @@ function load() {
       for (const k of ["walls", "torches", "camSpeed", "tex", "follow"]) if (settings[k] !== DEFAULTS[k]) m.setOption(k, settings[k]);
       view = m;
       window.b3d = m.debug;               // for the console and tests/test_ui_smoke.py
-      if (S) m.update(S, context());
+      if (S) m.update(shownState(), context());
       takePortraits();
       m.setRunning(mode === "3d" && !covered);
       return m;

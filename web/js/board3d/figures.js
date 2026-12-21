@@ -38,20 +38,28 @@ function tokenTex(text, color, square, stroke) {
   });
   return texCache[key];
 }
+const labelCache = new Map();
 function labelSprite(name, pips) {
-  const c = document.createElement("canvas");
-  c.width = 256; c.height = 64;
-  const g = c.getContext("2d");
-  g.font = "700 26px system-ui, sans-serif"; g.textAlign = "center";
-  if (name) { g.lineWidth = 6; g.strokeStyle = "#14100e"; g.strokeText(name, 128, 28); g.fillStyle = "#f2ebdb"; g.fillText(name, 128, 28); }
-  if (pips) for (let i = 0; i < pips[1]; i++) {
-    g.fillStyle = i < pips[0] ? "#6fae6a" : "#4b3f3f";
-    g.fillRect(128 - pips[1] * 9 + i * 18, 40, 14, 10);
+  const key = `${name || ""}|${pips ? `${pips[0]}/${pips[1]}` : ""}`;
+  let mat = labelCache.get(key);
+  if (!mat) {
+    const c = document.createElement("canvas");
+    c.width = 256; c.height = 64;
+    const g = c.getContext("2d");
+    g.font = "700 26px system-ui, sans-serif"; g.textAlign = "center";
+    if (name) { g.lineWidth = 6; g.strokeStyle = "#14100e"; g.strokeText(name, 128, 28); g.fillStyle = "#f2ebdb"; g.fillText(name, 128, 28); }
+    if (pips) for (let i = 0; i < pips[1]; i++) {
+      g.fillStyle = i < pips[0] ? "#6fae6a" : "#4b3f3f";
+      g.fillRect(128 - pips[1] * 9 + i * 18, 40, 14, 10);
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    mat = new THREE.SpriteMaterial({ map: t, depthWrite: false });
+    labelCache.set(key, mat);
   }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthWrite: false }));
+  const s = new THREE.Sprite(mat);
   s.scale.set(1.2, .3, 1);
+  s.userData.shared = true;
   return s;
 }
 
@@ -70,6 +78,7 @@ function standee(x, z, tex, height, aspect, extra) {
   plane.rotation.order = "YXZ";             // turn to the camera first, then lean back (updateStandees)
   plane.castShadow = true;
   plane.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tex, alphaTest: .5 });
+  plane.userData.ownMat = true;
   g.add(plane);
   const base = cyl(M.base, .3, .03, 0, 0, 0, g, 24);
   base.castShadow = false;
@@ -79,7 +88,7 @@ function standee(x, z, tex, height, aspect, extra) {
 
 // Which model a monster uses: its own if its name has one (Ulag, the Witch Lord), else its type's.
 function figureKey(m) {
-  const named = m.name && m.name.toLowerCase().replace(/[^a-z]+/g, "_");
+  const named = m.name && m.name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
   return named && models[named] ? named : m.t;
 }
 

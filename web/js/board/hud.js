@@ -5,7 +5,7 @@
 // What it does not own: what a button does or whether it is offered (view.js, from S.options), and the portraits'
 // pictures, which view3d.js photographs from the 3D models (board3d/portraits.js portrait()) into ui.portraits.
 // The icons are our own simple line drawings (24 x 24, stroke = currentColor), not taken from any game.
-import { $, ui } from "./core.js";
+import { $, esc, ui } from "./core.js";
 
 const P = {
   dice: `<rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><circle cx="8.5" cy="8.5" r="1.3" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/>`,
@@ -33,12 +33,12 @@ const svg = (name, cls = "ic") => `<svg class="${cls}" viewBox="0 0 24 24" fill=
 
 // An action button's icon, from its label (view.js names every button in words; the words stay as its caption).
 const RULES = [
-  [/^(roll|rolled)/i, "dice"], [/^move \(/i, "boot"], [/^(take back|cancel move|cancel spell)/i, "undo"], [/^shoot/i, "bow"], [/^throw/i, "axe"],
+  [/^(roll|rolled)/i, "dice"], [/^(move|moving) \(/i, "boot"], [/^(take back|cancel move|cancel spell)/i, "undo"], [/^shoot/i, "bow"], [/^throw/i, "axe"],
   [/\(fists\)|\(1 die\)$/, "fist"], [/^attack/i, "sword"], [/^(reckless strike|shield bash|piercing shot|arcane surge)/i, "bolt"],
   [/^(cast|targeting|change spell)/i, "spell"], [/^search treasure/i, "chest"],
   [/^search doors/i, "door"], [/^search traps/i, "trap"], [/^ask/i, "ask"], [/^end t/i, "end"],
   [/^(break free|free the)/i, "free"], [/^pick up/i, "lift"], [/^through the door/i, "door"],
-  [/^take the gold/i, "chest"], [/^put down/i, "lift"], [/^disarm/i, "tool"], [/^move .+\(\d+ sq\)/i, "ally"],
+  [/^take the gold/i, "chest"], [/^put down/i, "lift"], [/^disarm/i, "tool"], [/^(move|moving) .+\(\d+ sq/i, "ally"],
   [/armory/i, "armory"], [/^reroll/i, "dice"], [/^keep/i, "keep"],
 ];
 function actionIcon(label) {
@@ -54,7 +54,7 @@ const STAT = {
   def: `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5z"/></svg>`,
 };
 function statHtml(kind, value, title, max) {
-  return `<span class="stat ${kind}" title="${title}">${STAT[kind]}<span>${value}${max != null ? `<small>/${max}</small>` : ""}</span></span>`;
+  return `<span class="stat ${esc(kind)}" title="${esc(title)}">${STAT[kind] || ""}<span>${esc(value)}${max != null ? `<small>/${esc(max)}</small>` : ""}</span></span>`;
 }
 
 // Zargon's card until there is a Zargon model to photograph: a hooded shape with two red eyes, drawn here.

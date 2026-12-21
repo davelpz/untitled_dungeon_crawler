@@ -38,7 +38,7 @@ async function confirmSpellTarget() {
 function renderSpells() {
   if (!spellPick) return;
   const id = spellPick.caster, hm = HERO_META[id], book = heroOpt(id).spells;
-  const cardsHtml = spellSchoolsOf(id).map(sc => `<div class="sec">${sc}</div><div class="cardgrid">${book.filter(c => c.school === sc).map(c => {
+  const cardsHtml = spellSchoolsOf(id).map(sc => `<div class="sec">${esc(sc)}</div><div class="cardgrid">${book.filter(c => c.school === sc).map(c => {
     const n = c.name, cdLeft = c.cooldownLeft || 0, spent = cdLeft > 0;
     const stamp = spent ? `CD ${cdLeft}T` : "";
     const cdCap = c.cooldown ? `${n} (${c.cooldown}T)` : n;
@@ -50,9 +50,9 @@ function renderSpells() {
     const kind = card.target, desc = card.text || "";
     const tb = (label, data) => `<button type="button" class="tgt" ${data}>${esc(label)}</button>`;
     let opts = [];
-    if (kind === "hero") opts = S.order.filter(h => S.heroes[h].alive).map(h => tb(HERO_META[h].label + (h === id ? " (yourself)" : ""), `data-target="${h}"`));
-    if (kind === "monster" || kind === "any") opts = opts.concat(Object.values(S.monsters || {}).map(m => tb(`${m.name || MON_META[m.t][0]} (${m.id})`, `data-target="${m.id}"`)));
-    if (kind === "any") opts = opts.concat(Object.entries(S.doors || {}).filter(([, v]) => v === "closed").map(([k]) => tb(`Open door ${k}`, `data-door="${k}"`)));
+    if (kind === "hero") opts = S.order.filter(h => S.heroes[h].alive).map(h => tb(HERO_META[h].label + (h === id ? " (yourself)" : ""), `data-target="${esc(h)}"`));
+    if (kind === "monster" || kind === "any") opts = opts.concat(Object.values(S.monsters || {}).map(m => tb(`${m.name || MON_META[m.t][0]} (${m.id})`, `data-target="${esc(m.id)}"`)));
+    if (kind === "any") opts = opts.concat(Object.entries(S.doors || {}).filter(([, v]) => v === "closed").map(([k]) => tb(`Open door ${k}`, `data-door="${esc(k)}"`)));
     // Shown above the cards, so the targets are on screen as soon as a spell is picked.
     targets = `<div class="spelltgt"><div class="sec">${esc(spellPick.spell)}</div><div class="muted">${esc(desc)}</div>
       <div class="tgts">${opts.join("") || '<span class="muted">Nothing to cast it on right now.</span>'}</div></div>`;

@@ -107,7 +107,8 @@ function parseDoor(key) { const [d, x, y] = key.split(":"); return { key, d, x: 
 const hasFx = (fig, kind) => !!(fig && fig.effects && fig.effects.some(e => e.kind === kind));
 const FX_LABEL = {
   attackDice: e => `+${e.n} attack`, defendDice: e => `+${e.n} defend`, rockSkin: e => `+${e.n || 2} Armor`, extraAttack: () => "Extra attack",
-  courage: e => `+${e.acc || 1} Acc / +${e.power || 1}d6 Pwr`, powerBonus: e => `+${e.n || 1}d6 Power`, defenseBuff: e => `+${e.n || 2} Evasion`,
+  courage: e => `+${e.accuracy ?? e.acc ?? 1} Acc / +${e.power ?? 1}d6 Pwr`, powerBonus: e => `+${e.n || 1}d6 Power`,
+  defenseBuff: e => { const p = []; const ev = e.evasion ?? e.n; if (ev) p.push(`+${ev} Evasion`); if (e.armor) p.push(`+${e.armor} Armor`); return p.join(" / ") || "+2 Evasion"; },
   evasionPenalty: e => `-${e.n || 2} Evasion`, moveMult: e => `x${e.mult || 2} Move`,
   moveDice: e => `x${e.mult} move`, moveBonus: e => `+${e.n} move`, passThroughRock: () => "Through walls",
   veilOfMist: () => "Veil of Mist", fear: () => "Fear", sleep: () => "Asleep", paralyzed: () => "Paralyzed",
@@ -183,7 +184,7 @@ async function busyWhile(fn) {
 }
 
 
-function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" })[c]); }
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" })[c]); }
 
 // State more than one module changes (a module cannot assign another module's exported let).
 export const ui = {

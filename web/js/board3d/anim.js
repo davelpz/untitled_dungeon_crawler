@@ -5,7 +5,7 @@
 
 import * as THREE from "three";
 import { FIGURE_MODELS, pace, reducedMotion, S, scene, wake } from "./core.js";
-import { M } from "./materials.js";
+import { disposeObject, M } from "./materials.js";
 import { models } from "./models.js";
 import { aims, figureKey, towardNearestHero } from "./figures.js";
 import { proxyMat } from "./pick.js";
@@ -124,7 +124,7 @@ function applyAnims(now) {
   }
   for (let i = effects.length - 1; i >= 0; i--) {
     const e = effects[i], k = (now - e.t0) / e.dur;
-    if (k >= 1) { if (e.end) e.end(); scene.remove(e.obj); e.obj.traverse(o => { if (o.geometry && !o.userData.shared) o.geometry.dispose(); }); effects.splice(i, 1); continue; }
+    if (k >= 1) { if (e.end) e.end(); scene.remove(e.obj); disposeObject(e.obj); effects.splice(i, 1); continue; }
     e.step(Math.max(0, k), e.obj);
   }
   return anims.size > 0 || effects.length > 0;
@@ -178,6 +178,7 @@ function shot(a, d) {
   if (!a || !d) return;
   const from = new THREE.Vector3(a.x + .5, .7, a.y + .5), to = new THREE.Vector3(d.x + .5, .6, d.y + .5);
   const bolt = new THREE.Mesh(new THREE.BoxGeometry(.04, .04, .42), new THREE.MeshBasicMaterial({ color: "#f4e2b0" }));
+  bolt.userData.ownMat = true;
   bolt.lookAt(to.clone().sub(from));
   effect(bolt, pace(320), k => bolt.position.lerpVectors(from, to, k));
 }
@@ -185,6 +186,7 @@ function shot(a, d) {
 function flash(x, y, color) {
   const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1, depthWrite: false, side: THREE.DoubleSide });
   const ring = new THREE.Mesh(new THREE.RingGeometry(.28, .42, 40).rotateX(-Math.PI / 2), mat);
+  ring.userData.ownMat = true;
   ring.position.set(x + .5, .05, y + .5);
   ring.renderOrder = 4;
   effect(ring, pace(700), k => { ring.scale.setScalar(1 + k * .9); mat.opacity = 1 - k; });
@@ -229,8 +231,13 @@ function float(x, y, text, color) {
   const sp = new THREE.Sprite(mat);
   sp.scale.set(1.1, .41, 1);
   sp.renderOrder = 5;
+  sp.userData.shared = true;
+  sp.userData.ownMat = true;
+  sp.userData.ownTex = true;
   effect(sp, pace(1500), k => { sp.position.set(x + .5, 1.35 + k * .7, y + .5); mat.opacity = k < .7 ? 1 : 1 - (k - .7) / .3; });
 }
+const BURST_GEO = new THREE.BoxGeometry(.07, .07, .07);
+const BURST_MAT = new THREE.MeshStandardMaterial({ color: "#5a4a40", roughness: .8 });
 // A slain monster: its model sinks and tips into the floor while fragments fly out.
 function burst(w) {
   if (!w) return;
@@ -239,11 +246,10 @@ function burst(w) {
   if (models[key]) { const m = models[key].clone(); m.rotation.y = towardNearestHero(w.x, w.y); g.add(m); }
   const h = (FIGURE_MODELS[key] || { height: 1 }).height;
   effect(g, pace(1000), k => { const e = k * k; g.position.y = -h * .9 * e; g.rotation.z = .5 * e; });
-  const fragMat = new THREE.MeshStandardMaterial({ color: "#5a4a40", roughness: .8 });
   for (let i = 0; i < 14; i++) {
     const a = i / 14 * Math.PI * 2 + Math.random() * .4, sp = .9 + Math.random() * .9, up = 1.2 + Math.random() * 1.2;
-    const f = new THREE.Mesh(new THREE.BoxGeometry(.07, .07, .07), i % 3 ? fragMat : M.ring);
-    f.userData.shared = false;
+    const f = new THREE.Mesh(BURST_GEO, i % 3 ? BURST_MAT : M.ring);
+    f.userData.shared = true;
     effect(f, pace(900), k => {
       const t = k * .9;
       f.position.set(w.x + .5 + Math.cos(a) * sp * t, Math.max(.04, .5 + up * t - 3.2 * t * t), w.y + .5 + Math.sin(a) * sp * t);

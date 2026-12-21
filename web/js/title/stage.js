@@ -315,8 +315,13 @@ function stop() {
   window.removeEventListener("resize", resize);
   if (renderer) {
     renderer.domElement.classList.remove("on");
-    // The figures share geometry with the cached models (kept for the next start), so only the renderer is freed;
-    // the few planes and points of a scene go with the garbage.
+    try {
+      const gl = renderer.backend && renderer.backend.gl;
+      if (gl && gl.getExtension) {
+        const ext = gl.getExtension("WEBGL_lose_context");
+        if (ext) ext.loseContext();
+      }
+    } catch (e) { /* ignore if WebGPU or context already lost */ }
     renderer.dispose();
     renderer = null;
   }

@@ -45,7 +45,13 @@ function load(name) {
 function unlock() {
   const a = context();
   if (!a) return;
-  if (a.state === "suspended") a.resume().catch(() => {});
+  const done = () => {
+    if (a.state === "running") {
+      for (const ev of ["pointerdown", "keydown"]) document.removeEventListener(ev, unlock, { capture: true });
+    }
+  };
+  if (a.state === "suspended") a.resume().then(done).catch(() => {});
+  else done();
   if (level) NAMES.forEach(load);
 }
 for (const ev of ["pointerdown", "keydown"]) document.addEventListener(ev, unlock, { capture: true, passive: true });

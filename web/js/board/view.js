@@ -63,6 +63,8 @@ function renderDice() {
     : "";
   box.innerHTML = `<span class="label">${esc(d.label + summary)}</span><div class="faces">${faces}</div>`;
   requestAnimationFrame(() => placeTray(box, d.hero));
+  for (const id of diceTimers) { clearInterval(id); clearTimeout(id); }
+  diceTimers.length = 0;
   const sig = JSON.stringify(d);
   if (lastDiceSig !== undefined && sig !== lastDiceSig && d.red && !d.d20 && !d.fx) throwDice(d.red);
   if (lastDiceSig !== undefined && sig !== lastDiceSig && !d.fx && !reduceMotion()) {
@@ -74,12 +76,14 @@ function renderDice() {
           : red ? String(1 + Math.floor(Math.random()*6))
           : faceInner(FACES[Math.floor(Math.random()*6)]);
       }, 70);
-      setTimeout(() => { clearInterval(iv); die.innerHTML = fin; die.classList.remove("tumble"); die.classList.add("landed"); }, T(420 + i*90));
+      const to = setTimeout(() => { clearInterval(iv); die.innerHTML = fin; die.classList.remove("tumble"); die.classList.add("landed"); }, T(420 + i*90));
+      diceTimers.push(iv, to);
     });
   }
   lastDiceSig = sig;
 }
 let lastDiceSig;
+const diceTimers = [];
 // In 3D the tray floats beside the hero rail: level with the card of the hero who rolled (game/state.dice.hero;
 // Dave, 12 Dec 2026), so it is plain whose roll it is, and it stays there when the turn passes. A roll by no hero
 // (a monster resisting a spell) goes back to the top.
@@ -139,7 +143,7 @@ function renderBoard() {
   for (const [list, ghost] of [[furn,false],[hidF,true]]) for (const f of list) {
     const gg = el("g", { opacity: ghost ? .35 : 1 }, g);
     el("rect", { x:f.x*CS+4, y:f.y*CS+4, width:f.w*CS-8, height:f.h*CS-8, rx:4, fill: f.t==="chest" ? "#8b5a2b" : "#6e5a4b", stroke:"#2b211b", "stroke-width":2, "stroke-dasharray": ghost ? "5 4" : "" }, gg);
-    const lbl = FURN_LABEL[f.t];
+    const lbl = FURN_LABEL[f.t] || f.t || "Furniture";
     const tall = f.h > f.w, room = (tall ? f.h : f.w) * CS - 10;
     const fs = Math.max(7, Math.min(12, room / (lbl.length * 0.56)));
     const tx = (f.x+f.w/2)*CS, ty = (f.y+f.h/2)*CS;
@@ -396,11 +400,11 @@ function renderSide() {
   // pending defends
   const pend = S.pending || [];
   $("pending").innerHTML = pend.slice(0, 1).map(p => {
-    const m = S.monsters[p.mid]; const mn = m ? (m.name || MON_META[m.t][0]) : (p.mname || "A monster");
+    const m = (S.monsters || {})[p.mid]; const mn = m ? (m.name || MON_META[m.t][0]) : (p.mname || "A monster");
     const hm = { label: theFig(p.hero).replace(/^the /, "") }, ready = pendingReady(p.id), who = theFig(p.hero);
     const more = pend.length > 1 ? `<div class="t" style="opacity:.7;font-size:12px">${pend.length - 1} more attack${pend.length === 2 ? "" : "s"} to come</div>` : "";
     return ready ? `<div class="pending"><div class="t">${esc(mn)} attacks ${esc(who)}: ${p.hits} skull${p.hits===1?"":"s"}.</div>
-      <div class="pnote">${hm.label} rolls Defend on the battle panel. <a href="#" data-show="${esc(p.id)}">Show attack</a></div>${more}</div>`
+      <div class="pnote">${esc(hm.label)} rolls Defend on the battle panel. <a href="#" data-show="${esc(p.id)}">Show attack</a></div>${more}</div>`
       : `<div class="pending"><div class="t">${esc(mn)} is attacking ${esc(who)}…</div>${more}</div>`;
   }).join("");
   $("pending").querySelectorAll("[data-show]").forEach(a => a.addEventListener("click", ev => { ev.preventDefault(); showAttack(a.dataset.show); }));
@@ -429,7 +433,7 @@ function renderSide() {
     const x = document.createElement("button"); x.type = "button";
     x.innerHTML = actionIcon(label) + `<span>${esc(label)}</span>`; x.title = label;
     x.disabled = !!dis; if (cls) x.className = cls;
-    if (dis && !ui.busy && !/^Rolled /.test(label)) x.classList.add("na");   // not possible now (a roll stays: it shows the number)
+    if (dis && !ui.busy && !/^(Rolled |Moving )/.test(label)) x.classList.add("na");   // not possible now (a roll or active move indicator stays)
     if (key) markKey(x, key);
     x.addEventListener("click", fn); a.appendChild(x); return x;
   };
@@ -437,8 +441,9 @@ function renderSide() {
   if (end && !end.soon && !pend.length) btn("End the quest", endQuest, ui.busy, "wide primary");
   if (S.phase === "heroes" && !pend.length) {
     const t = S.turn, hh = S.heroes[S.active], to = TOPT() || {};
-    const near = (to.near || []).map(id => S.monsters[id]).filter(Boolean);
-    let sel = ui.selected && S.monsters[ui.selected];
+    const monsNow = shownMonsters();
+    const near = (to.near || []).map(id => monsNow[id]).filter(Boolean);
+    let sel = ui.selected && monsNow[ui.selected];
     if ((!sel || !near.includes(sel)) && near.length === 1) sel = near[0];
     const adj = sel && near.includes(sel);
     if (t.attackRoll) {
@@ -452,14 +457,14 @@ function renderSide() {
     if (ui.spellTarget && ui.spellTarget.caster !== S.active) ui.spellTarget = null;
     if (ui.spellTarget && ui.spellTarget.target) {
       const ok = ui.spellTarget.targetKind === "hero"
-        ? !!(S.heroes[ui.spellTarget.target] && S.heroes[ui.spellTarget.target].alive)
-        : !!(S.monsters || {})[ui.spellTarget.target];
+        ? !!(shownHero(ui.spellTarget.target) && shownHero(ui.spellTarget.target).alive)
+        : !!monsNow[ui.spellTarget.target];
       if (!ok) ui.spellTarget.target = null;
     }
     if (ui.spellTarget) {
       const st = ui.spellTarget;
       const isHeroTgt = st.targetKind === "hero";
-      const tm = st.target ? (isHeroTgt ? S.heroes[st.target] : (S.monsters || {})[st.target]) : null;
+      const tm = st.target ? (isHeroTgt ? shownHero(st.target) : monsNow[st.target]) : null;
       const card = document.createElement("div");
       card.className = "spell-card" + (tm ? " ready" : "");
       let tgtArt = "", headline = "", subline = "";
@@ -472,7 +477,7 @@ function renderSide() {
           tgtArt = `<div class="sc-tgt-pt"><img alt="" src="${esc(pSrc)}"></div>`;
         } else {
           const baseName = MON_META[tm.t][0];
-          const sameType = Object.values(S.monsters || {}).filter(x => !x.name && x.t === tm.t)
+          const sameType = Object.values(monsNow).filter(x => !x.name && x.t === tm.t)
             .sort((a, b) => String(a.id).localeCompare(String(b.id)));
           const dupIdx = !tm.name && sameType.length > 1 ? sameType.findIndex(x => x.id === tm.id) + 1 : 0;
           const phrase = tm.name ? (tm.titled ? `the ${tm.name}` : tm.name) : (dupIdx ? `${baseName} ${dupIdx}` : `the ${baseName}`);
@@ -528,7 +533,7 @@ function renderSide() {
     btn(t.moveLeft > 0 ? `Moving (${t.moveLeft} sq left)` : `Move (${mv} sq)`, startMove, t.moveLeft > 0 || !canAct || ui.busy, "brass", "roll");
     const canCancelMove = !t.moved && !!t.moveActionSpent && (t.moveLeft || 0) > 0;
     btn(canCancelMove ? "Cancel move" : "Take back move", undoMove, (!t.moved && !canCancelMove) || t.noUndo || ui.busy, "", "undo");
-    const target = (ui.selected && S.monsters[ui.selected]) || sel;
+    const target = (ui.selected && monsNow[ui.selected]) || sel;
     const opts = target ? attackLabels(hh, target, (to.attacks || {})[target.id] || []) : [];
     if (!opts.length) btn(adj ? `Attack ${sel.name || MON_META[sel.t][0]}` : "Attack", () => attack(sel.id), true, "primary");
     opts.forEach((o, i) => btn(o.label, () => send("attack", { hero: S.active, monster: target.id, weapon: o.weapon }),
@@ -571,8 +576,8 @@ function renderSide() {
     else if ((to.jumps || []).length && !hint) hint = "Blue squares: jump the trap (2 moves, a skull means you fall in).";
     if (hint) { /* a trap hint (above) wins */ }
     else if (to.again && near.length) hint = `${to.again.weapon}: you may attack ${to.again.vs === "orc" ? "an orc" : "a " + to.again.vs} once more.`;
-    else if (near.length > 1 && !adj && !t.actionDone) hint = "Several monsters are in reach (red rings). Click the one to attack.";
-    else if (ui.selected && S.monsters[ui.selected] && !opts.length) hint = "Move next to a monster to attack it.";
+    else if (near.length > 1 && !adj && (canAct || fa > 0)) hint = "Several monsters are in reach (red rings). Click the one to attack.";
+    else if (ui.selected && monsNow[ui.selected] && !opts.length) hint = "Move next to a monster to attack it.";
     else if (!target && Object.values(to.attacks || {}).some(l => l.some(o => o.how === "shoot" || o.how === "throw"))) hint = "Click a monster to shoot or throw at it.";
   }
   $("hint").textContent = hint;

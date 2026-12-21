@@ -13,7 +13,7 @@ function cardFace(name, deck, stamp) {
 }
 // ``extra``: markup under the card (a weapon's Give button and its picker, hero.js).
 function cardThumb(name, deck, stamp, cap, extra = "") {
-  return `<div class="cardcell"><button type="button" class="card${stamp ? " spent" : ""}" data-card="${esc(name)}" data-deck="${deck || ""}" data-stamp="${stamp || ""}" aria-label="${esc(name)}${stamp ? ` (${stamp.toLowerCase()})` : ""}: show full size">${cardFace(name, deck, stamp)}</button>${cap ? `<div class="cap">${esc(cap)}</div>` : ""}${extra}</div>`;
+  return `<div class="cardcell"><button type="button" class="card${stamp ? " spent" : ""}" data-card="${esc(name)}" data-deck="${esc(deck || "")}" data-stamp="${esc(stamp || "")}" aria-label="${esc(name)}${stamp ? ` (${esc(stamp.toLowerCase())})` : ""}: show full size">${cardFace(name, deck, stamp)}</button>${cap ? `<div class="cap">${esc(cap)}</div>` : ""}${extra}</div>`;
 }
 // One viewer for both zoom (instant) and reveal (card back first, then flips, auto-closes).
 let cvTimer = null, cvFlipTimer = null, cvSeq = 0;

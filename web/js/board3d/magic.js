@@ -329,10 +329,10 @@ function kindsOf(fig) {
   for (const [kind, look] of [["stone", "stone"], ["sleep", "sleep"], ["paralyzed", "cloud"], ["veilOfMist", "veil"], ["passThroughRock", "rockWalk"],
     ["rockSkin", "rockSkin"], ["fear", "fear"], ["restrained", "grasp"], ["commanded", "command"], ["dreadlights", "dreadlights"]])
     if (has(kind)) out.push(look);
-  if ((fig.effects || []).some(e => e.kind === "moveDice" && e.src === "Swift Wind")) out.push("swiftWind");      // a Potion of Speed has none
-  // A monster under Tempest has skipRound (so has one held by the Rod of Telekinesis: it misses its turn too).
-  if (has("missTurn") || (fig.skipRound != null && fig.skipRound === S.round)) out.push("tempest");
-  if ((fig.effects || []).some(e => e.kind === "attackDice" && e.breakNoLos)) out.push("courage");
+  if ((fig.effects || []).some(e => (e.kind === "moveMult" || e.kind === "moveDice") && e.src === "Swift Wind")) out.push("swiftWind");
+  // Staggered/Tempest monster or hero (v1.4 actionsPenalty or legacy missTurn/skipRound).
+  if (has("missTurn") || has("actionsPenalty") || (fig.actionsPenalty || 0) > 0 || (fig.skipRound != null && fig.skipRound === S.round)) out.push("tempest");
+  if (has("courage") || (fig.effects || []).some(e => e.kind === "attackDice" && e.breakNoLos)) out.push("courage");
   return out;
 }
 // board3d.js build calls startLooks, then dress for each figure (through figures.js), then endLooks.
@@ -397,7 +397,7 @@ function endLooks() {
     const g = figGroups.get(key);
     if (was.rockSkin !== undefined && g && !(looks.get(key) || {}).rockSkin) crackOff(g.position.x, g.position.z);
     // Swift Wind is used up by the roll; the hero trails it for as long as they walk on that roll.
-    if (was.swiftWind !== undefined && g && !(looks.get(key) || {}).swiftWind && S.turn && S.turn.moveRoll && "h:" + S.active === key)
+    if (was.swiftWind !== undefined && g && !(looks.get(key) || {}).swiftWind && S.turn && (S.turn.moveRoll || S.turn.moveLeft > 0) && "h:" + S.active === key)
       trails.set(key, g.position.clone());
     // The last step of the move ends Pass Through Rock, so it is the look before the step that counts.
     if (was.rockWalk !== undefined && throughWall(were.get(key), squares.get(key))) wallDust(were.get(key), squares.get(key));

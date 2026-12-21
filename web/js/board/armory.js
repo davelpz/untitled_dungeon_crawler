@@ -98,12 +98,12 @@ function renderArmory() {
     return itemThumb(c.name, `<div class="cap">${esc(c.cost)}g${stat ? " · " + esc(stat) : ""}</div>
       <div class="itemacts"><button type="button" class="mini" data-buy="${esc(c.name)}" ${why ? "disabled" : ""} title="${esc(why)}">${why ? esc(why) : "Buy"}</button></div>`);
   }).join("");
-  const filters = ARMORY_KINDS.map(([k, label]) => `<button type="button" class="chip school${k === armoryKind ? " on" : ""}" data-akind="${k}" aria-pressed="${k === armoryKind}">${label}</button>`).join("")
+  const filters = ARMORY_KINDS.map(([k, label]) => `<button type="button" class="chip school${k === armoryKind ? " on" : ""}" data-akind="${esc(k)}" aria-pressed="${k === armoryKind}">${esc(label)}</button>`).join("")
     + `<label class="abuy"><input type="checkbox" data-abuyable ${armoryBuyable ? "checked" : ""}> Only what ${esc(theHero(armoryHero))} can buy</label>`;
   const needSchools = hm.spellSchoolCount ?? (hm.spellSchools || []).length;
   const pickedSchools = ch.spellSchools || h.spellSchools || hm.spellSchools || [];
   const schoolPicker = needSchools > 0 ? `<div><div class="sec">Spell Schools (choose ${needSchools})</div>
-    <div class="chips">${ELEMENTAL_SCHOOLS.map(sc => `<button type="button" class="chip school${pickedSchools.includes(sc) ? " on" : ""}" data-aschool="${sc}" aria-pressed="${pickedSchools.includes(sc)}">${sc}</button>`).join("")}</div></div>` : "";
+    <div class="chips">${ELEMENTAL_SCHOOLS.map(sc => `<button type="button" class="chip school${pickedSchools.includes(sc) ? " on" : ""}" data-aschool="${esc(sc)}" aria-pressed="${pickedSchools.includes(sc)}">${esc(sc)}</button>`).join("")}</div></div>` : "";
   const hp = hpOf(h), maxHp = maxHpOf(h);
   const stats = [
     ["HP", `${maxHp || hp}`], ["Move", h.movement ?? h.move ?? 0], ["Acc", `+${h.accuracy ?? 0}`],

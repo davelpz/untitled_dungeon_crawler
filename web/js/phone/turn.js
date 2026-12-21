@@ -151,7 +151,7 @@ function turnScreen(hid, mine, notice, busy, faces, rolling) {
       <div class="banner mine brass">${medal(heroArt(hid), 84, { ring: "#fff3c9", cls: "pop" })}
         <div><div class="bt">Your turn</div><div class="bs">${esc(bannerLine(t))}</div></div>
         <button type="button" class="iconbtn" data-act="menu" aria-label="Menu">${icon("menu", 22)}</button></div>
-      ${notice ? `<div class="notice">${notice}</div>` : ""}
+      ${notice ? `<div class="notice">${esc(notice)}</div>` : ""}
       <div class="vitals"><span class="row">${hearts(hpOf(h), maxHpOf(h), 15)} <b>${hpOf(h)}/${maxHpOf(h)}</b></span>
         <span>${icon("shield", 15, "#e8dbbd")} ${h.evasion ?? 10} / ${typeof h.armor === "number" ? h.armor : 0}</span>
         <span class="gold">${icon("coin", 17, "#f0cf78")}${h.gold || 0}</span></div>
