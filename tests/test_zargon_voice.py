@@ -339,3 +339,16 @@ def test_his_notebook_never_goes_to_a_browser(tmp_path, monkeypatch):
             assert "SECRET" not in json.dumps(ws.receive_json())
             ws.send_json({"op": "get", "id": 2, "path": MEMORY})
             assert "SECRET" not in json.dumps(ws.receive_json())
+
+
+def test_zargon_voice_answer_clears_turn_after_consuming():
+    async def run():
+        store, auto = await table(Fake(said(line="Fear me.")))
+        voice = auto.voice
+        voice.prepare()
+        assert voice._turn is not None
+        ans = await voice.answer()
+        assert ans is not None and ans.line == "Fear me."
+        assert voice._turn is None
+        await auto.stop()
+    asyncio.run(run())

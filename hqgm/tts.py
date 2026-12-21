@@ -25,7 +25,9 @@ import importlib.util
 import io
 import json
 import logging
+import os
 import re
+import tempfile
 import threading
 import wave
 from pathlib import Path
@@ -243,15 +245,23 @@ class Speaker:
         return data
 
     def _store(self, path: Path, data: bytes) -> None:
-        """Write a clip (a temp file, then rename, so a half-written clip is never served). The cache is a
+        """Write a clip through a unique temp file and atomic replace, so concurrent threads requesting the same
+        clip never clobber each other's temp file and a half-written clip is never served. The cache is a
         convenience: a write failure is logged, and the clip is still returned."""
+        tmp_path: str | None = None
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
-            tmp = path.with_suffix(".tmp")
-            tmp.write_bytes(data)
-            tmp.replace(path)
+            with tempfile.NamedTemporaryFile(dir=path.parent, prefix=f".{path.stem}-", suffix=".tmp", delete=False) as f:
+                tmp_path = f.name
+                f.write(data)
+            os.replace(tmp_path, path)
+            tmp_path = None
         except OSError:
             log.exception("could not cache %s", path.name)
+        finally:
+            if tmp_path is not None:
+                with contextlib.suppress(OSError):
+                    os.unlink(tmp_path)
 
     def prune(self, limit: int = CACHE_LIMIT) -> int:
         """Delete the oldest clips until the cache is under ``limit`` bytes. Returns how many went. Run at

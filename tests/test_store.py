@@ -152,3 +152,64 @@ def test_a_transaction_from_before_a_switch_is_refused(tmp_path):
         assert a.get("game/state").data == {"rev": 9}
         await a.transaction([Write("game/state", {"rev": 10})], generation=a.generation)   # the current one is fine
     run(go())
+
+
+# ----- slot switch order & non-blocking save (issue #14) -----
+
+def test_switch_updates_info_and_runs_on_load_before_notifying_listeners(tmp_path):
+    async def go():
+        a = DocStore(tmp_path / "a.json")
+        a.info = {"slot": "a", "name": "Old"}
+        await a.set("game/state", {"schemaVersion": 1, "rev": 1})
+        b = DocStore(tmp_path / "b.json")
+        await b.set("game/state", {"schemaVersion": 0, "rev": 2})
+
+        heard: list[tuple[str, dict | None, dict]] = []
+
+        async def listener(path, doc):
+            heard.append((path, dict(doc.data) if doc else None, dict(a.info)))
+
+        a.add_listener(listener)
+
+        async def migrate():
+            cur = a.get("game/state")
+            assert cur is not None and a.info == {"slot": "b", "name": "New"}
+            await a.set("game/state", {**cur.data, "schemaVersion": 1, "migrated": True})
+
+        loaded = await a.switch(tmp_path / "b.json", info={"slot": "b", "name": "New"}, on_load=migrate)
+        assert loaded is True
+        # Listeners receive gone for old slot, then ONLY the migrated doc with new store.info.
+        assert heard == [
+            ("game/state", None, {"slot": "b", "name": "New"}),
+            ("game/state", {"schemaVersion": 1, "rev": 2, "migrated": True}, {"slot": "b", "name": "New"}),
+        ]
+    run(go())
+
+
+def test_save_retries_do_not_block_the_event_loop(tmp_path, monkeypatch):
+    import asyncio
+    import time
+
+    import hqgm.store as st_mod
+
+    ticks = 0
+    real_write = st_mod.write_json_atomic
+
+    def slow_atomic(path, payload):
+        time.sleep(0.08)
+        real_write(path, payload)
+
+    monkeypatch.setattr(st_mod, "write_json_atomic", slow_atomic)
+
+    async def ticker():
+        nonlocal ticks
+        for _ in range(5):
+            await asyncio.sleep(0.01)
+            ticks += 1
+
+    async def go():
+        store = DocStore(tmp_path / "nb.json")
+        await asyncio.gather(store.set("game/state", {"rev": 1}), ticker())
+        assert ticks >= 3
+
+    run(go())

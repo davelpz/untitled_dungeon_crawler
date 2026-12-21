@@ -120,3 +120,19 @@ def test_routes_without_an_engine(tmp_path):
         assert st["ok"] is False and st["why"]
         r = c.get("/api/tts", params={"role": "callout", "text": "Blocked!"})
         assert r.status_code == 503 and r.json()["error"] == "voice-unavailable"
+
+
+def test_concurrent_cache_writes_do_not_clobber_tmp_files(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    sp = speaker(tmp_path, FakeEngine())
+    target = tmp_path / "cache" / "shared.wav"
+    payload = b"RIFF" + b"\x00" * 1024
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        futs = [pool.submit(sp._store, target, payload) for _ in range(16)]
+        for f in futs:
+            f.result()
+
+    assert target.read_bytes() == payload
+    assert list((tmp_path / "cache").glob("*.tmp")) == []

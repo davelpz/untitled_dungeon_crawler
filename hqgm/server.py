@@ -48,6 +48,7 @@ import asyncio
 import contextlib
 import json
 import logging
+from collections import deque
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any, cast
@@ -231,7 +232,7 @@ class Client:
     def __init__(self, ws: WebSocket) -> None:
         self.ws = ws
         self.paths: set[str] = set()
-        self._out: list[tuple[str | None, str]] = []   # (path of a pushed document, or None for a reply; frame)
+        self._out: deque[tuple[str | None, str]] = deque()   # (path of a pushed document, or None for a reply; frame)
         self._wake = asyncio.Event()
 
     def push(self, path: str, doc: Doc | None) -> None:
@@ -239,7 +240,7 @@ class Client:
         frame = json.dumps(wire(path, doc), ensure_ascii=False)
         if doc is not None:
             # A gone frame is queued under None, so it is never the one replaced.
-            self._out = [(p, f) for p, f in self._out if p != path]     # superseded: only the newest copy goes
+            self._out = deque((p, f) for p, f in self._out if p != path)     # superseded: only the newest copy goes
         self._out.append((path if doc is not None else None, frame))
         self._wake.set()
 
@@ -255,7 +256,7 @@ class Client:
             await self._wake.wait()
             self._wake.clear()
             while self._out:
-                _, frame = self._out.pop(0)
+                _, frame = self._out.popleft()
                 await asyncio.wait_for(self.ws.send_text(frame), timeout=SEND_TIMEOUT)
 
 
@@ -348,13 +349,19 @@ def create_app(save_file: Path | None = None, speaker: tts.Speaker | None = None
         assert slots is not None
         entry = slots.find(slug) or {"name": slug}
         migrations.check_save(slots.save_file(slug))       # before anything opens it: nothing is written to it
-        loaded = await store.switch(slots.save_file(slug))
-        store.info = {"slot": slug, "name": entry["name"]}
-        if not loaded:
-            await seed(store, campaign)
-        else:
+
+        async def _migrate() -> None:
             for line in await migrations.migrate_store(store, round_backups.write):
                 log.info("migrated %s", line)
+
+        loaded = await store.switch(
+            slots.save_file(slug),
+            info={"slot": slug, "name": entry["name"]},
+            on_load=_migrate,
+        )
+        if not loaded:
+            round_backups.follow()
+            await seed(store, campaign)
         slots.played(slug)
         log.info("campaign %r open (%s)", entry["name"], store.save_path)
 

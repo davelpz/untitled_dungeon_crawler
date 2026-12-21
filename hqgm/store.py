@@ -183,6 +183,7 @@ class DocStore:
         self._docs: dict[str, Doc] = {}
         self._lock = asyncio.Lock()
         self._listeners: list[Listener] = []
+        self._muted = False
         self._save_path = save_path
         # Goes up by one each time another save is opened (switch): see SaveSwitched.
         self.generation = 0
@@ -210,28 +211,42 @@ class DocStore:
     def save_path(self) -> Path | None:
         return self._save_path
 
-    async def switch(self, save_path: Path) -> bool:
+    async def switch(
+        self,
+        save_path: Path,
+        *,
+        info: dict[str, Any] | None = None,
+        on_load: Callable[[], Awaitable[None]] | None = None,
+    ) -> bool:
         """Save the open file, then open ``save_path`` instead (another campaign's slot). Returns True when it
         had a save to load (False: a new slot, empty until someone seeds it).
 
-        Under the lock, so no write lands half in one save and half in the other. Listeners are then told that
-        every document of the old save is gone (None), and then about every document of the new one. A board
-        keeps the newest version it has seen and ignores older ones; the "gone" lets it start over, because the
-        other save's game/state may well have a lower version.
+        Under the lock, so no write lands half in one save and half in the other. If ``info`` is given, it is
+        applied before any hook or listener runs. If ``on_load`` is given and a save was loaded, it runs with
+        store notifications muted (e.g. for schema migrations) so listeners never see unmigrated state.
+        Listeners are then told that every document of the old save is gone (None), and then about every
+        document of the new one.
 
         All or nothing (issue #114): the new file is read before anything changes. One that cannot be read raises
         :class:`SaveUnreadable` with the store still on the save it had, no listener told anything, and the bad
-        file untouched. (Before, the store pointed at the bad file with no documents, and the next write saved
-        that emptiness over it.)"""
+        file untouched."""
         docs = read_save(save_path)
         async with self._lock:
-            self._save()
+            await self._save()
             before = sorted(self._docs)
             self._save_path = save_path
             self._docs = docs or {}
+            if info is not None:
+                self.info = info
             self.generation += 1
             loaded = docs is not None
-            after = sorted(self._docs)
+        if loaded and on_load is not None:
+            self._muted = True
+            try:
+                await on_load()
+            finally:
+                self._muted = False
+        after = sorted(self._docs)
         for p in before:
             await self._notify(p, gone=True)
         for p in after:
@@ -248,16 +263,15 @@ class DocStore:
             "docs": {p: {"data": d.data, "version": d.version, "updatedAt": d.updated_at} for p, d in self._docs.items()},
         }
 
-    def _save(self) -> None:
-        """Write the store to the save file. A save that still fails after the retries is logged, not raised:
-        the write has already happened in memory, which is the game's real state, so the action must still
-        succeed and every board must still hear about it (before 2 Dec 2026 the error failed the action after
-        the change was made, so a hero's move stopped halfway and the boards never got the update). The next
-        write saves everything again."""
+    async def _save(self) -> None:
+        """Write the store to the save file without blocking the asyncio event loop on retry sleeps. A save that
+        still fails after the retries is logged, not raised: the write has already happened in memory, which is
+        the game's real state, so the action must still succeed and every board must still hear about it. The
+        next write saves everything again."""
         if not self._save_path:
             return
         try:
-            write_json_atomic(self._save_path, self.snapshot())
+            await asyncio.to_thread(write_json_atomic, self._save_path, self.snapshot())
         except OSError as e:
             log.warning("Could not save %s (will try again on the next change): %s", self._save_path, e)
 
@@ -269,6 +283,8 @@ class DocStore:
     async def _notify(self, path: str, gone: bool = False) -> None:
         """Tell every listener about ``path``: its document now, or None when it was deleted (or, ``gone``, when
         the save it was in was closed by :meth:`switch`)."""
+        if self._muted:
+            return
         doc = None if gone else self._docs.get(path)
         for fn in list(self._listeners):
             try:
@@ -329,7 +345,7 @@ class DocStore:
                     data = _strip_deletes(copy.deepcopy(dict(w.data)))
                 staged[w.path] = Doc(data, version)
             self._docs.update(staged)
-            self._save()
+            await self._save()
         for path in staged:
             await self._notify(path)
         return staged
@@ -345,5 +361,5 @@ class DocStore:
     async def delete(self, path: str) -> None:
         async with self._lock:
             self._docs.pop(path, None)
-            self._save()
+            await self._save()
         await self._notify(path)

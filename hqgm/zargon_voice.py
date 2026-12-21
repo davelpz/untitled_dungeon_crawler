@@ -98,13 +98,18 @@ class ZargonVoice:
         still said aloud when it comes."""
         if self._turn is None:
             return None
-        moment, since, task = self._turn
-        await asyncio.wait({task}, timeout=max(0.0, self.limit - (time.monotonic() - since)))
-        if task.done():
-            return None if task.cancelled() else task.result()
-        log.info("no words in %.0f s: the monsters move without them", self.limit)
-        self._start(self._say_when_ready(moment, task))
-        return None
+        turn = self._turn
+        moment, since, task = turn
+        try:
+            await asyncio.wait({task}, timeout=max(0.0, self.limit - (time.monotonic() - since)))
+            if task.done():
+                return None if task.cancelled() else task.result()
+            log.info("no words in %.0f s: the monsters move without them", self.limit)
+            self._start(self._say_when_ready(moment, task))
+            return None
+        finally:
+            if self._turn is turn:
+                self._turn = None
 
     def grudge(self) -> str | None:
         """The hero he wanted hurt most last time, for a turn his answer missed."""
