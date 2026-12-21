@@ -36,6 +36,11 @@ def after_change(state: GameState, quest: Quest, fx: dict[str, Any]) -> list[dic
     traps.drop_behind(state, quest, fx)
     played = events.check(state, quest, fx, fx_rev(fx), int(fx["ts"]))
     turns.reset_out_of_combat(state, quest)
+    if state.get("phase") == "heroes":
+        active = state.get("active")
+        h = (state.get("heroes") or {}).get(active or "")
+        if active and h and not h.get("alive", True) and not turns.has_death_save(state):
+            turns.end_turn(state)
     turns.settle(state)
     ending.check(state, quest)
     return played

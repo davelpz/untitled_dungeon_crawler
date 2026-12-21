@@ -730,7 +730,7 @@ def _dread_effect(kind: str, break_at_once: bool = False) -> DreadHandler:
 
 
 dread_spell("Fear")(_dread_effect("fear"))
-dread_spell("Tempest")(_dread_effect("missTurn"))
+dread_spell("Tempest")(_dread_effect("actionsPenalty"))
 dread_spell("Sleep")(_dread_effect("sleep", break_at_once=True))
 dread_spell("Command")(_dread_effect("commanded", break_at_once=True))
 dread_spell("Dreadlights")(_dread_effect("dreadlights", break_at_once=True))
@@ -861,15 +861,17 @@ def _firestorm(c: DreadCast) -> None:
     hit = []
     for hid, t in state["heroes"].items():
         if t.get("alive") and reg(t["x"], t["y"]) == room:
-            roll, saves = _reds_5_6(2)
-            why = f"Firestorm (rolls {', '.join(map(str, roll))})"
-            hit.append({"hero": hid, "resist": roll, "damage": fx_.damage_hero(state, hid, max(0, 3 - saves), why)})
+            d6 = dice.roll_d6(3)
+            raw = sum(d6)
+            why = f"Firestorm (rolled {dice.format_roll(d6)}, ignores Armor = {raw} dmg)"
+            hit.append({"hero": hid, "d6": d6, "damage": fx_.damage_hero(state, hid, raw, why)})
     for mid, o in list((state.get("monsters") or {}).items()):
         if mid != c.caster and reg(o["x"], o["y"]) == room:
-            roll, saves = _reds_5_6(2)
-            why = f"Firestorm (rolls {', '.join(map(str, roll))})"
-            dmg = fx_.damage_monster(state, mid, max(0, 3 - saves), why, spell=c.spell)
-            hit.append({"monster": mid, "resist": roll, "damage": dmg})
+            d6 = dice.roll_d6(3)
+            raw = sum(d6)
+            why = f"Firestorm (rolled {dice.format_roll(d6)}, ignores Armor = {raw} dmg)"
+            dmg = fx_.damage_monster(state, mid, raw, why, spell=c.spell)
+            hit.append({"monster": mid, "d6": d6, "damage": dmg})
     c.result["victims"] = hit
 
 
@@ -956,9 +958,15 @@ def _lightning_bolt(c: DreadCast) -> None:
         path.append([x, y])
         for hid, t in state["heroes"].items():
             if t.get("alive") and (t["x"], t["y"]) == (x, y):
-                struck.append({"hero": hid, "damage": fx_.damage_hero(state, hid, 2, "Lightning Bolt")})
+                d6 = dice.roll_d6(2)
+                raw = sum(d6)
+                why = f"Lightning Bolt (rolled {dice.format_roll(d6)}, ignores Armor = {raw} dmg)"
+                struck.append({"hero": hid, "d6": d6, "damage": fx_.damage_hero(state, hid, raw, why)})
         for mid, o in list((state.get("monsters") or {}).items()):
             if (o["x"], o["y"]) == (x, y):
-                struck.append({"monster": mid, "damage": fx_.damage_monster(state, mid, 2, "Lightning Bolt", spell=c.spell)})
+                d6 = dice.roll_d6(2)
+                raw = sum(d6)
+                why = f"Lightning Bolt (rolled {dice.format_roll(d6)}, ignores Armor = {raw} dmg)"
+                struck.append({"monster": mid, "d6": d6, "damage": fx_.damage_monster(state, mid, raw, why, spell=c.spell)})
     c.result.update(path=path, victims=struck)
     c.caption += f" to the {c.direction}"

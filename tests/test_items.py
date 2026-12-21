@@ -87,3 +87,66 @@ def test_giving_backpack_and_equipped_gear():
     assert "Shortsword" in s["items"]["dwarf"]
     with pytest.raises(Illegal, match="does not carry"):
         give_item(s, "barbarian", "dwarf", "Shortsword")
+
+
+def test_rod_of_telekinesis_checks_los_and_restores_between_quests():
+    """Issue #5: Rod of Telekinesis requires LoS and returns to the hero's Backpack at end_quest (once per quest)."""
+    from hqgm.rules import campaign as camp
+    from hqgm.rules.reveal import add_monster
+
+    s = turn_of("wizard")
+    s["items"] = {"wizard": ["Rod of Telekinesis"]}
+    add_monster(s, {"id": "or1", "t": "orc", "x": 10, "y": 2})  # out of LoS in another room
+    with pytest.raises(Illegal, match="cannot see"):
+        use_item(s, QUEST, "wizard", "Rod of Telekinesis", "or1", 1, 0)
+    s["monsters"]["or1"].update(x=3, y=15)  # inside room O in LoS
+    use_item(s, QUEST, "wizard", "Rod of Telekinesis", "or1", 1, 0)
+    assert s["monsters"]["or1"]["actionsPenalty"] == 1
+    assert "Rod of Telekinesis" in s["itemsUsed"]["wizard"]
+    c = camp.new_campaign()
+    camp.end_quest(c, s, QUEST, "won")
+    assert "Rod of Telekinesis" in c["heroes"]["wizard"]["backpack"]
+
+
+def test_phantom_blade_ignores_armor_once_per_quest(rig):
+    """Issue #5: Phantom Blade ignores target Armor on its first hit against an armored monster each quest."""
+    from hqgm.rules import combat
+    from hqgm.rules.reveal import add_monster
+
+    s = turn_of("barbarian")
+    s["heroes"]["barbarian"]["slots"]["mainHand"] = "Phantom Blade"
+    add_monster(s, {"id": "ga1", "t": "gargoyle", "x": 2, "y": 14})  # Armor 3
+    s["heroes"]["barbarian"].update(x=1, y=14)
+    # First hit ignores Armor 3: d20=15, Power=3d6 (2 base + 1 Phantom Blade) -> 3+3+3=9 full damage
+    rig(reds=(15, 3, 3, 3, 15, 3, 3, 3))
+    r1 = combat.attack(s, "barbarian", "ga1", FX, quest=QUEST)
+    assert r1["ignoresArmor"] is True and r1["damage"] == 9
+    # Second hit in same quest does NOT ignore Armor 3: 9 - 3 = 6 damage
+    s["monsters"]["ga1"]["hp"] = 14
+    r2 = combat.attack(s, "barbarian", "ga1", FX, quest=QUEST)
+    assert r2["ignoresArmor"] is False and r2["damage"] == 6
+
+
+def test_armory_set_talisman_mode_persists_to_campaign():
+    """Issue #3: toggling Arcane Talisman mode in the armory updates campaign so it survives the next action."""
+    import asyncio
+
+    from hqgm import actions
+    from hqgm.rules import campaign as camp
+    from hqgm.store import DocStore
+
+    async def run():
+        store = DocStore()
+        c = camp.new_campaign()
+        c["heroes"]["wizard"]["slots"]["accessory"] = "Arcane Talisman"
+        s = turn_of("wizard")
+        s["phase"] = "armory"
+        camp.apply_to_state(s, QUEST, c)
+        await store.set("campaign", c)
+        await store.set("game/state", s)
+        await store.set("zargon/quest1", QUEST)
+        await actions.act(store, "set_talisman_mode", {"hero": "wizard", "mode": "power"})
+        assert store.get("campaign").data["heroes"]["wizard"]["talismanMode"] == "power"
+        assert store.get("game/state").data["heroes"]["wizard"]["talismanMode"] == "power"
+
+    asyncio.run(run())

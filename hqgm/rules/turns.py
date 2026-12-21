@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+from .. import cards
 from . import Illegal, effects, equipment
 from .figures import The, can_see, label, the
 from .reveal import log
@@ -57,6 +58,10 @@ def clear_move_undo(state: GameState) -> None:
     turn = state.get("turn")
     if not turn:
         return
+    hid = turn.get("hero")
+    if hid and hid in (state.get("heroes") or {}) and (turn.get("moved") or (turn.get("moveLeft") or 0) > 0):
+        for kind in effects.MOVE_ONLY:
+            effects.remove(state["heroes"][hid], kind)
     turn["moved"] = False
     turn["moveLeft"] = 0
     turn["moveRoll"] = None
@@ -164,19 +169,34 @@ def start_round(state: GameState) -> None:
 
 
 def _turn_begins(state: GameState, hero: str) -> None:
-    """Start-of-turn hooks: tick cooldowns, expire until-next-turn buffs/debuffs, resync stats, and check
-    disabling status effects."""
+    """Start-of-turn hooks: tick cooldowns, expire until-next-turn buffs/debuffs, apply Dread Tempest
+    action penalties, resync stats, and check disabling status effects."""
     tick_cooldowns(state, hero)
     why = effects.hero_turn_starts(state, hero)
     equipment.sync_stats(hero, state["heroes"][hero])
     if why:
         log(state, f"{The(hero, state)} {why}.")
         end_turn(state)
+        return
+    penalties = effects.remove(state["heroes"][hero], "actionsPenalty")
+    if penalties:
+        lost = sum(int(e.get("n") or 1) for e in penalties)
+        left = max(0, actions_left(state) - lost)
+        state["turn"]["actionsLeft"] = left
+        state["turn"]["actionDone"] = left <= 0
+        src = penalties[0].get("src") or "Tempest"
+        log(state, f"{The(hero, state)} is staggered by {src} and starts with {left} Action{'s' if left != 1 else ''}.")
+        if left <= 0:
+            end_turn(state)
 
 
 def end_turn(state: GameState) -> None:
     order = alive_order(state)
     active = state.get("active")
+    turn = state.get("turn") or {}
+    if active and active in (state.get("heroes") or {}) and (turn.get("moved") or (turn.get("moveLeft") or 0) > 0):
+        for kind in effects.MOVE_ONLY:
+            effects.remove(state["heroes"][active], kind)
     i = order.index(active) if active in order else -1
     if i < 0 and active in (state.get("order") or []):
         full = state["order"]
@@ -209,9 +229,23 @@ def awake(state: GameState) -> list[str]:
     return [mid for mid, m in (state.get("monsters") or {}).items() if m.get("statue") != "asleep"]
 
 
+def has_death_save(state: GameState) -> bool:
+    """True while any hero at 0 HP (``state.dying``) can still drink an at-death potion (Potion of Healing)."""
+    heroes = state.get("heroes") or {}
+    items = state.get("items") or {}
+    for hid in effects.dying(state):
+        h = heroes.get(hid)
+        if not h or equipment.taken(h):
+            continue
+        if any(cards.flag(it, "atDeath") for it in items.get(hid, [])):
+            return True
+    return False
+
+
 def settle(state: GameState) -> bool:
-    """Start the next round when the GM is done and no defense is pending. Returns True if it did."""
-    if state.get("phase") == "zargon" and state.get("zargonDone") and not state.get("pending"):
+    """Start the next round when the GM is done and no defense or death save is pending. Returns True if it did."""
+    if (state.get("phase") == "zargon" and state.get("zargonDone")
+            and not state.get("pending") and not has_death_save(state)):
         state["dice"] = None
         start_round(state)
         return True

@@ -192,6 +192,9 @@ def _quest_treasure(s: _Search, letter: str, note: Note) -> None:
     the note's own effects (``do``)."""
     state, h = s.state, s.hero
     _spring_chest_trap(s, letter, note)
+    if not h.get("alive", True):
+        s.result.update(questNote=letter, gold=0, items=[])
+        return
     gold = int(note.get("gold") or 0)
     h["gold"] = (h.get("gold") or 0) + gold
     for item in note.get("items") or []:

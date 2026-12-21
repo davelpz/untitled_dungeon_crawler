@@ -39,7 +39,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from . import Illegal
+from .. import cards
+from . import Illegal, turns
 from .figures import The, on_stairs, the
 from .reveal import log
 from .schema import GameState, Quest, WinCondition
@@ -77,10 +78,15 @@ def _met(state: GameState, quest: Quest, cond: WinCondition) -> bool:
     if killed and not all(m in dead for m in killed):
         return False
     if cond.get("carried"):
+        want_item = cards.norm(cond["carried"])
         holders = survivors(state)
-        # A weapon found goes among the hero's weapons, not their items (Quest 13's Spirit Blade).
-        if not any(cond["carried"] in (state.get("items") or {}).get(h, []) + (heroes[h].get("weapons") or [])
-                   for h in holders):
+        # Check Backpack (items), v1.4 active equipment slots, and legacy weapons list.
+        def _has_carried(h: str) -> bool:
+            bag = (state.get("items") or {}).get(h, [])
+            slots = [str(v) for v in (heroes[h].get("slots") or {}).values() if v]
+            legacy_w = heroes[h].get("weapons") or []
+            return any(cards.norm(it) == want_item for it in [*bag, *slots, *legacy_w])
+        if not any(_has_carried(h) for h in holders):
             return False
     if cond.get("carrying"):
         want = cond["carrying"]
@@ -103,6 +109,8 @@ def _met(state: GameState, quest: Quest, cond: WinCondition) -> bool:
 def outcome(state: GameState, quest: Quest) -> dict[str, str] | None:
     """{"outcome", "why"} if the quest can be ended now, else None."""
     if not survivors(state):
+        if turns.has_death_save(state):
+            return None
         return {"outcome": "failed", "why": "every hero has fallen"}
     win = quest.get("win")
     if win is None:

@@ -236,7 +236,17 @@ def attack(
 
     evasion = _int(m.get("evasion"), 10)
     armor = _int(m.get("armor"), 0)
-    res = resolve_strike(acc, pwr, evasion, armor, ignores_armor=ignores_armor)
+    w_card = _weapon_card(used)
+    used_items = (state.get("itemsUsed") or {}).get(hid, [])
+    phantom_pierce = (
+        not ignores_armor
+        and bool(w_card.get("ignoresArmorOnce"))
+        and armor > 0
+        and cards.norm(used) not in {cards.norm(i) for i in used_items}
+    )
+    res = resolve_strike(acc, pwr, evasion, armor, ignores_armor=ignores_armor or phantom_pierce)
+    if phantom_pierce and res["hit"]:
+        state.setdefault("itemsUsed", {}).setdefault(hid, []).append(used)
 
     # Mark thrown weapon as awaiting out-of-combat recovery:
     if ranged and _weapon_card(used).get("thrown"):

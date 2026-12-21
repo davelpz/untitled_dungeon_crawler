@@ -403,6 +403,10 @@ def _bring_home(campaign: Campaign, state: GameState, quest: Quest, hid: str) ->
     ch["gold"] = int(sh.get("gold") or 0)
     own = equipment.kit(state, hid)
     bag = list(own["backpack"])
+    # Restore once-per-quest relics (e.g. Rod of Telekinesis) from itemsUsed so they carry into the next quest.
+    for used_item in (state.get("itemsUsed") or {}).get(hid, []):
+        if cards.flag(used_item, "oncePerQuest"):
+            bag.append(used_item)
     if sh.get("carrying") in bag:
         bag.remove(sh["carrying"])
     tokens = {n for n, spec in (quest.get("questItems") or {}).items() if "do" not in spec}

@@ -161,6 +161,19 @@ def test_the_quest_checker_knows_win_and_escape():
     assert len(errors) == 7, errors
 
 
+def test_carried_win_condition_recognizes_equipped_artifacts_in_active_slots():
+    """Issue #2: Quest 5 (Talisman of Lore) and Quest 13 (Spirit Blade) win when the artifact is equipped."""
+    q5 = quest(5)
+    s5 = new_game(q5)
+    s5["heroes"]["wizard"]["slots"]["accessory"] = "Talisman of Lore"
+    assert (ending.outcome(s5, q5) or {}).get("outcome") == "won"
+
+    q13 = quest(13)
+    s13 = new_game(q13)
+    s13["heroes"]["barbarian"]["slots"]["mainHand"] = "Spirit Blade"
+    assert (ending.outcome(s13, q13) or {}).get("outcome") == "won"
+
+
 def test_when_the_first_hero_falls_on_their_own_turn_play_passes_to_the_next():
     """Found with #38: the Barbarian (first in turn order) falling on his own turn passed play straight to Zargon,
     skipping the Dwarf, Elf and Wizard."""

@@ -226,6 +226,8 @@ def _rod_of_telekinesis(c: ItemUse) -> None:
     m = (state.get("monsters") or {}).get(c.target or "")
     if not m:
         raise Illegal("The Rod of Telekinesis needs a monster on the board as the target.")
+    if not can_see(state, c.quest, (c.h["x"], c.h["y"]), (m["x"], m["y"])):
+        raise Illegal(f"{The(c.hero, state)} cannot see {the_monster(m)}.")
     m["actionsPenalty"] = int(m.get("actionsPenalty") or 0) + 1
     turns.spend_action(state)
     log(state, f"{The_monster(m)} is staggered by magical force and loses 1 Action on its next turn.", True)

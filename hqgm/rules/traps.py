@@ -60,7 +60,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, cast
 
-from .. import dice
+from .. import cards, dice
 from ..board import cell_key
 from ..roster import has_ability
 from . import Illegal, equipment, turns
@@ -271,6 +271,8 @@ def spring(state: GameState, hid: str, key: str, kind: str, how: str,
     if kind != "spear" or hit:
         turn["moveLeft"] = 0
         turn["freeSteps"] = 0
+        for mk in fx_.MOVE_ONLY:
+            fx_.remove(h, mk)
         out["moveEnded"] = True
     if not h.get("alive") and state.get("phase") == "heroes" and state.get("active") == hid:
         end_turn(state)
@@ -321,7 +323,8 @@ def loose_ceiling(state: GameState, hid: str, fx: dict[str, Any] | None = None) 
     h = state["heroes"][hid]
     turn = state.get("turn") or {}
     turn["noUndo"] = True
-    helmet = bool({"Helmet", "Plate Mail", "Chainmail", "Borin's Armor"} & set(equipment.armor_pieces(h)))
+    protected = {cards.norm(n) for n in ("Helmet", "Plate Mail", "Chainmail", "Borin's Armor", "Heavy Armor")}
+    helmet = bool(protected & {cards.norm(a) for a in equipment.armor_pieces(h)})
     roll = dice.roll_red(1)
     # Now the heroes know this square: the board marks it (dust and stones on the floor, not the falling-block
     # tile, which the book says is never placed in this quest), so they can steer round it (Dave, 12 Dec 2026).

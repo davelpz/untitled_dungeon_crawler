@@ -103,3 +103,27 @@ def test_spell_fx_events_are_emitted(rig):
     assert s["fx"]["ev"][0]["type"] == "spell"
     cast_hero_spell(s, QUEST, "wizard", "Tempest", "or9", FX)
     assert s["fx"]["ev"][0]["fx"] == "tempest"
+
+
+def test_pass_through_rock_and_veil_of_mist_expire_without_last_step():
+    """Issue #6: MOVE_ONLY effects expire when committing a move via non-Move action or ending turn after stepping,
+    but stay on an ally until that ally actually moves."""
+    from hqgm.actions import apply_action
+
+    s = turn_of("elf")
+    # Cast Pass Through Rock on self, start move, take 1 step without last=True, then end turn -> must clear!
+    cast_hero_spell(s, QUEST, "elf", "Pass Through Rock", "elf", FX)
+    assert effects.has(s["heroes"]["elf"], "passThroughRock")
+    apply_action(s, QUEST, "start_move", {}, FX)
+    ex, ey = s["heroes"]["elf"]["x"], s["heroes"]["elf"]["y"]
+    apply_action(s, QUEST, "step", {"to": [ex + 1, ey]}, FX)  # no last=True
+    assert effects.has(s["heroes"]["elf"], "passThroughRock")
+    apply_action(s, QUEST, "end_turn", {}, FX)
+    assert not effects.has(s["heroes"]["elf"], "passThroughRock")
+
+    # Cast Veil of Mist on Barbarian during Wizard's turn -> must persist until Barbarian's turn!
+    s2 = turn_of("wizard")
+    cast_hero_spell(s2, QUEST, "wizard", "Veil of Mist", "barbarian", FX)
+    assert effects.has(s2["heroes"]["barbarian"], "veilOfMist")
+    apply_action(s2, QUEST, "end_turn", {}, FX)
+    assert effects.has(s2["heroes"]["barbarian"], "veilOfMist")

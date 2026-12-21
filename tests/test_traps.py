@@ -137,3 +137,12 @@ def test_quest_2_chest_trap_disarm(rig):
     rig(reds=(5,))
     apply_action(s, Q2, "disarm", {"trap": [cx, cy]}, FX)
     assert "A" in s["trapsDisarmed"]
+
+
+def test_loose_ceiling_recognizes_borins_armor_with_curly_apostrophe(rig):
+    """Issue #7: Quest 13 loose_ceiling matches Borin's Armor regardless of curly vs straight apostrophe."""
+    s = new_game(Q2)
+    s["heroes"]["dwarf"]["slots"]["body"] = "Borin\u2019s Armor"
+    rig(reds=(5,))  # 5 would hurt without armor/helm (4-6), but Borin's Armor protects up to 5 (only 6 hurts)
+    out = traps.loose_ceiling(s, "dwarf", FX)
+    assert out["helmet"] is True and out["damage"] == 0

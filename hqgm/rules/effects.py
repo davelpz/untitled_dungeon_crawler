@@ -51,7 +51,7 @@ DISABLING = {"stone": "is a stone statue", "sleep": "is asleep", "paralyzed": "i
 MIND_BREAK = {"fear", "sleep", "paralyzed", "commanded"}
 MOVE_ONLY = {"passThroughRock", "veilOfMist"}
 # Effects that harm: a stone statue does not take them (:func:`add`).
-HARMFUL = {"fear", "sleep", "paralyzed", "commanded", "missTurn", "dreadlights", "restrained"}
+HARMFUL = {"fear", "sleep", "paralyzed", "commanded", "missTurn", "actionsPenalty", "dreadlights", "restrained"}
 
 
 def effects(fig: Figure) -> list[Effect]:

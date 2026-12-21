@@ -401,7 +401,11 @@ async def act(store: DocStore, action: str, args: dict[str, Any], *, from_board:
             raise Illegal(why)
         doc, _, _, _ = await start_quest(store, cast(int, want), "server", force=False, clock=clock)
         return doc
-    if action in ("buy", "equip", "rename_hero", "set_spell_schools"):
+    if action in ("buy", "equip", "rename_hero", "set_spell_schools") or (
+        action == "set_talisman_mode"
+        and (cur := store.get("game/state")) is not None
+        and cur.data.get("phase") == "armory"
+    ):
         new, _, _ = await change(store, "server", lambda d: _armory(d, action, args), clock=clock)
     else:
         def run(d: Draft) -> None:
@@ -431,6 +435,8 @@ def _armory(d: Draft, action: str, args: dict[str, Any]) -> None:
         if not isinstance(schools, list):
             raise Illegal('set_spell_schools needs "schools": ["Fire", ...].')
         line = camp.set_spell_schools(campaign, hero, [str(s) for s in schools])
+    elif action == "set_talisman_mode":
+        line = camp.set_talisman_mode(campaign, hero, str(args.get("mode") or ""))
     else:
         item = str(args.get("item"))
         line = camp.buy(campaign, hero, item) if action == "buy" else camp.equip(campaign, hero, item)
