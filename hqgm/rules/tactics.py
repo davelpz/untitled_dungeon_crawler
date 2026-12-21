@@ -25,7 +25,7 @@ from __future__ import annotations
 
 from collections import deque
 from collections.abc import Iterable
-from typing import Any
+from typing import Any, cast
 
 from .. import cards
 from ..board import cell_key, in_bounds, reg
@@ -59,6 +59,8 @@ def play_turn(state: GameState, quest: Quest, fx: dict[str, Any], favour: str | 
         fled = _flee(turn, mid, m)
         if fled is not None:
             quest_monsters = fled
+            quest = cast(Quest, {**quest, "monsters": fled})
+            turn.quest = quest
             continue
         action = decide(state, quest, mid, favour, turn.blockers, wish if wish and wish.monster == mid else None)
         if action:

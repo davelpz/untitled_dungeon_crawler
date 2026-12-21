@@ -260,6 +260,7 @@ def _summary(state: GameState, heroes: list[dict[str, Any]], monsters: list[dict
 
 
 REQUEST_WORDS = {"treasure": "treasure search", "secret": "secret door search", "traps": "trap search",
+                 "traps_and_secrets": "traps & secret doors search",
                  "spell": "spell", "other": "question", "ruling": "search that needs your ruling"}
 
 
@@ -576,6 +577,7 @@ def narrate(state: GameState, text: str, rev: int, now: int, cards: dict[str, An
 HERO_FIELDS = {
     "x": int, "y": int, "hp": int, "maxHp": int, "movement": int, "accuracy": int, "power": int,
     "evasion": int, "armor": int, "gold": int, "alive": bool, "talismanMode": str,
+    "slots": dict, "spellSchools": list,
     # Legacy compat:
     "body": int, "maxBody": int, "poisonDamage": int,
 }
@@ -703,6 +705,8 @@ def _adjust_allies(state: GameState, quest: Quest, patch: dict[str, Any]) -> lis
 
 
 def _adjust_heroes(state: GameState, quest: Quest, patch: dict[str, Any]) -> list[str]:
+    from . import equipment
+    valid_schools = {"Fire", "Water", "Earth", "Air"}
     changed = []
     for hid, fields in patch.items():
         h = state["heroes"].get(hid)
@@ -711,17 +715,43 @@ def _adjust_heroes(state: GameState, quest: Quest, patch: dict[str, Any]) -> lis
         _check_fields(fields, HERO_FIELDS, "Hero", hid)
         if "x" in fields or "y" in fields:
             _check_square(state, quest, fields.get("x", h["x"]), fields.get("y", h["y"]), f"hero {hid}")
-        _apply_fields(h, fields)
+        if fields.get("talismanMode") is not None and fields["talismanMode"] not in ("accuracy", "power"):
+            raise Illegal('Hero talismanMode must be "accuracy" or "power".')
+        slots_patch = fields.get("slots")
+        if slots_patch is not None:
+            bad_slots = set(slots_patch) - set(equipment.ACTIVE_SLOTS)
+            if bad_slots:
+                raise Illegal(f"Unknown equipment slot(s): {', '.join(sorted(bad_slots))}. "
+                              f"Allowed: {', '.join(equipment.ACTIVE_SLOTS)}.")
+            for sk, sv in slots_patch.items():
+                if sv is not None and not isinstance(sv, str):
+                    raise Illegal(f"Hero {hid}.slots.{sk} must be a string or null, not {sv!r}.")
+        schools_patch = fields.get("spellSchools")
+        if schools_patch is not None:
+            bad_schools = [s for s in schools_patch if not isinstance(s, str) or s not in valid_schools]
+            if bad_schools:
+                raise Illegal(f"Hero {hid}.spellSchools must be chosen from Fire, Water, Earth, Air (got {bad_schools!r}).")
+        rest = {k: v for k, v in fields.items() if k != "slots"}
+        if slots_patch is not None:
+            merged_slots = dict(equipment.hero_slots(h))
+            merged_slots.update(slots_patch)
+            h["slots"] = cast(Any, merged_slots)
+            equipment.sync_stats(hid, h)
+        _apply_fields(h, rest)
         if "hp" in fields:
             top = int(h["maxHp"]) if "maxHp" in h else int(h.get("maxBody") or h["hp"])
             h["hp"] = max(0, min(top, h["hp"]))
+            if "body" in h:
+                h["body"] = h["hp"]
             if "alive" not in fields:
                 if h["hp"] <= 0 and h.get("alive"):
                     fx_.fall(state, hid)
                 h["alive"] = h["hp"] > 0
         elif "body" in fields:
-            h["body"] = max(0, min(h.get("maxBody", h["body"]), h["body"]))
-            h["hp"] = h["body"]
+            top = int(h["maxHp"]) if "maxHp" in h else int(h.get("maxBody") or h["body"])
+            clamped = max(0, min(top, h["body"]))
+            h["body"] = clamped
+            h["hp"] = clamped
             if "alive" not in fields:
                 if h["body"] <= 0 and h.get("alive"):
                     fx_.fall(state, hid)

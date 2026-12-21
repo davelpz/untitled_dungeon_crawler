@@ -218,8 +218,12 @@ def attacks(state: GameState, hid: str, h: Hero, m: Monster) -> list[dict[str, A
         elif c.get("thrown") and _public_sight(state, (h["x"], h["y"]), (m["x"], m["y"])):
             out.append(base_opt | {"how": "throw"})
     if beside and not any(o["how"] == "melee" for o in out) and not fx_.immune(m, weapon=FISTS):
-        base = roster.hero_base_stats(hid)
-        out.append({"weapon": FISTS, "how": "fists", "accuracy": base["accuracy"], "power": base["power"], "dice": base["power"]})
+        f_acc, f_pwr = st["accuracy"], st["power"]
+        if main and main not in thrown_away and not equipment.taken(h):
+            mcard = _weapon_card(main)
+            f_acc -= int(mcard.get("accuracy") or 0)
+            f_pwr = max(1, f_pwr - int(mcard.get("power") or 0))
+        out.append({"weapon": FISTS, "how": "fists", "accuracy": f_acc, "power": f_pwr, "dice": f_pwr})
     return out
 
 

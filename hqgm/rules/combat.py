@@ -161,8 +161,8 @@ def _attack_profile(
     st = equipment.effective_stats(hid, h)
     acc = st["accuracy"]
     pwr = st["power"]
-    if used == FISTS and main and not equipment.taken(h):
-        # Fighting bare-handed while holding a weapon (e.g. after throwing Dagger): strip mainHand modifiers.
+    if used == FISTS and main and main not in thrown_away and not equipment.taken(h):
+        # Fighting bare-handed while holding an unthrown weapon: strip mainHand modifiers.
         mcard = _weapon_card(main)
         acc -= int(mcard.get("accuracy") or 0)
         pwr = max(1, pwr - int(mcard.get("power") or 0))
@@ -190,6 +190,7 @@ def attack(
     on_hit_stagger: bool = False,
     source_label: str | None = None,
     free_action: bool = False,
+    use_free_attacks: bool = True,
 ) -> dict[str, Any]:
     """Active hero ``hid`` makes a weapon attack against monster ``mid`` (GDD section 4)."""
     turn = state["turn"]
@@ -200,7 +201,7 @@ def attack(
     if not m:
         raise Illegal("There is no such monster on the board.")
 
-    use_free = free_action or int(turn.get("freeAttacks") or 0) > 0
+    use_free = free_action or (use_free_attacks and int(turn.get("freeAttacks") or 0) > 0)
     if not use_free:
         turns.require_action(state)
 
@@ -236,13 +237,14 @@ def attack(
     if phantom_pierce and res["hit"]:
         state.setdefault("itemsUsed", {}).setdefault(hid, []).append(used)
 
-    # Mark thrown weapon as awaiting out-of-combat recovery:
+    # Mark thrown weapon as awaiting out-of-combat recovery and sync stats without it:
     if ranged and _weapon_card(used).get("thrown"):
         h.setdefault("thrownWeapons", []).append(used)
+        equipment.sync_stats(hid, h)
 
     # Spend Action or Free Attack:
     if not free_action:
-        if int(turn.get("freeAttacks") or 0) > 0:
+        if use_free_attacks and int(turn.get("freeAttacks") or 0) > 0:
             turn["freeAttacks"] = int(turn["freeAttacks"]) - 1
             turns.clear_move_undo(state)
         else:

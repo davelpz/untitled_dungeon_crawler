@@ -647,7 +647,8 @@ def cast_dread_spell(state: GameState, quest: Quest, caster: str, spell: str, ta
     in_play_check(spell, "dreadSpells", set_ids)
     if not in_turn and (state.get("phase") != "zargon" or state.get("zargonDone")):
         raise Illegal("Dread spells are cast on Malakor's turn, before zargon_turn ends it.")
-    if fx_.has(m, "sleep") or m.get("skipRound") == state.get("round"):
+    if (fx_.has(m, "sleep") or m.get("skipRound") == state.get("round")
+            or m.get("statue") == "asleep" or int(m.get("actionsPenalty") or 0) >= 2):
         raise Illegal(f"{The_monster(m)} cannot act this turn.")
     if m.get("castRound") == state.get("round"):
         raise Illegal(f"{The_monster(m)} already cast a spell this turn.")
@@ -794,8 +795,9 @@ def _escape(c: DreadCast) -> dict[str, Any] | None:
 def _dread_ball_of_flame(c: DreadCast) -> None:
     tid, t = c.hero_target()
     st = equipment.effective_stats(tid, t)
+    evasion = 1 if (fx_.cannot_defend(t) or t.get("mineGold")) else st["evasion"]
     m_acc = int(c.m["accuracy"]) if c.m.get("accuracy") is not None else 3
-    res = combat.resolve_strike(m_acc, 2, st["evasion"], st["armor"], ignores_armor=True)
+    res = combat.resolve_strike(m_acc, 2, evasion, st["armor"], ignores_armor=True)
     c.state["dice"] = {
         "label": f"{monster_name(c.m)} casts Ball of Flame",
         "d20": res["d20"], "accuracy": res["accuracy"], "hitTotal": res["hitTotal"],

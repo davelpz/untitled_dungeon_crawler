@@ -62,9 +62,10 @@ def effective_stats(hid: str, h: Hero) -> dict[str, int]:
     st = roster.hero_base_stats(hid)
     if not taken(h):
         slots_d = cast(dict[str, str | None], hero_slots(h))
+        thrown = set(h.get("thrownWeapons") or [])
         for slot_name in ACTIVE_SLOTS:
             item = slots_d.get(slot_name)
-            if not item:
+            if not item or (slot_name == "mainHand" and item in thrown):
                 continue
             card = item_card(item)
             for k in STAT_MOD_KEYS:
@@ -136,6 +137,10 @@ def equip_refusal(state: GameState, hid: str, item: str) -> str | None:
         return f"{The(hid, state)} may not use {item}."
     if taken(h):
         return f"{The(hid, state)} cannot use any equipment until they collect their own."
+    thrown = set(h.get("thrownWeapons") or [])
+    main = hero_slots(h).get("mainHand")
+    if main and main in thrown and (slot == "mainHand" or (slot == "offHand" and is_two_handed(main))):
+        return f"{The(hid, state)}'s {main} was thrown and cannot be swapped until recovered out of combat."
     return None
 
 
@@ -187,6 +192,8 @@ def unequip_slot(state: GameState, hid: str, slot: str) -> str:
     item = slots_d.get(slot)
     if not item:
         raise Illegal(f"{The(hid, state)} has nothing equipped in {slot}.")
+    if item in (h.get("thrownWeapons") or []):
+        raise Illegal(f"{The(hid, state)}'s {item} was thrown and cannot be unequipped until recovered out of combat.")
     slots_d[slot] = None
     h["slots"] = slots
     backpack_of(state, hid).append(str(item))

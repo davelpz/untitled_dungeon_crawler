@@ -212,8 +212,9 @@ def step(state: GameState, quest: Quest, to: list[int] | tuple[int, int],
         turn["sx"], turn["sy"] = h["x"], h["y"]
         turn["freeStepsRoll"] = int(turn.get("freeSteps") or 0)
         turn["hadMovedBefore"] = bool(turn.get("movedThisTurn"))
-        turn["moveActionSpent"] = False
-        turn["noUndo"] = False
+        if not turn.get("moveActionSpent"):
+            turn["moveActionSpent"] = False
+            turn["noUndo"] = False
         turn.pop("moveEffects", None)
     if not using_free and (turn.get("moveLeft") or 0) <= 0:
         if turns.actions_left(state) > 0:
@@ -357,6 +358,9 @@ def undo_move(state: GameState, hero: str | None = None) -> None:
         raise Illegal("A trap was sprung or dice were rolled on this move: it cannot be taken back.")
     was_moved = bool(turn.get("moved"))
     h["x"], h["y"] = turn["sx"], turn["sy"]
+    had_free_roll = bool(turn.get("freeStepsRoll"))
+    if had_free_roll:
+        turn["freeSteps"] = int(turn.pop("freeStepsRoll"))
     if turn.get("moveActionSpent"):
         left = min(turns.ACTIONS_PER_TURN, turns.actions_left(state) + 1)
         turn["actionsLeft"] = left
@@ -364,9 +368,7 @@ def undo_move(state: GameState, hero: str | None = None) -> None:
         turn["moveLeft"] = 0
         turn["moveRoll"] = None
         turn["moveActionSpent"] = False
-    elif turn.get("freeStepsRoll"):
-        turn["freeSteps"] = int(turn.pop("freeStepsRoll"))
-    else:
+    elif not had_free_roll:
         turn["moveLeft"] = turn["moveRoll"] or 0
     if turn.get("moveEffects"):
         h.setdefault("effects", []).extend(turn.pop("moveEffects"))
@@ -498,6 +500,8 @@ def open_door(state: GameState, quest: Quest, key: str, hero: str | None = None,
     if door.get("false"):
         raise Illegal("This door is false: it cannot be opened at all.")      # Quest 12's A
     if check_turn:
+        if state.get("turn") is not None:
+            state["turn"]["noUndo"] = True
         log(state, f"{label(hid, state)} opens a door.")
     else:
         active = state.get("active")

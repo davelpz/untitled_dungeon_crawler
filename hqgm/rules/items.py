@@ -197,6 +197,8 @@ def _elixir_of_life(c: ItemUse) -> None:
         raise Illegal("Elixir of Life brings back a fallen hero: give that hero as the target.")
     top = int(t["maxHp"]) if "maxHp" in t else int(t.get("maxBody") or 8)
     t["hp"], t["alive"] = top, True
+    if "body" in t:
+        t["body"] = top
     turns.spend_action(c.state)
     log(c.state, f"Elixir of Life: {the(c.target, c.state)} returns at full HP ({top}).", True)
     c.caption += f" on {the(c.target, c.state)}"
@@ -267,6 +269,8 @@ def give_item(state: GameState, giver: str, to: str, item: str) -> None:
         from_slot = next((s for s in equipment.ACTIVE_SLOTS if slots.get(s) == item), None)
         if not from_slot:
             raise Illegal(f"{The(giver, state)} does not carry {item}.")
+        if item in (g.get("thrownWeapons") or []):
+            raise Illegal(f"{The(giver, state)}'s {item} was thrown and cannot be given away until recovered out of combat.")
         slots[from_slot] = None  # type: ignore[literal-required]
         g["slots"] = slots
         equipment.sync_stats(giver, g)

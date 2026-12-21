@@ -68,6 +68,7 @@ def use_ability(
         res = combat.attack(
             state, hid, target, fx, weapon=weapon, quest=quest,
             accuracy_bonus=2, power_bonus=1, melee_only=True, source_label="Reckless Strike",
+            use_free_attacks=False,
         )
         fx_.add(h, "evasionPenalty", "Reckless Strike", n=2)
         equipment.sync_stats(hid, h)
@@ -81,6 +82,7 @@ def use_ability(
         res = combat.attack(
             state, hid, target, fx, weapon=weapon, quest=quest,
             melee_only=True, on_hit_stagger=True, source_label="Shield Bash",
+            use_free_attacks=False,
         )
         h.setdefault("cooldowns", {})[canonical] = cooldown
         return {"ability": canonical, "cooldown": cooldown, **res}
@@ -91,6 +93,7 @@ def use_ability(
         res = combat.attack(
             state, hid, target, fx, weapon=weapon, quest=quest,
             ignores_armor=True, source_label="Piercing Shot",
+            use_free_attacks=False,
         )
         h.setdefault("cooldowns", {})[canonical] = cooldown
         return {"ability": canonical, "cooldown": cooldown, **res}

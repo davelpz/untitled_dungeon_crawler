@@ -143,8 +143,10 @@ def reset_out_of_combat(state: GameState, quest: Quest) -> bool:
             h["cooldowns"] = {}
             cleared = True
         if h.get("thrownWeapons"):
+            from . import equipment
             recovered = list(h["thrownWeapons"])
             h["thrownWeapons"] = []
+            equipment.sync_stats(hid, h)
             log(state, f"Out of combat: {the(hid, state)} recovers {', '.join(recovered)}.", True)
             cleared = True
     return cleared

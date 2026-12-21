@@ -203,11 +203,13 @@ def monster_wakes(state: GameState, m: Monster) -> bool:
 
 
 def hero_damaged(state: GameState, hid: str, amount: int) -> None:
-    """Things that end when a hero loses Body: Rock Skin (and the artifact-era ``rockSkin`` field)."""
+    """Things that end when a hero loses HP: Rock Skin."""
     if amount <= 0:
         return
     h = state["heroes"][hid]
     if remove(h, "rockSkin"):
+        from . import equipment
+        equipment.sync_stats(hid, h)
         log(state, f"{The(hid, state)}'s Rock Skin crumbles.", True)
 
 

@@ -129,7 +129,7 @@ def _place_monster(e: dict[str, Any], c: Ctx) -> dict[str, Any]:
     rec: dict[str, Any] = {"id": mid, "t": spec["t"], "x": int(spec["x"]), "y": int(spec["y"]), "name": spec.get("name")}
     for k in ("hp", "movement", "accuracy", "power", "evasion", "armor"):
         rec[k] = int(spec.get(k, st[k]))
-    rec["maxHp"] = rec["hp"]
+    rec["maxHp"] = int(spec.get("maxHp", rec["hp"]))
     for k in QUEST_MONSTER_FIELDS:
         if spec.get(k) is not None:
             rec[k] = spec[k]
