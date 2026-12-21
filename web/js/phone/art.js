@@ -68,22 +68,14 @@ function icon(name, size = 22, color = "currentColor", width = 2, label = "") {
     + `stroke-linecap="round" stroke-linejoin="round" ${aria}>${ICON[name] || ""}</svg>`;
 }
 
-// ---- Body and Mind as pips ----
-// ``lost``: how many of the empty hearts right after the full ones to draw cracked (Body just lost, on the result).
+// ---- HP as pips ----
+// ``lost``: how many of the empty hearts right after the full ones to draw cracked (HP just lost, on the result).
 function hearts(n, of, size = 20, lost = 0) {
   let out = "";
   for (let i = 0; i < of; i++) {
     const cls = i < n ? "full" : i < n + lost ? "lost" : "empty";
     out += `<svg class="heart ${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.6-4.6-9.4-9.2C1.2 7.7 3.5 4.5 7 4.5c2 0 3.6 1.1 5 3 1.4-1.9 3-3 5-3 3.5 0 5.8 3.2 4.4 6.8C19.6 15.9 12 20.5 12 20.5z"/>`
       + (cls === "lost" ? '<path class="crack" d="M12 7.5l-1.5 3 2.5 1.5-1.5 3.5"/>' : "") + "</svg>";
-  }
-  return out;
-}
-function gems(n, of, size = 18) {
-  let out = "";
-  for (let i = 0; i < of; i++) {
-    out += `<svg class="gem ${i < n ? "full" : "empty"}" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true">`
-      + '<path d="M7 3h10l4 6-9 12L3 9z"/><path class="facet" d="M3 9h18M9 3l3 6 3-6M12 9v12"/></svg>';
   }
   return out;
 }
@@ -105,4 +97,4 @@ function die(face, size = 68, { mark = "", dim = false } = {}) {
   return `<span class="die${dim ? " dim" : ""}" style="--sz:${size}px${mark ? `;--mark:${mark}` : ""}">${faceSvg(face, Math.round(size * 0.58))}</span>`;
 }
 
-export { die, faceSvg, gems, hearts, heroArt, icon, medal, monsterArt, portraitBox, portraitId, zargonArt };
+export { die, faceSvg, hearts, heroArt, icon, medal, monsterArt, portraitBox, portraitId, zargonArt };

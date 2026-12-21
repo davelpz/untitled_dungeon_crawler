@@ -55,7 +55,7 @@ class Hero(TypedDict, total=False):
     body: int
     maxBody: int
     mind: int
-    maxMind: int
+    maxMind: int              # retained for recorded golden states / legacy saves
     attack: int
     defend: int
     gold: int
@@ -63,19 +63,13 @@ class Hero(TypedDict, total=False):
     name: str | None          # the players' name for the hero (issue #98), from the campaign; absent: the type
     weapon: str | None        # the weapon in use
     weapons: list[str]        # every weapon carried
-    armorPieces: list[str]    # every armor piece worn, as in the campaign (hqgm.rules.equipment.put_on)
-    moveDice: int             # plate mail: 1 red die
     diagonal: bool            # a long weapon attacks diagonally
     effects: list[Effect]
-    bonusAttack: int
-    spellRing: str            # the spell stored in the Spell Ring
-    poisonDamage: int         # Body lost to poison, for the Venom Antidote
+    poisonDamage: int         # Body lost to poison
     carrying: str             # a chest carried off (Quest 4)
     mineGold: int             # Quest 10's gold from the mine: no attacking or defending while carried; worth nothing
     titles: list[str]         # from the campaign, for display (Quest 14: "Champion")
     escaped: bool             # left by the stairs in an escape quest (hqgm.rules.ending): not alive, but survives
-    rockSkin: int
-    worn: dict[str, int]      # artifact bonuses already counted (defend, body, mind; hqgm.rules.equipment.wear)
     taken: dict[str, Any]     # equipment taken until found (Quest 6, hqgm.rules.equipment): the kit, put back on collecting
 
 
@@ -159,8 +153,6 @@ class Turn(TypedDict, total=False):
     moveEffects: list[Effect] # movement buffs consumed on start_move / step(last=True), restored on undo_move
     freeStepsRoll: int        # Nimble Step freeSteps count at start of free-step move, for undo_move
     hadMovedBefore: bool      # movedThisTurn prior to this move, restored on undo_move
-    attackRoll: dict[str, Any] | None   # an attack roll waiting for the Potion of Battle choice
-    again: dict[str, str]     # a second attack is allowed: {"vs": monster tag, "weapon"} (Orc's Bane)
     twiceUsed: bool           # the second attack a weapon gives has been made this turn
     spellsCast: list[str]
     leaveBlock: str           # "x,y" of the fallen rubble the hero stands on: must step off

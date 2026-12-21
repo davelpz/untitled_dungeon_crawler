@@ -60,14 +60,6 @@ def heroes(set_ids: Iterable[str]) -> list[str]:
     return out
 
 
-def set_of_hero(hid: str) -> str | None:
-    return next((sid for sid, s in _sets().items() if hid in s.get("heroes", [])), None)
-
-
-def set_of_monster(kind: str) -> str | None:
-    return next((sid for sid, s in _sets().items() if kind in s.get("monsters", [])), None)
-
-
 def set_of_card(card: Mapping[str, Any]) -> str | None:
     """The set a card printing belongs to, by its year (a card without one is a 2021 base card)."""
     year = int(card.get("year") or 2021)

@@ -2,7 +2,6 @@
 // requests and defense rolls.
 // Split out of the single board.js (issue #8); the modules share state through core.js.
 import { act, busyWhile, K, S, safeRender, send, T, TOPT, ui } from "./core.js";
-import { pendingReady } from "./fx.js";
 
 // ---------- Movement ----------
 // The pause between one square and the next as a hero or ally walks (Dave, 2 Dec 2026: 25% slower than the
@@ -38,7 +37,6 @@ function pathTo(prev, from, to) {
 // ---------- Turn flow ----------
 const aliveOrder = () => S.order.filter(id => S.heroes[id].alive);
 function endTurn() { ui.selected = null; return send("end_turn", { hero: S.active }); }
-function rollMove() { return send("start_move", { hero: S.active }); }
 function startMove() { return send("start_move", { hero: S.active }); }
 function useAbility(ability, target) {
   const args = { hero: S.active, ability };
@@ -69,10 +67,5 @@ async function openDoor(key) {
 }
 function attack(mid) { return send("attack", { hero: S.active, monster: mid }); }
 function request(kind) { return send("request", { hero: S.active, kind }); }
-function defend(pid) {
-  // The Defend button stays locked until this attack's animation has played (pendingReady).
-  if (!(S.pending||[]).length || S.pending[0].id !== pid || !pendingReady(pid)) return;
-  return send("defend", { pid });
-}
 
-export { aliveOrder, attack, defend, endTurn, moveAlly, moveHero, openDoor, pathTo, request, rollMove, startMove, undoMove, useAbility };
+export { aliveOrder, attack, endTurn, moveAlly, moveHero, openDoor, pathTo, request, startMove, undoMove, useAbility };

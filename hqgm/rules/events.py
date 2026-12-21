@@ -60,13 +60,12 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, cast
 
-from .. import cards
 from ..board import reg
 from ..roster import monster_name, monster_stats
 from . import Illegal, equipment
 from . import effects as fx_
 from .allies import add_ally
-from .combat import attack_now, hero_weapons
+from .combat import attack_now
 from .figures import The, blocked_squares, furniture_in_place, mref, occupied, the
 from .geometry import can_melee
 from .movement import monster_reach, monster_route
@@ -247,12 +246,7 @@ def _give(e: dict[str, Any], c: Ctx) -> dict[str, Any]:
     if not hid:
         log(c.state, f"Nobody takes the {e['item']}: Malakor decides who finds it.", True)
         return {"give": None}
-    h = c.state["heroes"][hid]
-    card = cards.find(e["item"], "armory") or cards.find(e["item"], "artifacts") or {}
-    if card.get("slot") == "weapon":
-        h["weapons"] = hero_weapons(h) + [e["item"]]            # ready to fight with at once, kept afterwards
-    else:
-        c.state.setdefault("items", {}).setdefault(hid, []).append(e["item"])
+    c.state.setdefault("items", {}).setdefault(hid, []).append(e["item"])
     spec = (c.quest.get("questItems") or {}).get(e["item"])
     if spec is not None and "do" in spec and e["item"] not in (c.state.get("questItems") or []):
         # Only the name goes into game/state (the board offers Use for it); what it does stays in the quest.
@@ -377,5 +371,4 @@ def check(state: GameState, quest: Quest, fx: dict[str, Any], rev: int, now: int
         for letter, hero in ready:
             if letter not in (state.get("notesTaken") or []):
                 played.append(play(state, quest, letter, hero, fx, rev, now))
-    equipment.wear(state)                       # after the notes: Grak's cloak is worn at once
     return played

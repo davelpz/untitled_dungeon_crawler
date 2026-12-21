@@ -118,10 +118,6 @@ def _attack(c: Ctx) -> None:
     combat.attack(c.state, hid, str(c.args.get("monster")), c.fx, c.args.get("weapon"), c.quest)
 
 
-def _defend(c: Ctx) -> None:
-    combat.defend(c.state, c.args.get("pid"), c.fx)
-
-
 def _request(c: Ctx) -> None:
     """A search resolves on the spot (no "go" in Claude); a spell request or a question (``text``) stays open."""
     kind = str(c.args.get("kind"))
@@ -208,11 +204,6 @@ def _wear_armor(c: Ctx) -> None:
 def _give_item(c: Ctx) -> None:
     hid = _hero_turn(c.state, c.args)
     items.give_item(c.state, hid, str(c.args.get("to")), str(c.args.get("item")))
-
-
-def _finish_attack(c: Ctx) -> None:
-    hid = _hero_turn(c.state, c.args)
-    combat.finish_attack(c.state, hid, bool(c.args.get("reroll")), c.fx)
 
 
 def _jump(c: Ctx) -> None:
@@ -304,7 +295,6 @@ REGISTRY: dict[str, Action] = {
     "undo_move": Action("", _undo_move),
     "open_door": Action('"key", for example "H:3:18"', _open_door),
     "attack": Action('"monster": a monster id; optional "weapon": equipped weapon or "fists"', _attack),
-    "defend": Action('optional "pid": the first entry of game/state.pending', _defend),
     "request": Action('"kind": treasure, secret, traps, traps_and_secrets, spell or other', _request),
     "end_turn": Action("", _end_turn),
     "adjust_body": Action('"hero" and "delta": +1 or -1', _adjust_body),
@@ -329,8 +319,6 @@ REGISTRY: dict[str, Action] = {
     "ally_roll": Action('"ally": the ally id (Sir Ragnar: "ragnar"); his escort rolls his movement after their own turn',
                         _ally_roll),
     "ally_step": Action('"ally" and "to": [x, y], one square; optional "last": true on the final square', _ally_step),
-    "finish_attack": Action('"reroll": true to drink the Potion of Battle and reroll, false to keep the roll',
-                            _finish_attack),
     "end_quest": Action('"give": for each fallen hero, the survivor who carries their things home, or null for nobody',
                         _end_quest),
     "auto_zargon": Action('"on": true for the server to play Malakor\'s turns by itself, false to wait for "go"',

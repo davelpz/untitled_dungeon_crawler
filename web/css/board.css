@@ -33,7 +33,6 @@ button.brass { background: var(--brass); color: #231a08; border-color: #e7c573; 
 body.is3d #board, body.is3d #fxsvg { display: none; }
 .viewbar { position: absolute; top: 16px; left: 16px; display: flex; gap: 4px; z-index: 5; }
 .viewbar button { padding: 3px 9px; font-size: 13px; background: rgba(51,44,60,.88); }
-.viewbar button[aria-pressed="true"] { background: var(--brass); color: #231a08; border-color: #e7c573; }
 .viewbar .v3 { display: none; gap: 4px; margin-left: 6px; }
 body.is3d .viewbar .v3 { display: flex; }
 /* The 3D settings panel, under the view bar (only while 3D is on screen). */
@@ -99,7 +98,6 @@ h1 { font-family: var(--f-display); font-weight: 800; font-size: 18px; letter-sp
 .hero .bottom .sep { color: rgba(255,255,255,.15); margin: 0 6px; }
 .hero .more { font-size: 11px; color: #6b7280; }
 .hero:hover .more { color: #d1d5db; }
-.hero .items { font-size: 11px; color: var(--brass); }
 .modal-back { position: fixed; inset: 0; background: rgba(8,6,12,.72); display: grid; place-items: center; z-index: 50; padding: 16px; }
 .modal-back[hidden] { display: none; }
 .modal { width: min(540px, 100%); max-height: calc(100% - 32px); overflow-y: auto; background: #1d1b24; border: 1px solid rgba(255,255,255,.10); border-radius: 18px; box-shadow: 0 24px 70px #000d; color: #fff; }
@@ -126,30 +124,13 @@ h1 { font-family: var(--f-display); font-weight: 800; font-size: 18px; letter-sp
 .adj .minus { background: #3a1d22; border-color: #6b2b33; color: #f19a9a; }
 .adj .plus { background: #183225; border-color: #2d5e44; color: #8fd9a8; }
 .sec { font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: #9ca3af; margin-bottom: 8px; }
-.gear { display: grid; gap: 6px; }
-.gear .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #15131b; border-radius: 10px; padding: 10px 14px; font-size: 14px; }
-.gear .row .gk { font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #9ca3af; margin-right: 4px; }
-.gear .row .gd { font-size: 12px; color: #9ca3af; text-align: right; }
-.gear .row.used { opacity: .5; }
-.gear .row.used .gv { text-decoration: line-through; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { font-size: 13px; padding: 5px 10px; border-radius: 8px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); }
-.cast { font-size: 12px; color: #9ca3af; margin-top: 8px; }
 .chip.school { font-weight: 600; color: #fff; display: inline-flex; align-items: center; gap: 6px; }
-.chip.school .car { font-size: 10px; color: #9ca3af; transition: transform .15s; }
 .chip.school.on { border-color: var(--brass); background: rgba(231,197,115,.12); }
-.chip.school.on .car { transform: rotate(180deg); }
 .afilters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 2px 0 12px; }
 /* Its own row for every hero: "Only what the Barbarian can buy" is too long to share the chips row. */
 .afilters .abuy { flex-basis: 100%; font-size: 13px; color: #d1d5db; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
-.spells { margin-top: 10px; background: #15131b; border-radius: 12px; padding: 12px 14px; display: grid; gap: 10px; }
-.spells .sp-h { font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: #9ca3af; }
-.spells .sp { display: grid; gap: 3px; }
-.spells .sp strong { font-size: 14px; }
-.spells .sp span { font-size: 12px; color: #b4b9c4; line-height: 1.4; }
-.spells .sp.used { opacity: .5; }
-.spells .sp.used strong { text-decoration: line-through; }
-.spells .none { font-size: 12px; color: #6b7280; }
 /* Cards: thumbnails in the hero popup, plus one full-size viewer used for zoom and for Zargon's reveals. */
 .cardgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .cardcell { display: grid; gap: 5px; justify-items: center; }
@@ -678,7 +659,6 @@ body.is3d.has-ally .dice { left: 238px; }
 .ts-credits { width: min(560px, 100%); justify-self: center; font-size: 14px; color: var(--ink); background: rgba(29,27,36,.94);
   border: 1px solid #4a4155; border-radius: 10px; padding: 16px 20px; }
 .ts-credits p { margin: 0; }
-.ts-credits .ts-tm { font-size: 12px; color: var(--ink-dim); }
 .ts-msg { min-height: 1.2em; font-size: 14px; color: #f0d9b5; text-align: center; }
 /* The menu button on the board's view bar: back to the title screen. */
 .viewbar .menu-btn { margin-right: 6px; }
@@ -891,9 +871,4 @@ body.is3d.has-ally .dice { left: 238px; }
 .dthrow .dtotal .n { font-size: 54px; white-space: nowrap; }
 .tiles.tiles-6 { grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); }
 .card.empty-slot { display: grid; place-items: center; background: rgba(255,255,255,.03); border: 1px dashed #51465e; color: var(--ink-dim); cursor: default; }
-.ablist { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
-.abcard { background: rgba(255,255,255,.04); border: 1px solid #4a4155; border-radius: 8px; padding: 10px 12px; display: grid; gap: 4px; }
-.abcard.on-cd { opacity: .72; }
-.abhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; }
-.abtxt { font-size: 13px; color: var(--ink-dim); line-height: 1.35; }
 .mini.on { background: var(--brass); color: #231a08; border-color: var(--brass); font-weight: 700; }

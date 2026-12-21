@@ -24,8 +24,6 @@ const STATUS = { done: "Completed", next: "Next quest", lost: "Lost: play it aga
 
 // board/title.js: how to bring up the title screen at the quest book (a function, as title.js imports this module).
 function setTitleBook(book, menu) { showTitleBook = book; showTitleMenu = menu; }
-// In the game (the action bar's button): the title screen at the quest book.
-function openQuestBookInTitle() { showTitleBook(); }
 
 // The title screen's panel opened: fill it.
 async function openQuestBook(titleHooks) {
@@ -102,4 +100,4 @@ function checkQuestBook() {
 // The ending scroll closes by a click; look again just after it has gone.
 $("qnote").addEventListener("click", () => setTimeout(checkQuestBook, 400));
 
-export { checkQuestBook, openQuestBook, openQuestBookInTitle, setTitleBook };
+export { checkQuestBook, openQuestBook, setTitleBook };

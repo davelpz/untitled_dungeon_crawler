@@ -121,18 +121,6 @@ function closeHero() { openHeroId = null; openSchool = null; itemPick = null; it
 // heroOpt(id).items[i] = {name, use, target}: whether the card can be used, and what it asks for first.
 // itemPick = {hero, idx, mode: "use" | "give"} for an item, or {hero, widx, weapon, mode: "give"} for a weapon.
 let itemPick = null, itemMsg = "";
-// A weapon's Give button, on the holder's own turn, like an item's (give_item takes weapons too since Dave's
-// 12 Dec 2026 request: the Barbarian found the Wizard's Staff and could not pass it on). ``i`` is its place in
-// the popup's weapon list, so only that card opens the picker when a hero carries two of the same weapon.
-function weaponGive(id, w, i) {
-  const mine = S.phase === "heroes" && S.active === id && !(S.pending || []).length;
-  const others = S.order.filter(o => o !== id && S.heroes[o].alive);
-  if (!mine || !others.length) return "";
-  let out = `<div class="itemacts"><button type="button" class="mini" data-givew="${i}" data-weapon="${esc(w)}">Give</button></div>`;
-  if (itemPick && itemPick.hero === id && itemPick.widx === i)
-    out += `<div class="itempick">${others.map(o => `<button type="button" class="tgt" data-pick="${esc(o)}">${esc(HERO_META[o].label)}</button>`).join("")}</div>`;
-  return out;
-}
 function itemThumb(name, extra, cap) {
   return `<div class="cardcell"><button type="button" class="card" data-card="${esc(name)}" data-deck="" data-stamp="" aria-label="${esc(name)}: show full size">${cardFace(name, null, "")}</button>${cap ? `<div class="cap">${esc(cap)}</div>` : ""}${extra || ""}</div>`;
 }

@@ -33,13 +33,12 @@ const svg = (name, cls = "ic") => `<svg class="${cls}" viewBox="0 0 24 24" fill=
 
 // An action button's icon, from its label (view.js names every button in words; the words stay as its caption).
 const RULES = [
-  [/^(roll|rolled)/i, "dice"], [/^(move|moving) \(/i, "boot"], [/^(take back|cancel move|cancel spell)/i, "undo"], [/^shoot/i, "bow"], [/^throw/i, "axe"],
+  [/^(move|moving) \(/i, "boot"], [/^(take back|cancel move|cancel spell)/i, "undo"], [/^shoot/i, "bow"], [/^throw/i, "axe"],
   [/\(fists\)|\(1 die\)$/, "fist"], [/^attack/i, "sword"], [/^(reckless strike|shield bash|piercing shot|arcane surge)/i, "bolt"],
   [/^(cast|targeting|change spell)/i, "spell"], [/^search treasure/i, "chest"],
-  [/^search doors/i, "door"], [/^search traps/i, "trap"], [/^ask/i, "ask"], [/^end t/i, "end"],
+  [/^search traps/i, "trap"], [/^ask/i, "ask"], [/^end t/i, "end"],
   [/^(break free|free the)/i, "free"], [/^pick up/i, "lift"], [/^through the door/i, "door"],
   [/^take the gold/i, "chest"], [/^put down/i, "lift"], [/^disarm/i, "tool"], [/^(move|moving) .+\(\d+ sq/i, "ally"],
-  [/armory/i, "armory"], [/^reroll/i, "dice"], [/^keep/i, "keep"],
 ];
 function actionIcon(label) {
   const hit = RULES.find(([re]) => re.test(label));

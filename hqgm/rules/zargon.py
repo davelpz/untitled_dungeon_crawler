@@ -30,14 +30,13 @@ from .allies import summary_lines
 from .allies import target as ally_target
 from .ask import answers_questions, waiting_question
 from .ending import ends_alone
-from .figures import The, blocked_squares, full_label, hero_name, label, mref, occupied, the
+from .figures import The, blocked_squares, full_label, hero_name, in_pit, label, mref, occupied, the
 from .geometry import can_melee
 from .movement import attack_options, doorway_squares, monster_move_speed, monster_reach, monster_route
 from .options import death_saves
 from .reveal import explored, find_secret_door, log, speak
 from .schema import GameState, Monster, Quest
 from .spells import cast_dread_spell, log_before
-from .traps import in_pit
 from .turns import settle
 
 

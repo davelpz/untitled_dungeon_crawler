@@ -78,9 +78,9 @@ const iconLead = (ic, col) => `<span class="lead">${icon(ic, 22, col)}</span>`;
 function actionTiles(hid, t, busy) {
   const to = tOpt(), canAct = actionsLeftOf(t) > 0, freeAtk = (t.freeAttacks || 0) > 0, out = [];
   const near = targets();
-  if (near.length && (canAct || freeAtk || to.again)) {
+  if (near.length && (canAct || freeAtk)) {
     const m = near[0], close = Math.abs(m.x - S.heroes[hid].x) + Math.abs(m.y - S.heroes[hid].y) <= 1;
-    const lbl = freeAtk ? "Free Attack" : to.again && !canAct ? "Attack again" : "Attack";
+    const lbl = freeAtk ? "Free Attack" : "Attack";
     out.push(tile("attack", medal(monsterArt(m), 40, { ring: RED }), lbl,
       near.length > 1 ? `${near.length} monsters in reach` : `${theMonster(m).replace(/^./, c => c.toUpperCase())} ${close ? "beside you" : "in sight"}`, busy));
   }
@@ -100,7 +100,7 @@ function actionTiles(hid, t, busy) {
   for (const tr of to.disarm || []) {
     out.push(tile("disarm", iconLead("tool", "#f0cf78"), "Disarm (1A)", `the ${TRAP_NAME[tr.kind] || "trap"}`, busy || !canAct, `data-x="${tr.x}" data-y="${tr.y}"`));
   }
-  const usable = (heroOpt(hid).items || []).filter(o => o.use || o.equip || o.wear);
+  const usable = (heroOpt(hid).items || []).filter(o => o.use || o.equip);
   const hasTalisman = ((S.heroes[hid] || {}).slots || {}).accessory === "Arcane Talisman";
   if (usable.length || hasTalisman) out.push(tile("items", iconLead("flask", "#8fd19a"), "Items & Gear", usable.map(o => o.name).slice(0, 2).join(", ") || "Arcane Talisman", busy));
   const wide = [];
@@ -120,16 +120,6 @@ function askButton(busy) {
   return `<button type="button" class="btn ghost askz" data-act="ask" ${busy ? "disabled" : ""}>${medal(zargonArt(), 24, { ring: "#9b3b4a" })}Ask Malakor a question</button>`;
 }
 
-// The Potion of Battle's choice, when the attack waits on it and no Attack screen is up (a reload, or the big screen).
-function potionBlock(t, busy) {
-  const r = t.attackRoll;
-  if (!r) return "";
-  const sk = (r.atk || []).filter(f => f === "skull").length;
-  return `<div class="panel potion"><b>You rolled ${plural(sk, "skull")}</b><small>Drink the Potion of Battle to roll every Attack die again?</small>
-    <div class="choose"><button type="button" class="btn brass" data-act="reroll" ${busy ? "disabled" : ""}>${icon("flask", 18)}Reroll</button>
-    <button type="button" class="btn blood" data-act="keep" ${busy ? "disabled" : ""}>Keep ${sk}</button></div></div>`;
-}
-
 // What this hero asked Zargon and is still waiting for.
 function waiting(hid) {
   const LABEL = { treasure: "Searching for treasure", secret: "Searching for secret doors", traps: "Searching for traps", spell: "A spell", other: "Your question", ruling: "A search" };
@@ -143,7 +133,6 @@ function waiting(hid) {
 // ``rolling``: the red dice are rolling across the screen (the result shows once they land).
 function turnScreen(hid, mine, notice, busy, faces, rolling) {
   const h = S.heroes[hid], t = S.turn || {};
-  const pinned = t.attackRoll ? potionBlock(t, busy) : "";
   const escort = t.allyRoll != null;
   return `<section class="screen turn">
     <div class="col">
@@ -157,7 +146,7 @@ function turnScreen(hid, mine, notice, busy, faces, rolling) {
         <span class="gold">${icon("coin", 17, "#f0cf78")}${h.gold || 0}</span></div>
       ${fxChips(h)}
       ${t.leaveBlock ? '<div class="notice">The ceiling is coming down! Scramble clear on the map: that ends your turn.</div>' : ""}
-      ${pinned || (escort ? `<div class="panel moved"><span class="dice"><span class="rdie">${t.allyLeft ?? t.allyRoll}</span></span><span class="lbl"><b>Your companion's move (${t.allyRoll} sq)</b><small>${esc(turnLine(t))}</small></span></div>` : moveBlock(hid, t, busy) + actionTiles(hid, t, busy))}
+      ${escort ? `<div class="panel moved"><span class="dice"><span class="rdie">${t.allyLeft ?? t.allyRoll}</span></span><span class="lbl"><b>Your companion's move (${t.allyRoll} sq)</b><small>${esc(turnLine(t))}</small></span></div>` : moveBlock(hid, t, busy) + actionTiles(hid, t, busy)}
       ${waiting(hid)}
     </div>
     <div class="col">
@@ -165,7 +154,7 @@ function turnScreen(hid, mine, notice, busy, faces, rolling) {
       ${cardStrip(heroCards(hid), "kit")}
       ${askButton(busy)}
       <div class="grow"></div>
-      <button type="button" class="btn blood big endturn" data-act="end" ${busy || t.leaveBlock || t.attackRoll ? "disabled" : ""}>${icon("hourglass", 20)}End turn</button>
+      <button type="button" class="btn blood big endturn" data-act="end" ${busy || t.leaveBlock ? "disabled" : ""}>${icon("hourglass", 20)}End turn</button>
     </div>
   </section>`;
 }
@@ -268,10 +257,10 @@ function itemSheet(hid, sheet) {
     <button type="button" class="btn ${mode === "power" ? "brass" : "stone"}" data-act="talisman" data-mode="power">+1d6 Pwr</button></div></div></div>` : "";
   const rows = items.map((name, i) => {
     const o = io[i] || {};
-    if (!o.use && !o.equip && !o.wear) return "";
+    if (!o.use && !o.equip) return "";
     const acts = [];
     if (o.use) acts.push(`<button type="button" class="btn brass" data-act="use" data-i="${i}">Use${o.actionCost === 0 ? " (Free)" : " (1A)"}</button>`);
-    if (o.equip || o.wear) acts.push(`<button type="button" class="btn stone" data-act="equipgear" data-i="${i}">Equip (1A)</button>`);
+    if (o.equip) acts.push(`<button type="button" class="btn stone" data-act="equipgear" data-i="${i}">Equip (1A)</button>`);
     let pick = "";
     if (sheet.idx === i && o.target) {
       const opts = o.target === "monster" ? Object.values(S.monsters || {}).map(m => [m.id, monName(m), monsterArt(m), RED])

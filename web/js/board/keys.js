@@ -14,7 +14,6 @@ const KEYS = {
   attack: { key: "a", show: "A" },
   cast: { key: "c", show: "C" },
   treasure: { key: "t", show: "T" },
-  doors: { key: "d", show: "D" },
   traps: { key: "p", show: "P" },
   ask: { key: "z", show: "Z" },
   end: { key: "Enter", show: "Enter" },

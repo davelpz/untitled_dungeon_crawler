@@ -19,7 +19,6 @@ import { buzz, cap, ThrowScreen, wait } from "./throw.js";
 
 const RED = "#e04a4a";
 const ARRIVE_MS = 230;          // between the monster's Defend dice dropping in
-const POTION = "Potion of Battle";
 
 // "Attack the Orc", "Shoot the Orc", "Throw your Dagger at the Orc".
 function attackTitle(how, weapon, mon) {
@@ -48,7 +47,6 @@ class AttackThrow extends ThrowScreen {
     this.maxBody = (m && maxHpOf(m)) || 1;
     this.body = replay ? Math.min(this.maxBody, (replay.left ?? 0) + (replay.dmg || 0)) : (m ? hpOf(m) : 1);
     this.defend = m ? m.defend : null;
-    this.landed = null;               // the dice on the table once thrown (kept for the potion's choice)
     this.build();
     this.startTray();
     if (replay) this.resolve(replay);
@@ -76,48 +74,14 @@ class AttackThrow extends ThrowScreen {
     return super.stateText(s);
   }
 
-  // One throw: the attack itself, or the potion's reroll.
+  // Submit the attack to the server.
   submit() {
-    if (this.rerolling) return this.act("finish_attack", { hero: this.hid, reroll: true });
     const args = { hero: this.hid, monster: this.mid };
     if (this.weapon) args.weapon = this.weapon;
     return this.act("attack", args);
   }
 
-  // main.js, when the reply holds turn.attackRoll (the hero carries a Potion of Battle): the dice land on that roll,
-  // then the player rerolls or keeps it.
-  async rolled(atk) {
-    if (this.thrown || this.state === "done") return;
-    this.thrown = true;
-    this.setState("throwing");
-    this.landed = await this.tray.throw(atk, this.flick);
-    if (this.state === "done") return;
-    this.state = "choose";
-    const sk = atk.filter(f => f === "skull").length;
-    this.hint(`${sk} skull${sk === 1 ? "" : "s"}. Drink the ${POTION} to roll every die again?`);
-    this.$(".me").insertAdjacentHTML("beforeend", `<div class="choose">
-      <button type="button" class="btn brass" data-act="reroll">${icon("flask", 18)} Reroll</button>
-      <button type="button" class="btn blood" data-act="keep">Keep ${sk}</button></div>`);
-  }
-
-  // The potion's choice (main.js): reroll picks the dice up again and throws them at once; keep sends the roll on, and
-  // the monster defends against the dice already on the table.
-  async choose(reroll) {
-    if (this.state !== "choose") return;
-    const box = this.$(".choose"); if (box) box.remove();
-    if (reroll) {
-      this.rerolling = true; this.thrown = false; this.landed = null;
-      this.tray.hold(this.n);
-      this.setState("ready");
-      return this.go();
-    }
-    this.state = "sending";
-    const ok = await this.act("finish_attack", { hero: this.hid, reroll: false });
-    if (!ok && this.state === "sending") this.state = "choose";
-  }
-
-  // The server's "attack" event (main.js, from S.fx): the dice land on ev.atk (unless they are already down: the
-  // potion's roll kept), then the monster defends.
+  // The server's "attack" event (main.js, from S.fx): resolve the d20 + Xd6 combat roll.
   async resolve(ev) {
     if (this.state === "done" || this.resolving) return;
     this.resolving = true;
@@ -126,7 +90,7 @@ class AttackThrow extends ThrowScreen {
       await this.outcomeGdd(ev);
       return;
     }
-    const landed = this.landed || await this.tray.throw(ev.atk || [], this.flick);
+    const landed = await this.tray.throw(ev.atk || [], this.flick);
     if (this.state === "done") return;
     await this.outcome(landed, ev);
   }

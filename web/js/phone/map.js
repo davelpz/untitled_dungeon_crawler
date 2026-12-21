@@ -266,7 +266,7 @@ function mapScreen(hid, view, aspect, pick, mine, busy) {
     ${mine ? `<div class="legend"><span><i class="sw walk"></i>Walk there</span><span><i class="sw door"></i>Open the door</span>
       <span><i class="sw foe"></i>Attack</span><span><i class="sw trap"></i>Trap</span></div>${pickPanel(pick, busy)}` : ""}
     ${mine ? `<div class="row2"><button type="button" class="btn stone" data-act="mapclose">${icon("menu", 20)}Actions</button>
-      <button type="button" class="btn blood" data-act="end" ${busy || t.leaveBlock || t.attackRoll ? "disabled" : ""}>${icon("hourglass", 20)}End turn</button></div>` : ""}
+      <button type="button" class="btn blood" data-act="end" ${busy || t.leaveBlock ? "disabled" : ""}>${icon("hourglass", 20)}End turn</button></div>` : ""}
   </section>`;
 }
 

@@ -733,7 +733,6 @@ dread_spell("Fear")(_dread_effect("fear"))
 dread_spell("Tempest")(_dread_effect("actionsPenalty"))
 dread_spell("Sleep")(_dread_effect("sleep", break_at_once=True))
 dread_spell("Command")(_dread_effect("commanded", break_at_once=True))
-dread_spell("Dreadlights")(_dread_effect("dreadlights", break_at_once=True))
 
 
 @dread_spell("Rust")
@@ -791,12 +790,6 @@ def _escape(c: DreadCast) -> dict[str, Any] | None:
     return None
 
 
-@dread_spell("Summon Specters")
-def _summon_specters(c: DreadCast) -> dict[str, Any]:
-    return {"needs_ruling": "There is no Specter stat card in the game data. Ask Dave for the card, then place them "
-            "with place_monster."}
-
-
 @dread_spell("Ball of Flame")
 def _dread_ball_of_flame(c: DreadCast) -> None:
     tid, t = c.hero_target()
@@ -821,35 +814,6 @@ def _dread_ball_of_flame(c: DreadCast) -> None:
                      f"(rolls {res['d20']}+{res['accuracy']}={res['hitTotal']} vs Evasion {res['evasion']}).", True)
     c.result.update({**res, "target": tid, "damage": dmg})
     c.caption += f" at {the(tid, c.state)}"
-
-
-@dread_spell("Channel Dread")
-def _channel_dread(c: DreadCast) -> None:
-    tid, _ = c.hero_target()
-    roll = dice.roll_red(1)
-    total = roll[0] + max(0, int(c.adjacent_casters))
-    dmg = 0 if total <= 3 else 1 if total <= 5 else 2
-    c.state["dice"] = {"label": "Channel Dread", "red": roll}
-    c.result.update(target=tid, roll=roll, total=total,
-                    damage=fx_.damage_hero(c.state, tid, dmg, f"Channel Dread (rolls {roll[0]}, total {total})") if dmg else 0)
-    if not dmg:
-        log(c.state, f"{The(tid, c.state)} resists Channel Dread (total {total}).", True)
-    c.caption += f" on {the(tid, c.state)}"
-
-
-@dread_spell("Creeping Grasp")
-def _creeping_grasp(c: DreadCast) -> None:
-    tid, t = c.hero_target()
-    grasp = dice.roll_combat(1)
-    if grasp[0] == "skull":
-        c.result["damage"] = fx_.damage_hero(c.state, tid, 1, "Creeping Grasp")
-        if t.get("alive"):
-            fx_.add(t, "restrained", c.spell)
-    else:
-        log(c.state, f"The vines miss {the(tid, c.state)}.", True)
-    c.result.update(target=tid, roll=grasp, held=grasp[0] == "skull")
-    c.result.setdefault("damage", 0)
-    c.caption += f" on {the(tid, c.state)}"
 
 
 @dread_spell("Firestorm")

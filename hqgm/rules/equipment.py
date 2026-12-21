@@ -23,8 +23,6 @@ from .reveal import log
 from .schema import EquipmentSlots, GameState, Hero, Quest
 
 ACTIVE_SLOTS: tuple[str, ...] = ("mainHand", "offHand", "body", "accessory")
-ARMOR_SLOTS: tuple[str, ...] = ("body", "offHand", "accessory")  # compat alias for armory checks
-KIT_FIELDS = ("slots", "talismanMode", "thrownWeapons", "weapon", "weapons", "armorPieces", "diagonal", "worn")
 STAT_MOD_KEYS = ("accuracy", "power", "evasion", "armor", "movement")
 
 
@@ -322,40 +320,7 @@ def item_block(h: Hero, hid: str) -> str | None:
     return None
 
 
-# ----- Compatibility shims for untouched Phase 3/4 callers -----
-
-def artifact_bonus(hid: str, items: list[str]) -> dict[str, int]:
-    """Legacy compat shim (in GDD v1.4 accessories must be equipped in active slots to grant modifiers)."""
-    return {}
-
-
-def wear(state: GameState) -> list[str]:
-    """Legacy compat hook called by events.check (in GDD v1.4 gear equips via active slots)."""
-    return []
-
-
 def armor_pieces(h: Hero) -> list[str]:
     """Equipped non-weapon protective items (body/offHand/accessory)."""
     slots = hero_slots(h)
     return [str(slots[k]) for k in ("body", "offHand", "accessory") if slots.get(k)]
-
-
-def take_off(hero: Hero, piece: str) -> bool:
-    """Remove ``piece`` from whichever active slot holds it (e.g. Rust spell)."""
-    slots = hero_slots(hero)
-    for k in ACTIVE_SLOTS:
-        if slots.get(k) == piece:
-            slots[k] = None  # type: ignore[literal-required]
-            hero["slots"] = slots
-            return True
-    return False
-
-
-def wear_refusal(state: GameState, hid: str, item: str) -> str | None:
-    """Compat alias for :func:`equip_refusal`."""
-    return equip_refusal(state, hid, item)
-
-
-def put_on(state: GameState, hid: str, item: str) -> str:
-    """Compat alias for :func:`equip_from_backpack`."""
-    return equip_from_backpack(state, hid, item)

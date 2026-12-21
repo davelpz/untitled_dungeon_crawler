@@ -1,7 +1,6 @@
 // board/fx.js: Combat animation (state.fx), the battle panel, toasts and hero fall / rise effects.
 // Split out of the single board.js (issue #8); the modules share state through core.js.
 import { $, CS, esc, figMeta, H, HERO_META, MON_META, parseDoor, requestRender, S, shownHero, T, ui } from "./core.js";
-import { defend } from "./turn.js";
 import { el, faceInner, FACES, reduceMotion, renderBoard, renderSide } from "./view.js";
 import { combatLine, narrationDone, prefetch, say, who } from "./voice.js";
 import { fx3d } from "./view3d.js";
@@ -539,36 +538,6 @@ async function playFx(e) {
   if ((e.type === "defend" || (e.type === "mattack" && e.d20 != null)) && e.d) releaseHero(e.d.id);
   if (e.kill || e.fell || e.crit || (e.type !== "mattack" && e.dmg >= 2) || (e.d20 != null && e.dmg >= 4)) setTimeout(() => fx3d.shake(e.kill || e.fell || e.crit ? 1.5 : 1), T(220));
   if (!e.resume) say(combatLine(e.type, e, e.type === "mattack" && e.d20 == null ? mHits : e, `${e.fxId}:${e.pid || ""}:${e.type}`));
-  if (e.type === "mattack" && e.d20 == null && e.pid && mHits > 0 && (S.pending || []).some(p => p.id === e.pid)) {
-    // Hold the panel open until this hero rolls Defend, here or in the sidebar.
-    const hh = S.heroes[e.d.id] || (S.allies || {})[e.d.id];
-    box.querySelector(".skip").textContent = "";
-    // The count comes from the server (S.options.defendDice): potions, pits and Quest 10's gold change it.
-    const nd = ((S.options || {}).defendDice || {})[e.pid] ?? (hh ? hh.defend : 2);
-    cbD.innerHTML = `<button class="primary cbbtn" type="button">${esc(D.label)}: ${nd ? `roll ${nd} Defend dice` : "no Defend dice: take the blow"}</button>`;
-    const btn = cbD.querySelector("button");
-    btn.addEventListener("click", ev => { ev.stopPropagation(); btn.disabled = true; defend(e.pid); });
-    fxUnplayed.delete(e.pid); renderSide();
-    const dEv = await waitDefense(e.pid);
-    if (dEv) {
-      skipped = false; box.querySelector(".skip").textContent = "click to skip";
-      $("cbDn").textContent = "Defend (white shields block)";
-      R.className = "res"; Sb.classList.remove("on");
-      await tumbleDice(cbD, dEv.def || [], "white", "blk", isSkipped);
-      let bfx = () => {};
-      if (dEv.fell) { res = "FALLEN!"; cls = "hit"; sub = `${D.label} drops to 0 Body`; bfx = () => fxFlash(e.d.x, e.d.y, "#e0483f"); }
-      else if (!dEv.dmg) { res = "BLOCKED!"; cls = "blocked"; sub = `${D.label} takes no damage`; bfx = () => { fxFlash(e.d.x, e.d.y, "#5fbf73"); fxFloat(e.d.x, e.d.y, "BLOCKED", "#8fe0a0"); }; }
-      else { res = `-${dEv.dmg} BODY`; cls = "hit"; sub = `${D.label} has ${dEv.left} Body left`; bfx = () => { fxFlash(e.d.x, e.d.y, "#e0483f"); fxFloat(e.d.x, e.d.y, `-${dEv.dmg}`, "#ff7a70"); }; }
-      R.textContent = res; void R.offsetWidth; R.className = "res " + cls + " slam"; Sb.textContent = sub; Sb.classList.add("on");
-      try { bfx(); } catch (err) {}
-      releaseHero(e.d.id);
-      if (dEv.fell || dEv.dmg >= 2) fx3d.shake(dEv.fell ? 1.5 : 1);
-      say(combatLine("defend", e, dEv, `${dEv.fxId || e.fxId}:${e.pid}:defend`));
-      await fxWait(skipped ? 350 : T(1500));
-    }
-    box.classList.remove("show"); await fxWait(180);
-    return;
-  }
   await fxWait(skipped ? 350 : T(1500));
   clearDiceThrow();
   box.classList.remove("show"); await fxWait(180);

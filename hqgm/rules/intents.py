@@ -146,12 +146,6 @@ def sight(state: GameState, quest: Quest) -> Callable[[tuple[int, int], tuple[in
     return lambda a, b: can_see(state, quest, a, b)
 
 
-def monster_in_sight(state: GameState, quest: Quest, x: int, y: int) -> bool:
-    """Is any monster on the board in line of sight of (x, y)? (Courage ends the moment none is.)"""
-    sees = sight(state, quest)
-    return any(sees((x, y), (m["x"], m["y"])) for m in (state.get("monsters") or {}).values())
-
-
 def active_hero(state: GameState, hero: str | None = None) -> tuple[str, Hero]:
     """Public name for the turn check, used by the combat intents too."""
     return _active_hero(state, hero)
@@ -175,17 +169,13 @@ def start_move(state: GameState, hero: str | None = None) -> int:
     had_moved = bool(turn.get("movedThisTurn"))
     turns.spend_action(state, keep_move=True)
     st = equipment.effective_stats(hid, h)
-    mult = max([int(e.get("mult", 1)) for e in effects.get(h, "moveDice") + effects.get(h, "moveMult")] or [1])
-    bonus = sum(int(e.get("n", 0)) for e in effects.get(h, "moveBonus"))
-    srcs = [e["src"] for e in effects.get(h, "moveDice") + effects.get(h, "moveMult") + effects.get(h, "moveBonus")]
-    steps = st["movement"] * mult + bonus
+    move_mults = effects.get(h, "moveMult")
+    mult = max([int(e.get("mult", 1)) for e in move_mults] or [1])
+    srcs = [e["src"] for e in move_mults]
+    steps = st["movement"] * mult
     if h.get("carrying"):
         steps = max(1, steps // 2)
-    consumed_fx = (
-        effects.remove(h, "moveDice")
-        + effects.remove(h, "moveMult")
-        + effects.remove(h, "moveBonus")
-    )
+    consumed_fx = effects.remove(h, "moveMult")
     turn["moveRoll"] = turn["moveLeft"] = steps
     turn["sx"], turn["sy"] = h["x"], h["y"]
     turn["moved"] = False

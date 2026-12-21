@@ -26,8 +26,8 @@ import { setTitleStyle, TITLE_STYLES, titleStyle } from "../title/backdrop.js";
 
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 // The action bar's shortcut keys (board/keys.js), listed on the Keys tab.
-const KEY_NAMES = { roll: "Roll to move", undo: "Take back move", attack: "Attack", cast: "Cast spell",
-  treasure: "Search treasure", doors: "Search doors", traps: "Search traps", ask: "Ask Malakor", end: "End turn" };
+const KEY_NAMES = { roll: "Move", undo: "Take back move", attack: "Attack", cast: "Cast spell",
+  treasure: "Search treasure", traps: "Search traps & doors", ask: "Ask Malakor", end: "End turn" };
 
 // ---------- The pieces every tab is made of ----------
 // One setting: its name and explanation on the left, its control on the right. cls: "off" greys it out.

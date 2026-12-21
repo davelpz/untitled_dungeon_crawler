@@ -45,7 +45,6 @@ on them): the special powers of Phantom Blade and Fortune's Longsword. Orc's Ban
 
 from __future__ import annotations
 
-import copy
 from typing import Any, cast
 
 from .. import cards, roster, sets
@@ -55,7 +54,6 @@ from .figures import The, label, the
 from .schema import Campaign, CampaignHero, EquipmentSlots, GameState, Hero, Quest
 
 ELEMENTAL_SCHOOLS = ("Fire", "Water", "Earth", "Air")
-ARMOR_SLOTS = equipment.ARMOR_SLOTS
 
 
 def _card(name: str) -> dict[str, Any]:
@@ -601,7 +599,3 @@ def set_talisman_mode(campaign: Campaign, hid: str, mode: str) -> str:
         raise Illegal('Arcane Talisman mode must be "accuracy" or "power".')
     ch["talismanMode"] = mode
     return f"{The(hid, campaign)} sets Arcane Talisman mode to {mode}."
-
-
-def snapshot(campaign: Campaign) -> Campaign:
-    return copy.deepcopy(campaign)

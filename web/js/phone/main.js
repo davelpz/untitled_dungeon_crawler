@@ -329,9 +329,6 @@ function onState() {
   }
   phone.lastMove = mv;
   phone.booted = true;
-  // The Potion of Battle: the attack stopped after the roll (turn.attackRoll), so the dice land on it and wait.
-  const held = S.turn && S.turn.attackRoll;
-  if (held && phone.throw instanceof AttackThrow && phone.throw.state === "sending" && !phone.throw.rerolling) phone.throw.rolled(held.atk);
   // My turn starts: alert, and bring that hero's tab up.
   const turn = S.phase === "heroes" ? S.active : null;
   if (phone.lastActive !== undefined && turn !== phone.lastActive && turn && phone.mine.includes(turn)) {
@@ -436,11 +433,6 @@ function turnClick(a, b) {
     else { const c = dy.choices[+d.i]; if (c) sendIntent(c.action, c.args); }
     return true;
   }
-  if (a === "reroll" || a === "keep") {
-    if (phone.throw instanceof AttackThrow && phone.throw.state === "choose") phone.throw.choose(a === "reroll");
-    else sendIntent("finish_attack", { hero: hid, reroll: a === "reroll" });
-    return true;
-  }
   if (!myTurn()) return false;
   const sheet = phone.sheet;
   const SEND = { roll: ["start_move"], undo: ["undo_move"], end: ["end_turn"], throughdoor: ["through_door"], takegold: ["take_gold"], dropgold: ["drop_gold"] };
@@ -477,7 +469,6 @@ function turnClick(a, b) {
     if (o.target) { sheet.idx = +d.i; sheet.msg = ""; } else { turnAct("use_item", { hero: hid, item }); return true; }
   }
   else if (a === "usetarget") { turnAct("use_item", { hero: hid, item: ((S.items || {})[hid] || [])[+d.i], target: d.target }); return true; }
-  else if (a === "wear") { turnAct("wear_armor", { hero: hid, item: ((S.items || {})[hid] || [])[+d.i] }); return true; }
   else if (a === "searchgo") { turnAct("request", { hero: hid, kind: d.kind }); return true; }
   else if (a === "asksend") {
     const text = ($("askText") || {}).value || "";

@@ -49,7 +49,7 @@ from .. import cards, roster
 from ..board import cell_key, in_bounds, reg
 from . import effects as fx_
 from . import ending, equipment, turns
-from .combat import FISTS, defend_dice
+from .combat import FISTS
 from .figures import (
     ORTHOGONAL,
     door_refusal,
@@ -385,9 +385,4 @@ def hero_options(state: GameState) -> dict[str, Any]:
         "turn": turn_options(state),
         "dying": death_saves(state),
         "ending": ending.view(state),
-        "defendDice": {
-            p["id"]: defend_dice(state, state["heroes"][p["hero"]])
-            for p in state.get("pending") or []
-            if not p.get("ally") and p.get("hero") in (state.get("heroes") or {})
-        },
     }

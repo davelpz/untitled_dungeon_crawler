@@ -38,9 +38,8 @@ function renderDice() {
   if (d && d.fx && ui.heldDice) return;        // a spell's resist roll: not before its dice are thrown (fx.js playSpell)
   box.classList.toggle("empty", !d);           // the 3D HUD hides the tray until the first roll
   // In the 3D HUD the battle panel (fx.js) rolls and shows combat dice, so the tray keeps to movement rolls: a
-  // combat roll there would give the result away before the panel's dice land. The exception is a Potion of
-  // Battle roll waiting for Reroll or Keep, which only the tray shows.
-  box.classList.toggle("combat", !!(d && (d.combat || d.d20 != null)) && !(S.turn && S.turn.attackRoll));
+  // combat roll there would give the result away before the panel's dice land.
+  box.classList.toggle("combat", !!(d && (d.combat || d.d20 != null)));
   if (!d) {
     box.innerHTML = `<span class="label">No roll yet</span><div class="faces"></div>`;
     lastDiceSig = null;
@@ -138,11 +137,9 @@ function renderBoard() {
     }
   }
   // furniture
-  const furn = Object.values(S.furniture||{});
-  const hidF = [];   // the #zargon peek view no longer gets hidden furniture (the quest map stays on the server)
-  for (const [list, ghost] of [[furn,false],[hidF,true]]) for (const f of list) {
-    const gg = el("g", { opacity: ghost ? .35 : 1 }, g);
-    el("rect", { x:f.x*CS+4, y:f.y*CS+4, width:f.w*CS-8, height:f.h*CS-8, rx:4, fill: f.t==="chest" ? "#8b5a2b" : "#6e5a4b", stroke:"#2b211b", "stroke-width":2, "stroke-dasharray": ghost ? "5 4" : "" }, gg);
+  for (const f of Object.values(S.furniture||{})) {
+    const gg = el("g", {}, g);
+    el("rect", { x:f.x*CS+4, y:f.y*CS+4, width:f.w*CS-8, height:f.h*CS-8, rx:4, fill: f.t==="chest" ? "#8b5a2b" : "#6e5a4b", stroke:"#2b211b", "stroke-width":2 }, gg);
     const lbl = FURN_LABEL[f.t] || f.t || "Furniture";
     const tall = f.h > f.w, room = (tall ? f.h : f.w) * CS - 10;
     const fs = Math.max(7, Math.min(12, room / (lbl.length * 0.56)));
@@ -150,10 +147,8 @@ function renderBoard() {
     el("text", { x:tx, y:ty+fs*0.35, "text-anchor":"middle", "font-size": fs.toFixed(1), fill:"#f2ebdb", "font-weight":700, transform: tall ? `rotate(-90 ${tx} ${ty})` : "" }, gg, lbl);
   }
   // blocked squares
-  const blk = Object.values(S.blocked||{});
-  const hidB = [];
-  for (const [list, ghost] of [[blk,false],[hidB,true]]) for (const b of list) {
-    const gg = el("g", { opacity: ghost ? .35 : 1 }, g);
+  for (const b of Object.values(S.blocked||{})) {
+    const gg = el("g", {}, g);
     el("rect", { x:b.x*CS+1, y:b.y*CS+1, width:CS-2, height:CS-2, fill:"#4a4040", stroke:"#1e1818", "stroke-width":2 }, gg);
     el("path", { d:`M${b.x*CS+6} ${b.y*CS+6} L${b.x*CS+CS-6} ${b.y*CS+CS-6} M${b.x*CS+CS-6} ${b.y*CS+6} L${b.x*CS+6} ${b.y*CS+CS-6}`, stroke:"#9b8f8f", "stroke-width":3 }, gg);
   }
@@ -271,34 +266,33 @@ function renderBoard() {
       arr.forEach((m, i) => dupNums.set(m.id, i + 1));
     }
   }
-  const hidM = [];
   const near = new Set((to && to.near) || []);
   const canStrike = S.turn && ((S.turn.actionsLeft ?? 0) > 0 || (S.turn.freeAttacks ?? 0) > 0);
-  for (const [list, ghost] of [[mons,false],[hidM,true]]) for (const m of list) {
-    const adj = !ghost && near.has(m.id);
-    const gg = el("g", { opacity: ghost ? .4 : 1, class: (!ghost) ? "cell-hot" : "" }, g);
-    const lu = !ghost && lungeOf("m:" + m.id);
+  for (const m of mons) {
+    const adj = near.has(m.id);
+    const gg = el("g", { class: "cell-hot" }, g);
+    const lu = lungeOf("m:" + m.id);
     if (lu) { gg.classList.add("lunge"); gg.setAttribute("style", `--lx:${lu.dx}px;--ly:${lu.dy}px;animation-delay:-${lu.ms}ms`); }
     const cx = (m.x+.5)*CS, cy = (m.y+.5)*CS;
-    const spellAim = !ghost && !!(ui.spellTarget && ui.spellTarget.targetKind === "monster");
+    const spellAim = !!(ui.spellTarget && ui.spellTarget.targetKind === "monster");
     const spellPicked = spellAim && ui.spellTarget.target === m.id;
-    el("circle", { cx, cy, r:16, fill: m.name ? "#1f4d2c" : "#2f6a3c", stroke: spellPicked ? "#e7c573" : (spellAim ? "#5ce1e6" : (ui.selected===m.id ? "#d1a84c" : (adj && canStrike ? "#e0483f" : "#0f2416"))), "stroke-width": spellPicked ? 5 : (spellAim || ui.selected===m.id || (adj && canStrike) ? 4 : 2.5), "stroke-dasharray": ghost ? "4 3" : "" }, gg);
+    el("circle", { cx, cy, r:16, fill: m.name ? "#1f4d2c" : "#2f6a3c", stroke: spellPicked ? "#e7c573" : (spellAim ? "#5ce1e6" : (ui.selected===m.id ? "#d1a84c" : (adj && canStrike ? "#e0483f" : "#0f2416"))), "stroke-width": spellPicked ? 5 : (spellAim || ui.selected===m.id || (adj && canStrike) ? 4 : 2.5) }, gg);
     el("text", { x:cx, y:cy+5, "text-anchor":"middle", "font-size":13, "font-weight":700, fill:"#f2ebdb" }, gg, MON_META[m.t][1]);
     const mHp = hpOf(m), mMax = maxHpOf(m);
-    if (!ghost && mMax > 1) {
+    if (mMax > 1) {
       const bw = 26, bh = 4, pct = Math.max(0, Math.min(1, mHp / mMax));
       el("rect", { x:cx-bw/2, y:cy+12, width:bw, height:bh, rx:1, fill:"#2a2020" }, gg);
       el("rect", { x:cx-bw/2, y:cy+12, width:Math.round(bw*pct), height:bh, rx:1, fill:"#6fae6a" }, gg);
     }
     if (m.name) el("text", { x:cx, y:cy-19, "text-anchor":"middle", "font-size":11, "font-weight":700, fill:"#1f4d2c" }, gg, m.name);
-    const dNum = !ghost ? dupNums.get(m.id) : null;
+    const dNum = dupNums.get(m.id);
     if (dNum) {
       el("circle", { cx:cx-13, cy:cy-13, r:8, fill:"#141118", stroke:"#f2e8d4", "stroke-width":1.5 }, gg);
       el("text", { x:cx-13, y:cy-9.5, "text-anchor":"middle", "font-size":10, "font-weight":800, fill:"#fff" }, gg, String(dNum));
     }
     const asleep = hasFx(m, "sleep"), staggered = (m.actionsPenalty || 0) > 0, chilled = (m.movePenalty || 0) > 0;
     if (asleep || staggered) el("text", { x:cx+14, y:cy-10, "text-anchor":"middle", "font-size":12, "font-weight":800, fill:"#86a3e0" }, gg, asleep ? "Zz" : "!");
-    if (!ghost) gg.addEventListener("click", () => {
+    gg.addEventListener("click", () => {
       if (ui.spellTarget && ui.spellTarget.targetKind === "monster") { pickSpellTarget(m.id, "monster"); return; }
       ui.selected = ui.selected===m.id ? null : m.id; requestRender();
     });
@@ -425,7 +419,6 @@ function renderSide() {
   const freeze = is3d && ui.busy && live.children.length;
   if (freeze) live.querySelectorAll("button").forEach(x => { x.disabled = true; });
   const a = freeze ? document.createElement("div") : live; if (!freeze) a.innerHTML = ""; let hint = "";
-  $("hint").classList.remove("targeting");
   // Between quests (phase "armory") the board shows no buttons: the armory and the quest book are on the title
   // screen, which is up then (board/questbook.js checkQuestBook, board/title.js).
   // ``key``: the shortcut action in board/keys.js (roll, undo, attack, cast, treasure, doors, traps, ask, end).
@@ -446,14 +439,6 @@ function renderSide() {
     let sel = ui.selected && monsNow[ui.selected];
     if ((!sel || !near.includes(sel)) && near.length === 1) sel = near[0];
     const adj = sel && near.includes(sel);
-    if (t.attackRoll) {
-      // Potion of Battle: the attack dice are rolled and shown in the tray; the monster has not defended yet.
-      const sk = t.attackRoll.atk.filter(f => f === "skull").length;
-      btn("Reroll (Potion of Battle)", () => send("finish_attack", { hero: S.active, reroll: true }), ui.busy, "brass wide");
-      btn(`Keep the roll (${sk} skull${sk === 1 ? "" : "s"})`, () => send("finish_attack", { hero: S.active, reroll: false }), ui.busy, "primary wide");
-      $("hint").textContent = "Drink the Potion of Battle to reroll all your attack dice (the new roll stands), or keep this roll.";
-      return renderHeroCards();
-    }
     if (ui.spellTarget && ui.spellTarget.caster !== S.active) ui.spellTarget = null;
     if (ui.spellTarget && ui.spellTarget.target) {
       const ok = ui.spellTarget.targetKind === "hero"
@@ -575,7 +560,6 @@ function renderSide() {
     if (t.leaveBlock) hint = "The ceiling is coming down! Click a square next to you to scramble clear: that ends your turn.";
     else if ((to.jumps || []).length && !hint) hint = "Blue squares: jump the trap (2 moves, a skull means you fall in).";
     if (hint) { /* a trap hint (above) wins */ }
-    else if (to.again && near.length) hint = `${to.again.weapon}: you may attack ${to.again.vs === "orc" ? "an orc" : "a " + to.again.vs} once more.`;
     else if (near.length > 1 && !adj && (canAct || fa > 0)) hint = "Several monsters are in reach (red rings). Click the one to attack.";
     else if (ui.selected && monsNow[ui.selected] && !opts.length) hint = "Move next to a monster to attack it.";
     else if (!target && Object.values(to.attacks || {}).some(l => l.some(o => o.how === "shoot" || o.how === "throw"))) hint = "Click a monster to shoot or throw at it.";

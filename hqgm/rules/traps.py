@@ -73,7 +73,6 @@ from .figures import (
     blocker_at,
     free_neighbours,
     hero_at,
-    in_pit,
     known_traps,
     label,
     monster_squares,
@@ -81,7 +80,7 @@ from .figures import (
 )
 from .geometry import can_melee, step_edge_blocks
 from .reveal import log, reveal_from
-from .schema import Ally, GameState, Hero, Monster, Quest, QuestTrap, Trap
+from .schema import GameState, Hero, Quest, QuestTrap, Trap
 from .turns import end_turn, finish_action
 
 SQUARE_KINDS = ("pit", "spear", "block")
@@ -111,21 +110,6 @@ def square_trap(state: GameState, quest: Quest, x: int, y: int) -> dict[str, Any
         return None                 # the two late-quest blocks are handled by on_step itself (issue #40)
     k = known_traps(state).get(key)
     return {"kind": t["kind"], "known": bool(k), "sprung": bool(k and k.get("sprung"))}
-
-
-def hero_dice(state: GameState, h: Hero | Ally, n: int) -> int:
-    """Combat dice for a hero, one fewer in a pit but never below 1 (p.17). Dice already at 0 stay 0
-    (a sleeping hero rolls none)."""
-    if n > 0 and in_pit(state, h["x"], h["y"]):
-        return max(1, n - 1)
-    return n
-
-
-def monster_dice(state: GameState, m: Monster, n: int) -> int:
-    """Combat dice for a monster, one fewer in a pit (p.17). The floor of 1 is for heroes only."""
-    if in_pit(state, m["x"], m["y"]):
-        return max(0, n - 1)
-    return n
 
 
 def _has_tool_kit(state: GameState, hid: str) -> bool:

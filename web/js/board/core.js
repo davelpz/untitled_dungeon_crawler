@@ -7,7 +7,7 @@ import { H, isWallEdge, K, reg, REGION, ROOMS, W } from "../layout.js";
 
 // ---------- Fixed gameboard (the printed board, same for every quest) ----------
 // Its size, rooms and walls (W, H, ROOMS, REGION, reg, isWallEdge, K) are js/layout.js, shared with the 3D view.
-const CS = 40, PAD = 0;
+const CS = 40;
 const SLOW = 1.1;                       // global animation slow-down (1 = original speed); keep --slow in the CSS in step
 const T = ms => Math.round(ms * SLOW);
 
@@ -65,7 +65,6 @@ let S = null;   // S = game/state. The private quest map never reaches the brows
 // animating a move
 const peek = () => location.hash === "#zargon";
 const $ = id => document.getElementById(id);
-const edgeKey = (d,x,y) => d + ":" + x + ":" + y;  // V:x:y = between (x-1,y)|(x,y); H:x:y = between (x,y-1)/(x,y)
 
 function setStatus(t) { $("status").textContent = t; }
 function showMsg(t) { const m = $("msg"); if (!t) { m.hidden = true; return; } m.hidden = false; m.textContent = t; }
@@ -196,7 +195,6 @@ export const ui = {
   lastRound: null,
   portraits: {},     // hero id or "zargon" -> a picture of its 3D model (view3d.js), for the HUD's rail
   phones: { heroes: {}, phones: 0 },   // who plays from a phone (table/phones, board/phones.js; issue #106)
-  resetArmed: false,
   selected: null,
   spellTarget: null,   // { caster, spell, desc, msg } when picking a monster target directly on the board
   title: true,         // the title screen is up (board/title.js): the board draws behind it, but nothing pops up
@@ -245,4 +243,4 @@ function shownState() {
   return { ...S, ...map, heroes, monsters: shownMonsters() };
 }
 
-export { $, act, acting, adopt, allyMeta, busyWhile, CARD_FILES, CS, edgeKey, esc, escortedBy, exploredSet, figMeta, FURN_LABEL, FX_BAD, FX_LABEL, fxChips, H, hasFx, HERO_META, heroName, heroOpt, hpOf, isWallEdge, K, knownTraps, lastActError, livingAllies, loadRoster, maxHpOf, MON_META, onRender, OPT, PAD, parseDoor, peek, reg, REGION, requestRender, rockSet, ROOMS, S, safeRender, send, setStatus, showMsg, shownHero, shownLog, shownMonsters, shownState, SLOW, spellSchoolsOf, T, theFig, theHero, TOPT, TRAP_NAME, W };
+export { $, act, acting, adopt, allyMeta, busyWhile, CARD_FILES, CS, esc, escortedBy, exploredSet, figMeta, FURN_LABEL, FX_BAD, FX_LABEL, fxChips, H, hasFx, HERO_META, heroName, heroOpt, hpOf, isWallEdge, K, knownTraps, lastActError, livingAllies, loadRoster, maxHpOf, MON_META, onRender, OPT, parseDoor, peek, reg, REGION, requestRender, rockSet, ROOMS, S, safeRender, send, setStatus, showMsg, shownHero, shownLog, shownMonsters, shownState, SLOW, spellSchoolsOf, T, theFig, theHero, TOPT, TRAP_NAME, W };

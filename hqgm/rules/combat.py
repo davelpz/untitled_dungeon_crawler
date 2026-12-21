@@ -12,7 +12,7 @@ immediately drink a Potion of Healing to survive (GDD section 3.3).
 
 from __future__ import annotations
 
-from typing import Any, cast
+from typing import Any
 
 from .. import cards, dice
 from ..roster import has_ability, has_tag, monster_name, the_monster
@@ -22,7 +22,7 @@ from .allies import fall as ally_fall
 from .figures import The, can_see, label, mref, the
 from .geometry import can_melee, can_melee_diagonal
 from .reveal import log
-from .schema import GameState, Hero, Monster, Quest
+from .schema import GameState, Monster, Quest
 from .turns import end_turn
 
 FISTS = "fists"
@@ -32,18 +32,6 @@ def _weapon_card(name: str | None) -> dict[str, Any]:
     if not name or name == FISTS:
         return {}
     return cards.find(name, "armory") or cards.find(name, "artifacts") or {}
-
-
-def hero_weapons(h: Hero) -> list[str]:
-    """Equipped mainHand weapon (compat helper)."""
-    w = equipment.hero_slots(h).get("mainHand") or h.get("weapon")
-    return [w] if w else []
-
-
-def usable_weapon(hid: str, name: str) -> bool:
-    """Is ``name`` a mainHand weapon card hero ``hid`` may wield?"""
-    card = _weapon_card(name)
-    return card.get("slot") in ("mainHand", "weapon") and hid not in (card.get("notFor") or [])
 
 
 def resolve_strike(
@@ -487,41 +475,3 @@ def attack_now(state: GameState, mid: str, hid: str, fx: dict[str, Any], tag: st
     if state.get("phase") == "heroes" and state.get("active") == hid and not state["heroes"][hid].get("alive"):
         end_turn(state)
     return res
-
-
-# ----- Compatibility shims for untouched Phase 4/5 callers -----
-
-def attack_dice(state: GameState, h: Hero, m: Monster, weapon: str) -> int:
-    """Power dice count for hero ``h`` (compat helper for options.py until Phase 4)."""
-    return int(h.get("power") or 1)
-
-
-def defend_dice(state: GameState, h: Hero) -> int:
-    """Defense is passive (Evasion + Armor) in GDD v1.4; returns 0."""
-    return 0
-
-
-def finish_attack(state: GameState, hid: str, reroll: bool, fx: dict[str, Any], rev: int | None = None) -> None:
-    raise Illegal("Attacks resolve immediately in this ruleset.")
-
-
-def defend(state: GameState, pid: str | None, fx: dict[str, Any]) -> None:
-    raise Illegal("Defense is passive (Evasion & Armor); there is no defense roll.")
-
-
-def hold(h: Hero, name: str) -> None:
-    """Compat helper: equip ``name`` into mainHand slot."""
-    slots = equipment.hero_slots(h)
-    slots["mainHand"] = name
-    h["slots"] = slots
-    h["weapon"] = name
-
-
-def part_with(h: Hero, name: str) -> None:
-    """Compat helper: remove ``name`` from mainHand slot."""
-    slots = equipment.hero_slots(h)
-    if slots.get("mainHand") == name:
-        slots["mainHand"] = None
-        h["slots"] = slots
-        h["weapon"] = None
-    cast(dict[str, Any], h).pop("diagonal", None)
