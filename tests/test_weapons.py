@@ -52,6 +52,13 @@ def test_staff_and_spear_attack_diagonally(rig):
     combat.attack(s, "wizard", "or1", FX, weapon="Staff")
     assert s["fx"]["ev"][0]["hit"] is True
 
+    rig(reds=(18, 4, 4, 4))
+    s2 = turn_of("barbarian", orc("or1", 2, 16, hp=12))
+    s2["heroes"]["barbarian"].update(x=1, y=15)
+    _equip(s2, "barbarian", "Spear")
+    combat.attack(s2, "barbarian", "or1", FX, weapon="Spear")
+    assert s2["fx"]["ev"][0]["hit"] is True
+
 
 def test_spirit_blade_bonus_power_against_undead(rig):
     rig(reds=(18, 3, 3, 3, 3, 3))

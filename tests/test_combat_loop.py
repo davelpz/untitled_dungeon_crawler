@@ -5,20 +5,10 @@ from __future__ import annotations
 import json
 
 import pytest
+from rigs import FixedRng
 
 from hqgm import dice, roster, sets
 from hqgm.rules import Illegal, after_change, combat, effects, equipment, intents, items, tactics, turns, zargon
-
-
-class FixedRng:
-    def __init__(self, ints: list[int]):
-        self._ints = list(ints)
-
-    def randint(self, a: int, b: int) -> int:
-        return self._ints.pop(0)
-
-    def choice(self, seq):
-        return seq[0]
 
 
 def _q1():

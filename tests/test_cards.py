@@ -37,12 +37,12 @@ def test_every_spell_card_in_play_has_a_handler():
 
 
 def test_every_usable_item_in_play_has_a_handler():
-    """Potions, Holy Water and the artifacts that are invoked. Passive and worn cards are never used; the
-    Tool Kit works through disarm (hqgm.rules.traps)."""
+    """Potions and relics that are invoked. Passive and worn cards are never used; the
+    Toolkit works through disarm (hqgm.rules.traps)."""
     usable = set()
     for deck in ("treasure", "armory", "artifacts"):
         for c in cards.all_cards()[deck]:
-            if not cards.in_play(c) or c.get("passive") or c.get("slot") in WORN_SLOTS or c["name"] == "Tool Kit":
+            if not cards.in_play(c) or c.get("passive") or c.get("slot") in WORN_SLOTS or c["name"] == "Toolkit":
                 continue
             if deck == "treasure" and c.get("type") != "potion":
                 continue

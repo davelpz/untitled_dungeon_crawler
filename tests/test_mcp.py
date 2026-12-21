@@ -82,8 +82,12 @@ async def exercise(s: ClientSession) -> None:
                                                     "if_version": state["version"]}))
     assert stale["ok"] is False and stale["error"] == "version_conflict" and stale["version"] == ok["version"]
 
-    roll = payload(await s.call_tool("roll_dice", {"combat": 3, "red": 2}))
-    assert len(roll["combat"]) == 3 and len(roll["red"]) == 2 and roll["redTotal"] == sum(roll["red"])
+    roll = payload(await s.call_tool("roll_dice", {"d20": 2, "d6": 3}))
+    assert len(roll["d20"]) == 2 and all(1 <= v <= 20 for v in roll["d20"])
+    assert len(roll["d6"]) == 3 and all(1 <= v <= 6 for v in roll["d6"]) and roll["d6Total"] == sum(roll["d6"])
+
+    legacy_roll = payload(await s.call_tool("roll_dice", {"combat": 3, "red": 2}))
+    assert len(legacy_roll["combat"]) == 3 and len(legacy_roll["red"]) == 2 and legacy_roll["redTotal"] == sum(legacy_roll["red"])
 
     names = {t.name for t in (await s.list_tools()).tools}
     assert not names & {"draw_treasure", "reset_deck"}          # gone: they wrote the deck outside change() (#124)

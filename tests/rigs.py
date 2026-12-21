@@ -33,9 +33,22 @@ class Dice:
         return r
 
 
+class FixedRng:
+    """Scripted sequence of randint() values for deterministic d20+d6 tests."""
+
+    def __init__(self, ints: list[int]):
+        self._ints = list(ints)
+
+    def randint(self, a: int, b: int) -> int:
+        return self._ints.pop(0)
+
+    def choice(self, seq):
+        return seq[0]
+
+
 def orc(mid, x, y, **kw):
     m = {"id": mid, "t": "orc", "x": x, "y": y, "name": None,
-         "hp": 7, "maxHp": 7, "movement": 6, "accuracy": 2, "power": 2, "evasion": 11, "armor": 2}
+         "hp": 7, "maxHp": 7, "movement": 6, "accuracy": 2, "power": 2, "evasion": 10, "armor": 1}
     if "move" in kw:
         kw = {**kw, "movement": kw["move"]}
     if "body" in kw:
@@ -64,14 +77,6 @@ def search_state(hero: str, x: int, y: int, kind: str = "treasure") -> dict:
     s = turn_of(hero)
     s["heroes"][hero].update(x=x, y=y)
     s["requests"] = [{"hero": hero, "kind": kind, "round": 1, "x": x, "y": y}]
-    return s
-
-
-def ranged_state(hero: str, hx: int, hy: int, *monsters, weapons=None) -> dict:
-    s = turn_of(hero, *monsters)
-    s["heroes"][hero].update(x=hx, y=hy)
-    if weapons is not None:
-        s["heroes"][hero]["weapons"] = weapons
     return s
 
 
