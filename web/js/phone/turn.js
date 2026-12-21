@@ -7,8 +7,8 @@
 // send anything or keep any state (main.js does both, from data-act on the buttons), or decide what is allowed. Every
 // button comes from S.options (hqgm/rules/options.py: turn, heroes, dying), the same list the big screen draws its
 // buttons from; the server checks again when the intent arrives.
-import { esc, HERO_META, heroOpt, hpOf, maxHpOf, MON_META, S, theHero, TOPT, TRAP_NAME } from "../board/core.js";
-import { cap, figureStats } from "../shared.js";
+import { allyMeta, esc, escortedBy, HERO_META, heroOpt, MON_META, S, theHero, TOPT, TRAP_NAME } from "../board/core.js";
+import { cap, EQUIP_SLOTS, figureStats } from "../shared.js";
 import { hearts, heroArt, icon, medal, monsterArt, zargonArt } from "./art.js";
 import { attackTitle } from "./attack.js";
 import { theMonster } from "./defend.js";
@@ -28,6 +28,12 @@ const actionsLeftOf = t => t.actionsLeft ?? (t.actionDone ? 0 : 1);
 function waysToAttack(mid) { return (tOpt().attacks || {})[mid] || []; }
 // The monsters this hero can attack now, nearest first as the server lists them.
 function targets() { return (tOpt().near || []).map(id => (S.monsters || {})[id]).filter(Boolean); }
+// Legal monster targets for an active hero ability (melee-only abilities require melee/fists reach).
+function abilityTargets(ab) {
+  const near = targets();
+  if (!ab || !ab.meleeOnly) return near;
+  return near.filter(m => waysToAttack(m.id).some(w => w.how === "melee" || w.how === "fists"));
+}
 
 // What the turn's line says: what is left to do, as the big screen's banner says it.
 function turnLine(t) {
@@ -39,11 +45,14 @@ function turnLine(t) {
   return "No actions left. End the turn when ready.";
 }
 
-// The banner's line: the round and remaining action pips.
+// The banner's line: the round, remaining action pips, and any free attacks/steps.
 function bannerLine(t) {
   const left = actionsLeftOf(t);
   const pips = "\u25cf".repeat(Math.min(2, left)) + "\u25cb".repeat(Math.max(0, 2 - left));
-  return `Round ${S.round || 1} · ${pips} ${plural(left, "action")} left`;
+  const extras = [];
+  if ((t.freeAttacks || 0) > 0) extras.push(`+${t.freeAttacks} Free Attack`);
+  if ((t.freeSteps || 0) > 0) extras.push(`+${plural(t.freeSteps, "Free Step")}`);
+  return `Round ${S.round || 1} · ${pips} ${plural(left, "action")} left${extras.length ? " · " + extras.join(" · ") : ""}`;
 }
 
 // Fixed Movement: Start Move (1 Action), or show squares left + Walk on the map.
@@ -88,7 +97,7 @@ function actionTiles(hid, t, busy) {
   const activeAb = (heroOpt(hid).abilities || []).filter(ab => !ab.passive && !ab.trigger);
   for (const ab of activeAb) {
     const cd = ab.cooldownLeft || 0;
-    const usable = canAct && cd === 0 && (ab.target === "self" || near.length > 0);
+    const usable = canAct && cd === 0 && (ab.target === "self" || abilityTargets(ab).length > 0);
     out.push(tile("ability", iconLead("star", "#f0cf78"), ab.name,
       cd > 0 ? `Cooldown ${cd}T` : ab.target === "self" ? "1 Action · self" : "1 Action · pick target",
       busy || !usable, `data-ab="${esc(ab.name)}"`));
@@ -102,14 +111,24 @@ function actionTiles(hid, t, busy) {
     out.push(tile("disarm", iconLead("tool", "#f0cf78"), "Disarm (1A)", `the ${TRAP_NAME[tr.kind] || "trap"}`, busy || !canAct, `data-x="${tr.x}" data-y="${tr.y}"`));
   }
   const usable = (heroOpt(hid).items || []).filter(o => o.use || o.equip);
-  const hasTalisman = ((S.heroes[hid] || {}).slots || {}).accessory === "Arcane Talisman";
-  if (usable.length || hasTalisman) out.push(tile("items", iconLead("flask", "#8fd19a"), "Items & Gear", usable.map(o => o.name).slice(0, 2).join(", ") || "Arcane Talisman", busy));
+  const hNow = S.heroes[hid] || {};
+  const slots = hNow.slots || {};
+  const hasEquipped = !hNow.taken && EQUIP_SLOTS.some(([k]) => !!slots[k]);
+  const hasTalisman = slots.accessory === "Arcane Talisman";
+  if (usable.length || hasTalisman || hasEquipped) {
+    const sub = usable.map(o => o.name).slice(0, 2).join(", ") || (hasTalisman ? "Arcane Talisman" : "Equip / unequip");
+    out.push(tile("items", iconLead("flask", "#8fd19a"), "Items & Gear", sub, busy));
+  }
   const wide = [];
   for (const vid of to.freeVines || []) wide.push(`<button type="button" class="btn stone" data-act="free" data-hero="${vid}" ${busy || !canAct ? "disabled" : ""}>${vid === hid ? "Break free of the vines" : `Free ${esc(theHero(vid))}`}</button>`);
   for (const fid of to.pickUp || []) wide.push(`<button type="button" class="btn stone" data-act="pickup" data-f="${esc(fid)}" ${busy ? "disabled" : ""}>Pick up the chest</button>`);
   if (to.throughDoor) wide.push(`<button type="button" class="btn brass" data-act="throughdoor" ${busy ? "disabled" : ""}>Through the door</button>`);
   if (to.takeGold) wide.push(`<button type="button" class="btn stone" data-act="takegold" ${busy ? "disabled" : ""}>${icon("coin", 18, "#f0cf78")}Take the gold</button>`);
   if (to.dropGold) wide.push(`<button type="button" class="btn stone" data-act="dropgold" ${busy ? "disabled" : ""}>Put down the gold</button>`);
+  const ally = escortedBy(hid);
+  if (ally && t.allyRoll == null) {
+    wide.push(`<button type="button" class="btn brass" data-act="allyroll" data-ally="${esc(ally.id)}" ${busy || t.leaveBlock ? "disabled" : ""}>${icon("boot", 18)}Move ${esc(allyMeta(ally).label)} (${ally.movement ?? 4} sq)</button>`);
+  }
   let note = "";
   if (canAct && !open.length) note = why.treasure || why.traps_and_secrets || "";
   return `<div class="acts">${out.join("")}</div>${wide.join("")}${note ? `<p class="hint small why">${esc(note)}</p>` : ""}`;
@@ -134,6 +153,7 @@ function waiting(hid) {
 // ``rolling``: the red dice are rolling across the screen (the result shows once they land).
 function turnScreen(hid, mine, notice, busy, faces, rolling) {
   const h = S.heroes[hid], t = S.turn || {};
+  const st = figureStats(h);
   const escort = t.allyRoll != null;
   return `<section class="screen turn">
     <div class="col">
@@ -142,8 +162,10 @@ function turnScreen(hid, mine, notice, busy, faces, rolling) {
         <div><div class="bt">Your turn</div><div class="bs">${esc(bannerLine(t))}</div></div>
         <button type="button" class="iconbtn" data-act="menu" aria-label="Menu">${icon("menu", 22)}</button></div>
       ${notice ? `<div class="notice">${esc(notice)}</div>` : ""}
-      <div class="vitals"><span class="row">${hearts(hpOf(h), maxHpOf(h), 15)} <b>${hpOf(h)}/${maxHpOf(h)}</b></span>
-        <span>${icon("shield", 15, "#e8dbbd")} ${h.evasion ?? 10} / ${typeof h.armor === "number" ? h.armor : 0}</span>
+      <div class="vitals"><span class="row">${hearts(st.hp, st.maxHp, 15)} <b>${st.hp}/${st.maxHp}</b></span>
+        <span>${icon("sword", 15, "#ff8f86")} +${st.accuracy} · ${st.power}d6</span>
+        <span>${icon("shield", 15, "#e8dbbd")} ${st.evasion} / ${st.armor}</span>
+        <span>${icon("boot", 15, "#c9bca6")} ${st.movement}</span>
         <span class="gold">${icon("coin", 17, "#f0cf78")}${h.gold || 0}</span></div>
       ${fxChips(h)}
       ${t.leaveBlock ? '<div class="notice">The ceiling is coming down! Scramble clear on the map: that ends your turn.</div>' : ""}
@@ -201,14 +223,15 @@ function attackSheet(hid, sheet) {
 function abilitySheet(hid, sheet) {
   const ab = (heroOpt(hid).abilities || []).find(a => a.name === sheet.ability);
   if (!ab) return closedSheet("Ability unavailable.");
-  const near = targets();
+  const near = abilityTargets(ab);
+  const emptyMsg = ab.meleeOnly ? "No monster in melee reach." : "No monster in reach.";
   const opts = near.map(m => `<button type="button" class="tgt" data-act="abilitygo" data-ab="${esc(ab.name)}" data-target="${esc(m.id)}">
     ${medal(monsterArt(m), 44, { ring: RED })}<span>${esc(monName(m))}</span></button>`).join("");
   return `<div class="sheetbox spells" role="dialog" aria-label="${esc(ab.name)}">
     <div class="grab"></div><h1 class="sh">${esc(ab.name)}</h1>
     <div class="panel spelltext"><b>${esc(ab.name)}</b><small>${esc(ab.text || "")}</small></div>
     <div class="orn">Choose target</div>
-    <div class="targets">${opts || '<span class="muted">No monster in reach.</span>'}</div>
+    <div class="targets">${opts || `<span class="muted">${emptyMsg}</span>`}</div>
     ${sheetMsg(sheet)}
     <button type="button" class="btn ghost" data-act="sheetclose">Not now</button>
   </div>`;
@@ -251,11 +274,20 @@ function spellSheet(hid, sheet) {
 // The items this hero can use (or put on) now; one that needs a target asks for it.
 function itemSheet(hid, sheet) {
   const io = heroOpt(hid).items || [], items = (S.items || {})[hid] || [], h = S.heroes[hid] || {};
-  const hasTalisman = ((h.slots || {}).accessory === "Arcane Talisman");
+  const slots = h.slots || {}, thrown = new Set(h.thrownWeapons || []);
+  const canAct = actionsLeftOf(S.turn || {}) > 0 && !h.taken;
+  const hasTalisman = slots.accessory === "Arcane Talisman";
   const mode = h.talismanMode || "accuracy";
   const talismanRow = hasTalisman ? `<div class="item">${cardImg({ name: "Arcane Talisman", deck: "armory" })}<div class="it"><b>Arcane Talisman (Free Toggle)</b><div class="row">
     <button type="button" class="btn ${mode === "accuracy" ? "brass" : "stone"}" data-act="talisman" data-mode="accuracy">+1 Acc</button>
     <button type="button" class="btn ${mode === "power" ? "brass" : "stone"}" data-act="talisman" data-mode="power">+1d6 Pwr</button></div></div></div>` : "";
+  const equippedRows = h.taken ? "" : EQUIP_SLOTS.map(([slotKey, slotLabel]) => {
+    const name = slots[slotKey];
+    if (!name) return "";
+    const isThrown = thrown.has(name);
+    return `<div class="item">${cardImg({ name, deck: "armory" })}<div class="it"><b>${esc(name)}</b><small class="muted">${esc(slotLabel)}${isThrown ? " · Thrown" : ""}</small><div class="row">
+      <button type="button" class="btn stone" data-act="unequipgear" data-slot="${slotKey}" ${!canAct || isThrown ? "disabled" : ""}>Unequip (1A)</button></div></div></div>`;
+  }).filter(Boolean).join("");
   const rows = items.map((name, i) => {
     const o = io[i] || {};
     if (!o.use && !o.equip) return "";
@@ -272,7 +304,8 @@ function itemSheet(hid, sheet) {
   }).join("");
   return `<div class="sheetbox items" role="dialog" aria-label="Items and Gear">
     <div class="grab"></div><h1 class="sh">Items &amp; Gear</h1>
-    ${talismanRow}${rows || (!talismanRow ? '<p class="muted">Nothing to use or equip right now.</p>' : "")}${sheetMsg(sheet)}
+    ${talismanRow}${rows}${equippedRows ? `<div class="orn">Equipped</div>${equippedRows}` : ""}
+    ${!talismanRow && !rows && !equippedRows ? '<p class="muted">Nothing to use or equip right now.</p>' : ""}${sheetMsg(sheet)}
     <button type="button" class="btn ghost" data-act="sheetclose">Close</button>
   </div>`;
 }

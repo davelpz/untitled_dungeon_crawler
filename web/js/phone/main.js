@@ -452,6 +452,11 @@ function turnClick(a, b) {
   if (a === "abilitygo") { turnAct("use_ability", { hero: hid, ability: d.ab, target: d.target }); return true; }
   if (a === "talisman") { sendIntent("set_talisman_mode", { hero: hid, mode: d.mode }); return true; }
   if (a === "equipgear") { turnAct("equip_gear", { hero: hid, item: ((S.items || {})[hid] || [])[+d.i] }); return true; }
+  if (a === "unequipgear") { turnAct("unequip_gear", { hero: hid, slot: d.slot }); return true; }
+  if (a === "allyroll") {
+    sendIntent("ally_roll", { hero: hid, ally: d.ally }).then(ok => { if (ok && myTurn() && S.turn && S.turn.allyRoll != null) { openMap(); render(); } });
+    return true;
+  }
   if (a === "disarm") { sendIntent("disarm", { hero: hid, trap: [+d.x, +d.y] }); return true; }
   if (a === "free") { sendIntent("free_hero", { hero: hid, target: d.hero }); return true; }
   if (a === "pickup") { sendIntent("pick_up", { hero: hid, furniture: d.f }); return true; }

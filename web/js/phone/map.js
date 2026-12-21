@@ -214,7 +214,7 @@ function pickPanel(pick, busy) {
   const t = S.turn || {}, to = TOPT() || {};
   if (!pick) {
     const hint = t.allyRoll != null ? "Tap a gold square to move your companion there."
-      : (to.move && to.move.ends.length) ? (to.move.willSpendAction ? "Tap a gold square to start moving (1 Action)." : "Tap a gold square to walk there.")
+      : (to.move && to.move.ends.length) ? "Tap a gold square to walk there."
       : "No more movement left this turn.";
     return `<div class="panel pick idle">${icon("boot", 22, "#c9bca6")}<span>${hint}</span></div>`;
   }
@@ -223,7 +223,7 @@ function pickPanel(pick, busy) {
     const r = pick.kind === "ally" ? to.ally : to.move;
     const who = pick.kind === "ally" ? (S.allies || {})[to.ally.id] : S.heroes[S.active];
     const n = r && who ? pathTo(r.prev, K(who.x, who.y), pick.k).length : 0;
-    const budget = pick.kind === "ally" ? (t.allyLeft || 0) : ((t.moveLeft || 0) + (t.freeSteps || 0) || (r && r.budget) || 0);
+    const budget = pick.kind === "ally" ? (t.allyLeft || 0) : ((t.moveLeft || 0) + (t.freeSteps || 0) || (r && r.steps) || 0);
     const left = budget - n;
     return `<div class="panel pick"><span class="num">${n}</span><div class="pt"><b>${pick.kind === "ally" ? "Move your companion here" : `Walk ${n} square${n === 1 ? "" : "s"}`}</b>
       <small>${left > 0 ? `${left} left after` : "That ends your move"}</small></div>${btn("Walk", "mapwalk")}</div>`;

@@ -510,15 +510,18 @@ function renderActionBar(end, pend) {
     const canCancelMove = !t.moved && !!t.moveActionSpent && (t.moveLeft || 0) > 0;
     btn(canCancelMove ? "Cancel move" : "Take back move", undoMove, (!t.moved && !canCancelMove) || t.noUndo || ui.busy, "", "undo");
     const target = (ui.selected && monsNow[ui.selected]) || sel;
-    const opts = target ? attackLabels(hh, target, (to.attacks || {})[target.id] || []) : [];
+    const rawOpts = target ? ((to.attacks || {})[target.id] || []) : [];
+    const opts = target ? attackLabels(hh, target, rawOpts) : [];
+    const hasMeleeTarget = rawOpts.some(o => o.how === "melee" || o.how === "fists");
     if (!opts.length) btn(adj ? `Attack ${sel.name || MON_META[sel.t][0]}` : "Attack", () => attack(sel.id), true, "primary");
     opts.forEach((o, i) => btn(o.label, () => send("attack", { hero: S.active, monster: target.id, weapon: o.weapon }),
       (!canAct && fa <= 0) || ui.busy, i === 0 ? "primary" : "", i === 0 ? "attack" : ""));
     for (const ab of to.abilities || []) {
       const cd = ab.cooldownLeft || 0;
       const needsMonster = ab.target === "monster";
+      const targetOk = !needsMonster || (ab.meleeOnly ? hasMeleeTarget : opts.length > 0);
       const abLabel = cd > 0 ? `${ab.name} (CD ${cd}T)` : ab.name;
-      const abDis = ui.busy || !canAct || cd > 0 || (needsMonster && !target);
+      const abDis = ui.busy || !canAct || cd > 0 || !targetOk;
       const bEl = btn(abLabel, () => useAbility(ab.name, needsMonster ? target.id : null), abDis, "brass");
       bEl.title = `${ab.name} (Cooldown ${ab.cooldown}T): ${ab.text}`;
     }

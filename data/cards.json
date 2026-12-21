@@ -114,7 +114,7 @@
       "text": "Once per turn, when you reduce an enemy to 0 HP with a melee attack, immediately make one free melee attack against another adjacent enemy."
     },
     {
-      "name": "Reckless Strike", "hero": "barbarian", "cooldown": 3, "actionCost": 1, "target": "monster",
+      "name": "Reckless Strike", "hero": "barbarian", "cooldown": 3, "actionCost": 1, "target": "monster", "meleeOnly": true,
       "accuracyBonus": 2, "powerBonus": 1, "evasionPenalty": 2, "year": 2021,
       "text": "(1 Action) Make a melee attack with +2 Accuracy and +1d6 Power, but your Evasion is reduced by 2 until your next turn."
     },
@@ -123,7 +123,7 @@
       "text": "Disarm adjacent revealed traps on a 2–6 (instead of 4–6) without needing a Toolkit."
     },
     {
-      "name": "Shield Bash", "hero": "dwarf", "cooldown": 3, "actionCost": 1, "target": "monster",
+      "name": "Shield Bash", "hero": "dwarf", "cooldown": 3, "actionCost": 1, "target": "monster", "meleeOnly": true,
       "actionsPenalty": 1, "year": 2021,
       "text": "(1 Action) Make a melee attack (no Off-Hand shield required); on a hit, the target is staggered and loses 1 Action on its next turn."
     },

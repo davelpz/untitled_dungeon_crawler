@@ -69,6 +69,8 @@ function fxChips(h) {
   if (!h.alive && h.escaped) list.unshift('<span class="fx good">Escaped</span>');
   else if (!h.alive) list.unshift('<span class="fx bad">Fallen</span>');
   if (h.carrying) list.push(`<span class="fx">Carrying the ${esc(h.carrying)}</span>`);
+  if (h.taken) list.push('<span class="fx bad">Equipment taken</span>');
+  if ((h.thrownWeapons || []).length) list.push(`<span class="fx">Thrown: ${esc(h.thrownWeapons.join(", "))}</span>`);
   return list.length ? `<div class="fxrow">${list.join("")}</div>` : "";
 }
 
@@ -171,7 +173,7 @@ function heroScreen(hid, mine, notice) {
     <div class="col">
       ${abilities.length ? `<div class="orn">Abilities</div><ul class="feed">${abilities.map(ab => {
         const badge = ab.passive ? "Passive" : ab.trigger ? "Trigger" : ab.cooldownLeft > 0 ? `CD ${ab.cooldownLeft}T` : "Ready";
-        return `<li><span class="txt"><b>${esc(ab.name)}</b> — ${esc(ab.text || "")}</span><b class="gold">${esc(badge)}</b></li>`;
+        return `<li><span class="txt"><b>${esc(ab.name)}</b>: ${esc(ab.text || "")}</span><b class="gold">${esc(badge)}</b></li>`;
       }).join("")}</ul>` : ""}
       <div class="orn">Equipment &amp; Backpack</div>
       ${cardStrip(heroCards(hid), "kit")}

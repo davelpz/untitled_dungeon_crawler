@@ -263,6 +263,7 @@ def ability_options(state: GameState, hid: str) -> list[dict[str, Any]]:
             "passive": bool(c.get("passive")),
             "trigger": c.get("trigger"),
             "target": c.get("target"),
+            "meleeOnly": bool(c.get("meleeOnly")),
             "actionCost": int(c.get("actionCost") or 0),
             "text": c.get("text", ""),
         })
