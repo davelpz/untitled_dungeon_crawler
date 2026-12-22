@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Blade &amp; Sorcery - Quest Editor</title>
+  <link rel="stylesheet" href="css/editor.css">
+</head>
+<body>
+  <header class="ed-bar">
+    <div class="ed-brand">
+      <a href="/" class="ed-back" title="Back to the table">&larr; Table</a>
+      <h1>Quest Editor</h1>
+    </div>
+    <div class="ed-actions">
+      <select id="loadSelect" aria-label="Load existing quest">
+        <option value="">Load quest...</option>
+      </select>
+      <button type="button" id="btnNew">New</button>
+      <button type="button" id="btnImport">Import JSON</button>
+      <input type="file" id="fileImport" accept=".json" hidden>
+      <button type="button" id="btnExport">Export JSON</button>
+      <input type="text" id="saveFilename" placeholder="my_quest.json" aria-label="Save filename">
+      <button type="button" id="btnSave" class="brass">Save</button>
+      <button type="button" id="btnPlaytest" class="primary">Playtest</button>
+    </div>
+  </header>
+
+  <div class="ed-shell">
+    <aside class="ed-left">
+      <section class="ed-card">
+        <h2>Zones</h2>
+        <div class="ed-row">
+          <select id="zoneSelect" aria-label="Active zone"></select>
+          <button type="button" id="btnAddZone" title="Add a new floor or zone">+ Zone</button>
+          <button type="button" id="btnDelZone" title="Delete active zone">&times;</button>
+        </div>
+        <div class="ed-grid2">
+          <label>Width <input type="number" id="zoneW" min="4" max="50" value="14"></label>
+          <label>Height <input type="number" id="zoneH" min="4" max="40" value="10"></label>
+        </div>
+        <div class="ed-grid2">
+          <label>Zone Name <input type="text" id="zoneName" placeholder="Floor 1"></label>
+          <label>Theme
+            <select id="zoneTheme"></select>
+          </label>
+        </div>
+      </section>
+
+      <section class="ed-card">
+        <h2>Tools</h2>
+        <div id="toolPalette" class="ed-tools">
+          <button type="button" data-tool="room" class="on">Room</button>
+          <button type="button" data-tool="corridor">Corridor</button>
+          <button type="button" data-tool="void">Void</button>
+          <button type="button" data-tool="rock">Rock</button>
+          <button type="button" data-tool="door">Door</button>
+          <button type="button" data-tool="secretDoor">Secret Door</button>
+          <button type="button" data-tool="wall">Wall</button>
+          <button type="button" data-tool="openEdge">Open Edge</button>
+          <button type="button" data-tool="stairs">Stairs (2x2)</button>
+          <button type="button" data-tool="monster">Monster</button>
+          <button type="button" data-tool="furniture">Furniture</button>
+          <button type="button" data-tool="blocked">Blocked</button>
+          <button type="button" data-tool="trap">Trap</button>
+          <button type="button" data-tool="transition">Transition</button>
+          <button type="button" data-tool="letter">Letter / Note</button>
+          <button type="button" data-tool="erase">Erase</button>
+        </div>
+        <div id="toolOptions" class="ed-tool-opts"></div>
+      </section>
+
+      <section class="ed-card">
+        <h2>Generate Base Map</h2>
+        <div class="ed-grid2">
+          <label>Seed <input type="number" id="genSeed" value="42"></label>
+          <label>Floors <input type="number" id="genFloors" min="1" max="5" value="1"></label>
+          <label>Width <input type="number" id="genW" min="10" max="36" value="18"></label>
+          <label>Height <input type="number" id="genH" min="8" max="28" value="14"></label>
+          <label>Rooms <input type="number" id="genRooms" min="2" max="16" value="6"></label>
+          <label>Style <select id="genStyle"></select></label>
+          <label>Theme <select id="genTheme"></select></label>
+          <label>Difficulty <select id="genDiff"></select></label>
+        </div>
+        <button type="button" id="btnGenerate" class="brass wide">Generate Base Map</button>
+      </section>
+    </aside>
+
+    <main class="ed-stage">
+      <div class="ed-canvas-wrap">
+        <svg id="edCanvas" xmlns="http://www.w3.org/2000/svg"></svg>
+      </div>
+      <div class="ed-status-bar">
+        <span id="edCoords">Cell: -</span>
+        <span id="edMsg">Ready.</span>
+      </div>
+    </main>
+
+    <aside class="ed-right">
+      <section class="ed-card">
+        <h2>Quest Metadata</h2>
+        <div class="ed-grid2">
+          <label>Quest ID <input type="number" id="qId" min="1" value="100"></label>
+          <label>Wandering <select id="qWandering"></select></label>
+        </div>
+        <label>Name <input type="text" id="qName"></label>
+        <label>Goal <input type="text" id="qGoal"></label>
+        <label>Parchment <textarea id="qParchment" rows="3"></textarea></label>
+        <div class="ed-grid2">
+          <label>Win Mode
+            <select id="qWinMode">
+              <option value="clear">Kill All Monsters</option>
+              <option value="boss">Kill First/Named Boss</option>
+              <option value="none">Manual / None</option>
+            </select>
+          </label>
+          <label>Reward Gold <input type="number" id="qRewardGold" min="0" step="25" value="200"></label>
+        </div>
+      </section>
+
+      <section class="ed-card">
+        <h2>Validation</h2>
+        <div id="valSummary" class="ed-val">Not validated yet.</div>
+        <ul id="valErrors" class="ed-val-list"></ul>
+        <button type="button" id="btnValidate" class="wide">Validate Quest</button>
+      </section>
+
+      <section class="ed-card">
+        <h2>Notes</h2>
+        <div id="notesList" class="ed-notes"></div>
+      </section>
+    </aside>
+  </div>
+
+  <script type="module" src="js/editor/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,87 @@
+/* Quest Editor styles (Phase 4 of issue #24): dark-fantasy parchment palette matching board.css */
+:root {
+  --bg: #110e0c;
+  --panel: #1b1613;
+  --panel-alt: #241d19;
+  --border: #3a2e26;
+  --ink: #efe6d5;
+  --ink-dim: #a89984;
+  --brass: #c99a45;
+  --blood: #9b2634;
+  --ok: #6bbf7b;
+  --err: #e06c6c;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; height: 100%; background: var(--bg); color: var(--ink); font: 13px/1.4 system-ui, -apple-system, Segoe UI, sans-serif; }
+
+.ed-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 8px 14px; background: var(--panel); border-bottom: 1px solid var(--border);
+}
+.ed-brand { display: flex; align-items: center; gap: 12px; }
+.ed-brand h1 { margin: 0; font-size: 16px; letter-spacing: .04em; color: var(--brass); }
+.ed-back { color: var(--ink-dim); text-decoration: none; font-weight: 600; }
+.ed-back:hover { color: var(--ink); }
+.ed-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+.ed-shell {
+  display: grid; grid-template-columns: 270px 1fr 290px;
+  height: calc(100vh - 48px); overflow: hidden;
+}
+.ed-left, .ed-right {
+  overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 10px;
+  background: var(--panel); border-right: 1px solid var(--border);
+}
+.ed-right { border-right: none; border-left: 1px solid var(--border); }
+
+.ed-card {
+  background: var(--panel-alt); border: 1px solid var(--border); border-radius: 6px; padding: 10px;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.ed-card h2 { margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--brass); }
+
+label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--ink-dim); }
+input, select, textarea {
+  background: #14100e; color: var(--ink); border: 1px solid var(--border); border-radius: 4px;
+  padding: 5px 7px; font: inherit; width: 100%;
+}
+.ed-actions input, .ed-actions select { width: auto; }
+.ed-row { display: flex; gap: 6px; align-items: center; }
+.ed-row select { flex: 1; }
+.ed-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+
+button {
+  background: #2c2420; color: var(--ink); border: 1px solid var(--border); border-radius: 4px;
+  padding: 5px 9px; font: inherit; cursor: pointer;
+}
+button:hover { background: #3a302a; }
+button.on { background: var(--brass); color: #1a120a; border-color: #e4ba67; font-weight: 700; }
+button.brass { background: #5a421b; border-color: var(--brass); color: #fae7be; }
+button.brass:hover { background: #705324; }
+button.primary { background: var(--blood); border-color: #c93b4b; color: #fff; font-weight: 600; }
+button.primary:hover { background: #b52e3e; }
+button.wide { width: 100%; }
+
+.ed-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.ed-tool-opts { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
+
+.ed-stage { display: flex; flex-direction: column; overflow: hidden; background: #0b0908; }
+.ed-canvas-wrap {
+  flex: 1; overflow: auto; display: flex; align-items: center; justify-content: center; padding: 18px;
+}
+#edCanvas {
+  background: #0d0a09; border: 1px solid var(--border); box-shadow: 0 8px 30px rgba(0, 0, 0, .6);
+  max-width: 100%; max-height: 100%; cursor: crosshair; user-select: none;
+}
+.ed-status-bar {
+  display: flex; justify-content: space-between; padding: 6px 12px;
+  background: var(--panel); border-top: 1px solid var(--border); color: var(--ink-dim); font-size: 12px;
+}
+
+.ed-val { font-weight: 600; font-size: 12px; }
+.ed-val.ok { color: var(--ok); }
+.ed-val.err { color: var(--err); }
+.ed-val-list { margin: 0; padding-left: 16px; color: var(--err); font-size: 11px; max-height: 140px; overflow-y: auto; }
+.ed-notes { display: flex; flex-direction: column; gap: 6px; font-size: 12px; max-height: 220px; overflow-y: auto; }
+.ed-note-row { background: #161210; border: 1px solid var(--border); border-radius: 4px; padding: 6px; display: flex; justify-content: space-between; gap: 6px; }

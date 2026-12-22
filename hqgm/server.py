@@ -68,6 +68,7 @@ from . import deck as deckmod
 from .auto_zargon import AutoZargon
 from .backups import RoundBackups, unreadable_advice
 from .board import cell_key, layout_from_dict
+from .editor_api import register_editor_routes
 from .mcp_tools import build_mcp
 from .migrations import SaveTooNew
 from .mind import ClaudeMind, Mind
@@ -718,6 +719,7 @@ def create_app(save_file: Path | None = None, speaker: tts.Speaker | None = None
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=[*LOCAL_HOSTS, *allowed_hosts])
 
     _register_page_routes(app, store, join_url)
+    register_editor_routes(app, store)
     _register_campaign_routes(app, slots, store, slot_lock, open_slot)
     _register_voice_routes(app, voice, words)
     _register_ws(app, store, hub, presence)
