@@ -17,7 +17,7 @@ from typing import Any, cast
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
 
-from . import quests, roster
+from . import cards, quests, roster
 from .generator import (
     DIFFICULTIES,
     STYLES,
@@ -28,6 +28,7 @@ from .generator import (
     is_solvable,
 )
 from .rules import intents
+from .rules import items as item_rules
 from .rules.schema import Quest
 from .store import DocStore, Write
 
@@ -72,6 +73,20 @@ def _list_quests() -> list[dict[str, Any]]:
             except Exception:
                 continue
     return out
+
+
+def _loot_items() -> list[str]:
+    """Carryable card names for chest/treasure notes (armory, artifacts, and usable treasure potions)."""
+    all_c = cards.all_cards()
+    names: set[str] = set()
+    for deck in ("armory", "artifacts"):
+        for c in all_c.get(deck, []):
+            if isinstance(c, dict) and c.get("name"):
+                names.add(str(c["name"]))
+    for c in all_c.get("treasure", []):
+        if isinstance(c, dict) and c.get("name") and cards.norm(str(c["name"])) in item_rules.ITEMS:
+            names.add(str(c["name"]))
+    return sorted(names)
 
 
 def _sanitize_filename(raw: str) -> str:
@@ -125,6 +140,7 @@ def register_editor_routes(app: FastAPI, store: DocStore) -> None:
             "noteKinds": sorted(quests.NOTE_KINDS),
             "transitionKinds": sorted(quests.TRANSITION_KINDS),
             "monsters": roster.public_catalog()["monsters"],
+            "items": _loot_items(),
         }, headers={"Cache-Control": "no-cache"})
 
     @app.get("/api/editor/quests")

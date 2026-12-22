@@ -276,7 +276,7 @@ function placeTransition(z, x, y, toZone, toX, toY, kind, label) {
   });
 }
 
-function placeLetterNote(z, x, y, letter, kind, gold, text) {
+function placeLetterNote(z, x, y, letter, kind, gold, text, items = []) {
   const L = (letter || "A").trim().toUpperCase().slice(0, 2);
   if (!L) return;
   if (!z.letters) z.letters = {};
@@ -284,7 +284,29 @@ function placeLetterNote(z, x, y, letter, kind, gold, text) {
   z.letters[L] = [x, y];
   const note = { kind: kind || "treasure", text: (text && text.trim()) || "You discover something of interest." };
   if (Number(gold) > 0) note.gold = Number(gold);
+  if (items && items.length) note.items = [...items];
   z.notes[L] = note;
+}
+
+function nextLetter(z) {
+  const used = new Set([...Object.keys(z.letters || {}), ...Object.keys(z.notes || {})]);
+  for (let i = 0; i < 26; i++) {
+    const ch = String.fromCharCode(65 + i);
+    if (!used.has(ch)) return ch;
+  }
+  return "Z1";
+}
+
+function ensureFurnitureLootNote(z, furn) {
+  if (!z.letters) z.letters = {};
+  if (!z.notes) z.notes = {};
+  const L = furn.note || nextLetter(z);
+  furn.note = L;
+  if (!z.letters[L]) z.letters[L] = [furn.x, furn.y];
+  if (!z.notes[L]) {
+    z.notes[L] = { kind: "treasure", text: `Inside the ${furn.t || "chest"} you find treasure.` };
+  }
+  return L;
 }
 
 function eraseAt(z, x, y) {
@@ -335,13 +357,48 @@ function resizeZone(z, newW, newH) {
   if (z.stairs && !inBounds(z.stairs.x + 1, z.stairs.y + 1)) z.stairs = { x: 0, y: 0 };
 }
 
+function findEntityAt(z, x, y) {
+  const m = (z.monsters || []).find(o => o.x === x && o.y === y);
+  if (m) return { kind: "monster", item: m, x: m.x, y: m.y, w: 1, h: 1 };
+  const tr = (z.transitions || []).find(o => o.x === x && o.y === y);
+  if (tr) return { kind: "transition", item: tr, x: tr.x, y: tr.y, w: 1, h: 1 };
+  const f = (z.furniture || []).find(o => x >= o.x && x < o.x + (o.w || 1) && y >= o.y && y < o.y + (o.h || 1));
+  if (f) return { kind: "furniture", item: f, x: f.x, y: f.y, w: f.w || 1, h: f.h || 1 };
+  const tp = (z.traps || []).find(o => o.x === x && o.y === y);
+  if (tp) return { kind: "trap", item: tp, x: tp.x, y: tp.y, w: 1, h: 1 };
+  for (const [L, pos] of Object.entries(z.letters || {})) {
+    if (pos[0] === x && pos[1] === y) {
+      return { kind: "letter", letter: L, item: (z.notes || {})[L] || null, x: pos[0], y: pos[1], w: 1, h: 1 };
+    }
+  }
+  const b = (z.blocked || []).find(o => o.x === x && o.y === y);
+  if (b) return { kind: "blocked", item: b, x: b.x, y: b.y, w: 1, h: 1 };
+  return null;
+}
+
+function deleteEntity(z, sel) {
+  if (!sel) return;
+  if (sel.kind === "monster" && z.monsters) z.monsters = z.monsters.filter(o => o !== sel.item);
+  else if (sel.kind === "transition" && z.transitions) z.transitions = z.transitions.filter(o => o !== sel.item);
+  else if (sel.kind === "furniture" && z.furniture) z.furniture = z.furniture.filter(o => o !== sel.item);
+  else if (sel.kind === "trap" && z.traps) z.traps = z.traps.filter(o => o !== sel.item);
+  else if (sel.kind === "blocked" && z.blocked) z.blocked = z.blocked.filter(o => o !== sel.item);
+  else if (sel.kind === "letter") {
+    if (z.letters) delete z.letters[sel.letter];
+    if (z.notes) delete z.notes[sel.letter];
+  }
+}
+
 export {
   activeZone,
   addZone,
   blankQuest,
+  deleteEntity,
   deleteZone,
+  ensureFurnitureLootNote,
   ensureLayout,
   eraseAt,
+  findEntityAt,
   isMultiZone,
   placeFurniture,
   placeLetterNote,

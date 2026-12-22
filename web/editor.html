@@ -50,6 +50,7 @@
       <section class="ed-card">
         <h2>Tools</h2>
         <div id="toolPalette" class="ed-tools">
+          <button type="button" data-tool="select">Select / Edit</button>
           <button type="button" data-tool="room" class="on">Room</button>
           <button type="button" data-tool="corridor">Corridor</button>
           <button type="button" data-tool="void">Void</button>
@@ -97,6 +98,11 @@
     </main>
 
     <aside class="ed-right">
+      <section class="ed-card" id="inspectorCard" hidden>
+        <h2 id="inspectorTitle">Inspector</h2>
+        <div id="inspectorBody" class="ed-tool-opts" style="border-top:none;padding-top:0"></div>
+      </section>
+
       <section class="ed-card">
         <h2>Quest Metadata</h2>
         <div class="ed-grid2">

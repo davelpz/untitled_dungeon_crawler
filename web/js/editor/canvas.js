@@ -29,7 +29,7 @@ function isWall(lay, grid, voidSet, wallSet, openSet, d, x, y) {
   return grid[ay][ax] !== grid[y][x];
 }
 
-function renderCanvas(svg, z, monMeta) {
+function renderCanvas(svg, z, monMeta, selected = null) {
   const lay = ensureLayout(z);
   const w = lay.width, h = lay.height;
   const grid = roomsToGrid(z);
@@ -127,6 +127,21 @@ function renderCanvas(svg, z, monMeta) {
   }
   for (const [letter, pos] of Object.entries(z.letters || {})) {
     el("text", { x: pos[0] * CS + CS - 9, y: pos[1] * CS + 13, fill: "#1b55d6", "font-size": 12, "font-weight": 800 }, topG, letter);
+  }
+  if (selected) {
+    const sw = (selected.w || 1) * CS, sh = (selected.h || 1) * CS;
+    el("rect", {
+      x: selected.x * CS + 1.5,
+      y: selected.y * CS + 1.5,
+      width: sw - 3,
+      height: sh - 3,
+      rx: 4,
+      fill: "rgba(240, 207, 120, 0.16)",
+      stroke: "#f0cf78",
+      "stroke-width": 2.5,
+      "stroke-dasharray": "5 3",
+      "pointer-events": "none",
+    }, topG);
   }
 }
 
