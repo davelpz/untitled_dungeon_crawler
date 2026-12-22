@@ -183,6 +183,37 @@ class BoardLayoutDict(TypedDict, total=False):
     partial: bool             # true on browser projections with fog-of-war secrecy
 
 
+class ZoneTransition(TypedDict, total=False):
+    """A link from a square in one zone to landing squares in another zone (stairs, portal, gate)."""
+    id: str
+    x: int
+    y: int
+    toZone: str
+    to: list[list[int]]       # landing [[x, y], ...] in party order in the target zone
+    label: str                # button/tooltip text (e.g. "Descend to the Crypt")
+    kind: str                 # "stairs" | "portal" | "gate"
+
+
+class QuestZone(TypedDict, total=False):
+    """One floor/zone of a multi-zone quest (hqgm.rules.zones)."""
+    name: str
+    layout: BoardLayoutDict
+    stairs: dict[str, int]
+    start: list[list[int]]
+    rock: list[str]
+    letters: dict[str, list[int]]
+    doors: list[Door]
+    secretDoors: list[Door]
+    blocked: list[Blocked]
+    furniture: list[QuestFurniture]
+    monsters: list[QuestMonster]
+    traps: list[QuestTrap]
+    notes: dict[str, Note]
+    escapeTo: list[int]
+    teleport: dict[str, list[int]]
+    transitions: list[ZoneTransition]
+
+
 class PublicBoard(TypedDict, total=False):
     """The public part of the quest map (hqgm.rules.intents.public_board)."""
     quest: int
@@ -194,6 +225,9 @@ class PublicBoard(TypedDict, total=False):
     teleport: bool            # Quest 10: every door teleports (hqgm.rules.teleport); the squares stay private
     rock: list[str]
     layout: BoardLayoutDict   # custom board layout when not using the classic 26x19 preset
+    zone: str                 # active zone id in a multi-zone quest
+    zoneName: str             # display name of the active zone
+    transitions: list[ZoneTransition]   # visible transitions in the active zone
 
 
 # Any figure: effects (hqgm.rules.effects) work on all three.
@@ -204,6 +238,8 @@ class GameState(TypedDict, total=False):
     """The game/state document."""
     schemaVersion: int
     quest: int
+    zone: str                 # active zone id in a multi-zone quest (absent on single-zone quests)
+    zones: dict[str, dict[str, Any]]   # server-only snapshots of inactive zones (stripped by browser_view)
     board: PublicBoard
     mine: dict[str, Any]      # Quest 10: {"room", "gold"} once a hero has entered the mine room (events "mine")
     round: int
@@ -454,6 +490,11 @@ class Quest(TypedDict, total=False):
     goal: str
     parchment: str
     layout: BoardLayoutDict   # optional custom map layout; omitted = classic 26x19 HeroQuest board
+    startZone: str            # initial zone id for multi-zone quests (defaults to first key in zones)
+    zones: dict[str, QuestZone]   # multi-floor / multi-zone definitions (absent on single-zone quests)
+    transitions: list[ZoneTransition]   # present on active-zone projections
+    zoneId: str               # runtime active-zone id (set by zones.active_zone_quest)
+    zoneName: str             # runtime active-zone display name (set by zones.active_zone_quest)
     stairs: dict[str, int]    # {"x", "y"}: the top-left square of the 2 x 2 stairway
     start: list[list[int]]    # [[x, y], ...] in party order, instead of the stairway (Quests 6, 9)
     rock: list[str]           # "x,y" squares of solid rock

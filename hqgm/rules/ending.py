@@ -40,7 +40,7 @@ from __future__ import annotations
 from typing import Any
 
 from .. import cards
-from . import Illegal, turns
+from . import Illegal, turns, zones
 from .figures import The, on_stairs, the
 from .reveal import log
 from .schema import GameState, Quest, WinCondition
@@ -73,7 +73,7 @@ def _met(state: GameState, quest: Quest, cond: WinCondition) -> bool:
         # A statue that never woke (Quest 11's gargoyle, when the heroes disarm the chest that wakes it) cannot be
         # harmed, so it is part of the room, not a monster still to kill.
         placed = state.get("monsters") or {}
-        killed = [m["id"] for m in quest.get("monsters", [])
+        killed = [m["id"] for m in zones.all_quest_monsters(quest)
                   if (placed.get(m["id"]) or m).get("statue") != "asleep"]
     if killed and not all(m in dead for m in killed):
         return False

@@ -461,3 +461,76 @@ def test_custom_layout_renders_dynamically_and_hides_unexplored_rooms(page, live
     page.evaluate("async () => { await openDoor('V:5:2'); }")
     page.wait_for_function("S && S.board && S.board.layout && 'vault' in S.board.layout.rooms")
     assert page.evaluate("'g1' in S.monsters") is True
+
+
+def test_multi_zone_transition_switches_board_and_preserves_state(page, live_server):
+    """Phase 2 multi-zone: clicking a zone transition button moves the whole party to the destination zone,
+    resizes the 2D board, updates the quest header, and preserves previous zone state on return."""
+    from hqgm.rules import intents as r_intents
+
+    expect = sync_api.expect
+    multi_q = {
+        "id": 100,
+        "name": "Two-Tier Keep",
+        "goal": "Explore both floors.",
+        "parchment": "",
+        "startZone": "upper",
+        "zones": {
+            "upper": {
+                "name": "Upper Keep",
+                "layout": {"width": 10, "height": 8, "theme": "dungeon", "rooms": {"entry": [[1, 1, 4, 4]]}},
+                "stairs": {"x": 1, "y": 1},
+                "rock": [],
+                "doors": [],
+                "blocked": [],
+                "furniture": [],
+                "monsters": [],
+                "letters": {},
+                "notes": {},
+                "transitions": [
+                    {"id": "down", "x": 3, "y": 2, "toZone": "crypt", "to": [[1, 1], [2, 1], [1, 2], [2, 2]],
+                     "label": "Descend to the Crypt", "kind": "stairs"}
+                ],
+            },
+            "crypt": {
+                "name": "The Crypt",
+                "layout": {"width": 14, "height": 9, "theme": "crypt", "rooms": {"landing": [[1, 1, 5, 4]]}},
+                "rock": [],
+                "doors": [],
+                "blocked": [],
+                "furniture": [],
+                "monsters": [],
+                "letters": {},
+                "notes": {},
+                "transitions": [
+                    {"id": "up", "x": 1, "y": 1, "toZone": "upper", "to": [[3, 2], [2, 2], [3, 3], [2, 3]],
+                     "label": "Ascend to Upper Keep", "kind": "portal"}
+                ],
+            },
+        },
+        "wandering": "goblin",
+        "notes": {},
+    }
+    state = r_intents.new_game(multi_q)
+    state["heroes"]["barbarian"]["x"], state["heroes"]["barbarian"]["y"] = 3, 2
+    mcp_call(live_server.mcp_url, "write_doc", {"path": "zargon/quest100", "data": multi_q})
+    mcp_call(live_server.mcp_url, "write_doc", {"path": "game/state", "data": state})
+
+    page.wait_for_function("S && S.board && S.board.quest === 100")
+    expect(page.locator("#qname")).to_have_text("Quest 100: Two-Tier Keep - Upper Keep")
+    expect(page.locator("#board")).to_have_attribute("viewBox", "0 0 400 320")
+    # Inactive zone snapshots are never sent to the browser.
+    assert page.evaluate("!('zones' in S)") is True
+
+    # Click the transition button -> whole party moves to The Crypt (14x9 -> 560x360).
+    page.locator("#actions button", has_text="Descend to the Crypt").click()
+    page.wait_for_function("S && S.zone === 'crypt'")
+    expect(page.locator("#qname")).to_have_text("Quest 100: Two-Tier Keep - The Crypt")
+    expect(page.locator("#board")).to_have_attribute("viewBox", "0 0 560 360")
+    assert page.evaluate("[S.heroes.barbarian.x, S.heroes.barbarian.y, S.heroes.dwarf.x, S.heroes.dwarf.y]") == [1, 1, 2, 1]
+
+    # Ascend back to Upper Keep -> board returns to 10x8 (400x320).
+    page.locator("#actions button", has_text="Ascend to Upper Keep").click()
+    page.wait_for_function("S && S.zone === 'upper'")
+    expect(page.locator("#qname")).to_have_text("Quest 100: Two-Tier Keep - Upper Keep")
+    expect(page.locator("#board")).to_have_attribute("viewBox", "0 0 400 320")

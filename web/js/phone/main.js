@@ -460,6 +460,7 @@ function turnClick(a, b) {
   if (a === "disarm") { sendIntent("disarm", { hero: hid, trap: [+d.x, +d.y] }); return true; }
   if (a === "free") { sendIntent("free_hero", { hero: hid, target: d.hero }); return true; }
   if (a === "pickup") { sendIntent("pick_up", { hero: hid, furniture: d.f }); return true; }
+  if (a === "changezone") { sendIntent("change_zone", { hero: hid, transition: d.tr }); return true; }
   if (a === "attack") { const t = targets()[0]; phone.sheet = { kind: "attack", mid: t ? t.id : null, weapon: null }; }
   else if (a === "target" && sheet) { sheet.mid = d.mid; sheet.weapon = null; sheet.msg = ""; }
   else if (a === "weapon" && sheet) sheet.weapon = d.w;

@@ -22,6 +22,7 @@ from typing import Any
 from . import cards
 from .board import CLASSIC_LAYOUT, BoardLayout, cell_key, door_cells, layout_from_dict, parse_edge
 from .roster import STAT_KEYS, is_monster_type, monster_types
+from .rules import zones as zones_mod
 from .rules.events import EFFECTS
 
 REQUIRED = ("id", "name", "goal", "stairs", "rock", "doors", "blocked", "furniture", "monsters", "letters",
@@ -34,11 +35,89 @@ FURNITURE = {"tomb", "chest", "table", "sorcerers_table", "fireplace", "throne",
              "alchemists_bench", "weapons_rack", "cupboard"}
 
 
+MULTI_ZONE_REQUIRED = ("id", "name", "goal", "zones", "wandering")
+TRANSITION_KINDS = {"stairs", "portal", "gate"}
+
+
+def _validate_multi_zone(q: dict[str, Any]) -> list[str]:
+    """Validate a multi-zone quest (Phase 2 of issue #24): each zone's layout/entities, cross-zone
+    transitions, and quest-level wandering/rewards/win conditions."""
+    missing = [f"missing field {k!r}" for k in MULTI_ZONE_REQUIRED if k not in q]
+    if missing:
+        return missing
+    raw_zones = q.get("zones")
+    if not isinstance(raw_zones, dict) or not raw_zones:
+        return ["zones must be a non-empty object mapping zone id to zone definition"]
+    out: list[str] = []
+    start_zone = q.get("startZone")
+    if start_zone is not None and start_zone not in raw_zones:
+        out.append(f"startZone {start_zone!r} is not in zones")
+    zone_layouts: dict[str, BoardLayout] = {}
+    all_monsters: list[dict[str, Any]] = []
+    all_notes: dict[str, Any] = {}
+    for zid, z in raw_zones.items():
+        if not isinstance(z, dict):
+            out.append(f"zone {zid!r} must be an object")
+            continue
+        proj = dict(zones_mod.active_zone_quest(q, zid))  # type: ignore[arg-type]
+        c = _Check(proj)
+        zone_layouts[zid] = c.layout
+        for check in (_check_rock_and_stairs, _check_doors, _check_blocked, _check_furniture,
+                      _check_monsters, _check_letters_and_notes, _check_traps, _check_escape):
+            check(c)
+        c.out.extend(_check_teleport(c.q, c.square))
+        c.out.extend(_check_events(c.q, c.square, c.layout))
+        out.extend(f"zone {zid}: {err}" for err in c.out)
+        all_monsters.extend(z.get("monsters", []))
+        all_notes.update(z.get("notes") or {})
+
+    # Validate transitions now that every zone's layout is known.
+    for zid, z in raw_zones.items():
+        if not isinstance(z, dict) or zid not in zone_layouts:
+            continue
+        src_lay = zone_layouts[zid]
+        seen_tids: set[str] = set()
+        for t in z.get("transitions") or []:
+            tid = t.get("id")
+            if not isinstance(tid, str) or not tid:
+                out.append(f"zone {zid}: transition missing string id")
+            elif tid in seen_tids:
+                out.append(f"zone {zid}: transition id {tid!r} is used twice")
+            else:
+                seen_tids.add(tid)
+            tx, ty = t.get("x"), t.get("y")
+            if not (isinstance(tx, int) and isinstance(ty, int) and src_lay.is_playable(tx, ty)):
+                out.append(f"zone {zid}: transition {tid!r} square {tx},{ty} is not playable")
+            if "kind" in t and t["kind"] not in TRANSITION_KINDS:
+                out.append(f"zone {zid}: transition {tid!r} kind must be one of {', '.join(sorted(TRANSITION_KINDS))}")
+            to_zone = t.get("toZone")
+            if to_zone not in zone_layouts:
+                out.append(f"zone {zid}: transition {tid!r} target zone {to_zone!r} does not exist")
+                continue
+            dst_lay = zone_layouts[to_zone]
+            for p in t.get("to") or []:
+                if not (isinstance(p, list) and len(p) == 2 and isinstance(p[0], int) and isinstance(p[1], int)
+                        and dst_lay.is_playable(p[0], p[1])):
+                    out.append(f"zone {zid}: transition {tid!r} landing square {p!r} is not playable in {to_zone!r}")
+
+    combined = {**q, "monsters": all_monsters, "notes": all_notes}
+    if combined.get("wandering") is None:
+        if not combined.get("wanderingText"):
+            out.append("wandering is null: give wanderingText")
+    elif not is_monster_type(combined["wandering"]):
+        out.append(f"wandering monster {combined['wandering']!r} is not a known type")
+    out.extend(_check_rewards(combined))
+    out.extend(_check_win(combined))
+    return out
+
+
 def validate(q: dict[str, Any]) -> list[str]:
     """Every problem found in a quest file, as readable sentences. An empty list means it looks right.
 
     One checker per part of the file (issue #128: this was one function with 60 branches), run in order on a
     shared :class:`_Check`, which keeps the problems found and what squares are taken so far."""
+    if "zones" in q:
+        return _validate_multi_zone(q)
     missing = [f"missing field {k!r}" for k in REQUIRED if k not in q]
     if missing:
         return missing
@@ -186,10 +265,11 @@ def _check_rock_and_stairs(c: _Check) -> None:
         x, y = map(int, k.split(","))
         if not c.layout.in_bounds(x, y):
             c.out.append(f"rock square {k} is off the board")
-    st = c.q["stairs"]
-    for dx in (0, 1):
-        for dy in (0, 1):
-            c.square("stairs", st["x"] + dx, st["y"] + dy)
+    st = c.q.get("stairs")
+    if st:
+        for dx in (0, 1):
+            for dy in (0, 1):
+                c.square("stairs", st["x"] + dx, st["y"] + dy)
 
 
 def _door_problem(d: dict[str, Any], rock: set[str], layout: BoardLayout) -> str | None:

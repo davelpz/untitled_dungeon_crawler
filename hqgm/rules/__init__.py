@@ -40,6 +40,7 @@ The rules themselves:
 * ``brief``: what Claude is told when he speaks as Zargon, and what his answer may do.
 * ``campaign``: what carries from one quest to the next, and the armory.
 * ``options``: what the players may do right now, for the board to draw.
+* ``zones``: multi-floor / multi-zone quest projections, state snapshots, and whole-party transitions.
 
 The functions mutate the ``state`` dict they are given. Callers pass a deep copy and store the result
 (``hqgm.changes`` does that).

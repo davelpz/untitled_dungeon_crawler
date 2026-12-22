@@ -78,6 +78,16 @@ function stairs() {
   return `<rect x="${x + 3}" y="${y + 3}" width="${CS * 2 - 6}" height="${CS * 2 - 6}" rx="4" fill="#5d544a" stroke="#2a221c" stroke-width="2"/>`
     + `<path d="${lines.join("")}" stroke="#2a221c" stroke-width="2.5"/>`;
 }
+function transitions() {
+  const list = (S.board && S.board.transitions) || [];
+  return list.map(tr => {
+    const x = tr.x * CS, y = tr.y * CS;
+    if (tr.kind === "portal") {
+      return `<circle cx="${x + CS / 2}" cy="${y + CS / 2}" r="${CS * 0.36}" fill="#1c2b4a" stroke="#69b7ff" stroke-width="2.5"><title>${esc(tr.label || tr.toZone)}</title></circle>`;
+    }
+    return `<rect x="${x + 4}" y="${y + 4}" width="${CS - 8}" height="${CS - 8}" rx="4" fill="#5a4d3f" stroke="#d9b45a" stroke-width="2"><title>${esc(tr.label || tr.toZone)}</title></rect>`;
+  }).join("");
+}
 function furniture() {
   return Object.values(S.furniture || {}).map(f => {
     const x = f.x * CS, y = f.y * CS, w = f.w * CS, h = f.h * CS, chest = f.t === "chest";
@@ -204,7 +214,7 @@ function mapSvg(view, aspect, pick, mine) {
       <filter id="mGrey"><feColorMatrix type="saturate" values="0"/></filter>
     </defs>
     <rect x="${-CS}" y="${-CS}" width="${(W + 2) * CS}" height="${(H + 2) * CS}" fill="#09070b"/>
-    ${floors(known)}${stairs()}${furniture()}${blocked()}${traps(to)}
+    ${floors(known)}${stairs()}${transitions()}${furniture()}${blocked()}${traps(to)}
     ${reach(to, pick && ["walk", "ally", "jump"].includes(pick.kind) ? pick : null)}
     ${walls(known)}${doors(to, false)}${figures(to, pick && pick.kind === "monster" ? pick.mid : null)}${doors(to, true)}
   </svg>`;

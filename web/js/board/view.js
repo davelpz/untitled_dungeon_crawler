@@ -176,6 +176,19 @@ function drawBoardFeatures(g, to, escorted) {
       el("circle", { cx: x + cx * CS, cy: y + cy * CS, r: CS * .08, fill: "#e8c25a", stroke: "#7a5a1a", "stroke-width": 1 }, gg);
     el("title", {}, gg, "The entrance to the mine");
   }
+  for (const tr of (S.board && S.board.transitions) || []) {
+    const x = tr.x * CS, y = tr.y * CS;
+    const gg = el("g", { class: "zone-transition", "data-transition": tr.id, "pointer-events": "none" }, g);
+    if (tr.kind === "portal") {
+      el("circle", { cx: x + CS / 2, cy: y + CS / 2, r: CS * 0.38, fill: "#1c2b4a", stroke: "#69b7ff", "stroke-width": 2.5 }, gg);
+      el("circle", { cx: x + CS / 2, cy: y + CS / 2, r: CS * 0.2, fill: "#69b7ff55", stroke: "#bde2ff", "stroke-width": 1.5 }, gg);
+    } else {
+      el("rect", { x: x + 3, y: y + 3, width: CS - 6, height: CS - 6, rx: 3, fill: "#5a4d3f", stroke: "#d9b45a", "stroke-width": 2 }, gg);
+      for (let i = 1; i <= 3; i++)
+        el("line", { x1: x + 6, y1: y + i * CS / 4, x2: x + CS - 6, y2: y + i * CS / 4, stroke: "#2a2018", "stroke-width": 2 }, gg);
+    }
+    el("title", {}, gg, tr.label || tr.toZone);
+  }
 }
 
 function drawBoardTraps(g, to) {
@@ -543,6 +556,8 @@ function renderActionBar(end, pend) {
     for (const fid of to.pickUp || [])
       btn("Pick up the chest", () => send("pick_up", { hero: S.active, furniture: fid }), ui.busy, "wide");
     if (to.throughDoor) btn("Through the door", () => send("through_door", { hero: S.active }), ui.busy, "wide brass");
+    for (const tr of to.transitions || [])
+      btn(tr.label || `Go to ${tr.toZone}`, () => send("change_zone", { hero: S.active, transition: tr.id }), ui.busy, "wide brass");
     if (to.takeGold) btn("Take the gold", () => send("take_gold", { hero: S.active }), ui.busy, "wide");
     if (to.dropGold) btn("Put down the gold", () => send("drop_gold", { hero: S.active }), ui.busy, "wide");
     for (const tr of to.disarm || [])
@@ -561,7 +576,8 @@ function renderActionBar(end, pend) {
 }
 
 function renderSide() {
-  $("qname").textContent = S && S.board ? `Quest ${S.board.quest}: ${S.board.name}` : "Blade & Sorcery";
+  const zSuffix = S && S.board && S.board.zoneName ? ` - ${S.board.zoneName}` : "";
+  $("qname").textContent = S && S.board ? `Quest ${S.board.quest}: ${S.board.name}${zSuffix}` : "Blade & Sorcery";
   $("round").textContent = S ? `Round ${S.round || 1}` : "";
   const end = S.options && S.options.ending;
   renderBanner(end);

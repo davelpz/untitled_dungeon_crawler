@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from . import ending, events, fx_rev, traps, turns
+from . import ending, events, fx_rev, traps, turns, zones
 from .schema import GameState, Quest
 
 
@@ -33,9 +33,10 @@ def after_change(state: GameState, quest: Quest, fx: dict[str, Any]) -> list[dic
     """
     if state.get("phase") == "armory":
         return []
-    traps.drop_behind(state, quest, fx)
-    played = events.check(state, quest, fx, fx_rev(fx), int(fx["ts"]))
-    turns.reset_out_of_combat(state, quest)
+    zquest = zones.active_zone_quest(quest, state.get("zone"))
+    traps.drop_behind(state, zquest, fx)
+    played = events.check(state, zquest, fx, fx_rev(fx), int(fx["ts"]))
+    turns.reset_out_of_combat(state, zquest)
     if state.get("phase") == "heroes":
         active = state.get("active")
         h = (state.get("heroes") or {}).get(active or "")

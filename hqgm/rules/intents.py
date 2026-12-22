@@ -26,7 +26,7 @@ from typing import Any
 
 from .. import roster
 from ..board import cell_key, layout_for
-from . import STATE_SCHEMA, Illegal, allies, ask, effects, ending, equipment, traps, turns
+from . import STATE_SCHEMA, Illegal, allies, ask, effects, ending, equipment, traps, turns, zones
 from .figures import (
     The,
     blocker_at,
@@ -59,12 +59,18 @@ def public_board(quest: Quest) -> PublicBoard:
     squares, letters, notes and hero stats stay private.
     """
     board: PublicBoard = {"quest": quest["id"], "name": quest["name"], "goal": quest.get("goal", ""),
-                          "parchment": quest.get("parchment", ""), "stairs": quest["stairs"],
-                          "rock": list(quest.get("rock", []))}
+                          "parchment": quest.get("parchment", ""), "rock": list(quest.get("rock", []))}
+    if quest.get("stairs"):
+        board["stairs"] = quest["stairs"]
     if quest.get("layout"):
         board["layout"] = quest["layout"]
     if quest.get("teleport"):
         board["teleport"] = True              # Quest 10: the doors teleport (the numbered squares stay private)
+    if quest.get("zoneId"):
+        board["zone"] = quest["zoneId"]
+        board["zoneName"] = quest.get("zoneName") or quest["zoneId"]
+    if quest.get("transitions"):
+        board["transitions"] = zones.public_transitions(quest)
     return board
 
 
@@ -89,14 +95,19 @@ def new_game(quest: Quest, prev_rev: int = 0, now: int | None = None,
     ``rev`` continues from the previous state so a board tab that is open accepts the new game. ``now``
     (server time, ms): when given, the quest's parchment is shown as a scroll (:func:`parchment_note`).
     """
+    multi = zones.is_multi_zone(quest)
+    start_zone = zones.default_zone_id(quest) if multi else None
+    zquest = zones.active_zone_quest(quest, start_zone) if multi else quest
+
     order = list(roster.default_party() if party is None else party)
     if not 1 <= len(order) <= len(STAIR_OFFSETS) or len(set(order)) != len(order):
         raise Illegal(f"A party has 1 to {len(STAIR_OFFSETS)} different heroes (the stairway holds four), not {order}.")
-    sx, sy = quest["stairs"]["x"], quest["stairs"]["y"]
+    st = zquest.get("stairs")
+    sx, sy = (st["x"], st["y"]) if st else (0, 0)
     # Quests 6 and 9 start in a room, not on the stairway: the quest's "start" lists the squares in party order.
-    starts = [tuple(p) for p in quest.get("start") or []] or [(sx + ox, sy + oy) for ox, oy in STAIR_OFFSETS]
+    starts = [tuple(p) for p in zquest.get("start") or []] or [(sx + ox, sy + oy) for ox, oy in STAIR_OFFSETS]
     if len(starts) < len(order):
-        raise Illegal(f"Quest {quest['id']} has start squares for {len(starts)} heroes, not {len(order)}.")
+        raise Illegal(f"Quest {zquest['id']} has start squares for {len(starts)} heroes, not {len(order)}.")
     heroes: dict[str, Hero] = {}
     for hid, (hx, hy) in zip(order, starts, strict=False):
         gear = roster.hero_starting_gear(hid)
@@ -117,20 +128,23 @@ def new_game(quest: Quest, prev_rev: int = 0, now: int | None = None,
         equipment.sync_stats(hid, h, full_heal=True)
         heroes[hid] = h
     state: GameState = {
-        "quest": quest["id"], "board": public_board(quest), "round": 1, "phase": "heroes", "order": order,
+        "quest": zquest["id"], "board": public_board(zquest), "round": 1, "phase": "heroes", "order": order,
         "heroes": heroes, "active": order[0], "monsters": {}, "furniture": {}, "blocked": {}, "doors": {},
         "rooms": {}, "seenM": [], "dead": [], "pending": [], "requests": [], "log": [], "dice": None,
         "zargonDone": False, "rev": prev_rev, "notesTaken": [], "schemaVersion": STATE_SCHEMA,
     }
+    if multi and start_zone is not None:
+        state["zone"] = start_zone
+        state["zones"] = {}
     fresh_turn(state, order[0])
-    equipment.take(state, quest)              # Quest 6: the heroes start in a cell, robbed
-    note = parchment_note(quest, prev_rev + 1, now) if now is not None else None
+    equipment.take(state, zquest)              # Quest 6: the heroes start in a cell, robbed
+    note = parchment_note(zquest, prev_rev + 1, now) if now is not None else None
     if note:
         state["note"] = note
-    if quest.get("start"):
+    if zquest.get("start") and zquest.get("stairs"):
         state["board"]["stairsHidden"] = True    # the heroes start away from it: unseen until a hero sees it
-    reveal_from(state, quest, int(starts[0][0]), int(starts[0][1]))
-    log(state, f"Quest {quest['id']}: {quest['name']}. {quest.get('goal', '')}")
+    reveal_from(state, zquest, int(starts[0][0]), int(starts[0][1]))
+    log(state, f"Quest {zquest['id']}: {zquest['name']}. {zquest.get('goal', '')}")
     log(state, f"{label(order[0], state)}'s turn.")
     return state
 

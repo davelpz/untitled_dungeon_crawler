@@ -48,7 +48,7 @@ from typing import Any
 from .. import cards, roster
 from ..board import cell_key, layout_for
 from . import effects as fx_
-from . import ending, equipment, turns
+from . import ending, equipment, turns, zones
 from .combat import FISTS
 from .figures import (
     ORTHOGONAL,
@@ -371,6 +371,7 @@ def turn_options(state: GameState) -> dict[str, Any] | None:
     mine = state.get("mine")
     out["takeGold"] = bool(mine and layout.reg(h["x"], h["y"]) == mine.get("room") and not h.get("mineGold"))
     out["dropGold"] = bool(h.get("mineGold"))
+    out["transitions"] = zones.available_transitions(state)
     out["giveTo"] = [vid for vid, v in state["heroes"].items() if vid != hid and v.get("alive") and not v.get("escaped")]
     return out
 

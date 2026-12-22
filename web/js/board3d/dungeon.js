@@ -183,6 +183,21 @@ function buildProps(open, isKnown, isRock) {
     if (isKnown(lx, ly)) looseStones(lx, ly);
   }
   if (S.mine && S.mine.x != null && isKnown(S.mine.x, S.mine.y)) addMine(S.mine.x, S.mine.y);
+  for (const tr of (S.board && S.board.transitions) || []) {
+    if (!isKnown(tr.x, tr.y)) continue;
+    const isPortal = tr.kind === "portal";
+    const ringGeo = isPortal ? new THREE.TorusGeometry(0.34, 0.05, 8, 24) : new THREE.BoxGeometry(0.84, 0.08, 0.84);
+    const ringMat = new THREE.MeshStandardMaterial({
+      color: isPortal ? "#5cb8ff" : "#b8964c",
+      emissive: isPortal ? "#2b78d4" : "#3a2a10",
+      emissiveIntensity: isPortal ? 0.9 : 0.3,
+      roughness: isPortal ? 0.3 : 0.7,
+    });
+    const m = new THREE.Mesh(ringGeo, ringMat);
+    if (isPortal) m.rotation.x = Math.PI / 2;
+    m.position.set(tr.x + 0.5, isPortal ? 0.06 : 0.04, tr.y + 0.5);
+    dungeon.add(m);
+  }
 }
 
 function buildTorches(open, isRock, isStairs, doors) {

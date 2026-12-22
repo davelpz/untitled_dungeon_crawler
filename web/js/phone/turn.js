@@ -123,6 +123,7 @@ function actionTiles(hid, t, busy) {
   for (const vid of to.freeVines || []) wide.push(`<button type="button" class="btn stone" data-act="free" data-hero="${vid}" ${busy || !canAct ? "disabled" : ""}>${vid === hid ? "Break free of the vines" : `Free ${esc(theHero(vid))}`}</button>`);
   for (const fid of to.pickUp || []) wide.push(`<button type="button" class="btn stone" data-act="pickup" data-f="${esc(fid)}" ${busy ? "disabled" : ""}>Pick up the chest</button>`);
   if (to.throughDoor) wide.push(`<button type="button" class="btn brass" data-act="throughdoor" ${busy ? "disabled" : ""}>Through the door</button>`);
+  for (const tr of to.transitions || []) wide.push(`<button type="button" class="btn brass" data-act="changezone" data-tr="${esc(tr.id)}" ${busy ? "disabled" : ""}>${esc(tr.label || `Go to ${tr.toZone}`)}</button>`);
   if (to.takeGold) wide.push(`<button type="button" class="btn stone" data-act="takegold" ${busy ? "disabled" : ""}>${icon("coin", 18, "#f0cf78")}Take the gold</button>`);
   if (to.dropGold) wide.push(`<button type="button" class="btn stone" data-act="dropgold" ${busy ? "disabled" : ""}>Put down the gold</button>`);
   const ally = escortedBy(hid);

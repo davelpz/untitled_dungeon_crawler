@@ -39,6 +39,7 @@ from .rules import (
     spells,
     teleport,
     traps,
+    zones,
 )
 from .rules import campaign as camp
 from .rules import effects as fx_
@@ -253,6 +254,13 @@ def _free_hero(c: Ctx) -> None:
     intents.free_hero(c.state, str(c.args.get("target")), c.hero)
 
 
+def _change_zone(c: Ctx) -> None:
+    tid = c.args.get("transition")
+    if not isinstance(tid, str) or not tid:
+        raise Illegal('change_zone needs "transition": the transition id.')
+    zones.change_zone(c.state, c.quest, tid, c.hero)
+
+
 def _end_quest(c: Ctx) -> None:
     """The players end a quest that is won or lost. The server closes it a moment later (hqgm.auto_zargon), with
     Mentor's epilogue and Zargon's parting line when Claude speaks for him."""
@@ -312,6 +320,8 @@ REGISTRY: dict[str, Action] = {
     "pick_up": Action('"furniture": the id of a piece the quest lets heroes carry (Quest 4\'s chests)', _pick_up),
     "through_door": Action('nothing more: the active hero goes through the open door next to them and teleports '
                            '(Quest 10; a step of movement left, one door per turn)', _through_door),
+    "change_zone": Action('"transition": transition id on the active hero\'s square; moves the whole party to the target zone',
+                          _change_zone),
     "take_gold": Action("nothing more: take the gold in the mine room (Quest 10); no action used", _take_gold),
     "drop_gold": Action("nothing more: put the mine's gold down; it vanishes (Quest 10)", _drop_gold),
     "jump": Action('"trap": [x, y] of a known trap next to the hero, "to": [x, y] the landing square beyond it', _jump),
@@ -346,7 +356,8 @@ def run_action(state: GameState, quest: Quest, action: str, args: dict[str, Any]
     entry = REGISTRY.get(action)
     if entry is None or entry.run is None:
         raise Illegal(f"Unknown action {action!r}.")
-    ctx = Ctx(state, quest, args, fx, from_board, deck, set_ids=set_ids)
+    zquest = quest if action == "change_zone" else zones.active_zone_quest(quest, state.get("zone"))
+    ctx = Ctx(state, zquest, args, fx, from_board, deck, set_ids=set_ids)
     entry.run(ctx)
     return ctx.out
 

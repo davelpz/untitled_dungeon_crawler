@@ -168,9 +168,8 @@ def browser_view(path: str, doc: Doc | None) -> dict[str, Any] | None:
     if path == "game/state":
         if not doc:
             return None
-        # trapWatch and the turn's "watched" (Quest 12's self-dropping block, hqgm.rules.traps.drop_behind and
-        # unwatch) name the hidden trap's square: the board must not learn where it is before it falls.
-        state = {k: v for k, v in doc.data.items() if k != "trapWatch"}
+        # trapWatch, turn.watched (Quest 12), and zones (inactive zone snapshots) stay server-only.
+        state = {k: v for k, v in doc.data.items() if k not in ("trapWatch", "zones")}
         if isinstance(state.get("turn"), dict) and "watched" in state["turn"]:
             state["turn"] = {k: v for k, v in state["turn"].items() if k != "watched"}
         return project_public_board(with_options(state))
@@ -200,17 +199,27 @@ def project_public_board(state: dict[str, Any]) -> dict[str, Any]:
       and revealed rooms only so unrevealed dungeon geometry stays secret."""
     state = hide_stairs(state)
     board = state.get("board")
-    if not isinstance(board, dict) or not isinstance(board.get("layout"), dict):
+    if not isinstance(board, dict):
+        return state
+    has_layout = isinstance(board.get("layout"), dict)
+    has_transitions = isinstance(board.get("transitions"), list)
+    if not has_layout and not has_transitions:
         return state
     known = explored(cast(GameState, state))
-    layout = layout_from_dict(board["layout"])
     pub_board = dict(board)
-    pub_board["layout"] = layout.to_public_dict(known, state.get("rooms") or {})
-    if known is not None and isinstance(board.get("rock"), list):
-        def near_known(ck: str) -> bool:
-            cx, cy = map(int, ck.split(","))
-            return any(cell_key(cx + dx, cy + dy) in known for dy in (-1, 0, 1) for dx in (-1, 0, 1))
-        pub_board["rock"] = [ck for ck in board["rock"] if near_known(ck)]
+    if has_layout:
+        layout = layout_from_dict(board["layout"])
+        pub_board["layout"] = layout.to_public_dict(known, state.get("rooms") or {})
+        if known is not None and isinstance(board.get("rock"), list):
+            def near_known(ck: str) -> bool:
+                cx, cy = map(int, ck.split(","))
+                return any(cell_key(cx + dx, cy + dy) in known for dy in (-1, 0, 1) for dx in (-1, 0, 1))
+            pub_board["rock"] = [ck for ck in board["rock"] if near_known(ck)]
+    if has_transitions and known is not None:
+        pub_board["transitions"] = [
+            t for t in board["transitions"]
+            if cell_key(int(t["x"]), int(t["y"])) in known
+        ]
     return {**state, "board": pub_board}
 
 

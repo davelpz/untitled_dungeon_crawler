@@ -114,12 +114,16 @@ function loadCamera() {
   } catch (e) { return false; }
 }
 let framed = false;                       // the camera has been placed (restored, or framed on the first state)
+let lastZone = null;
 // init: where to remember the camera; restores it from there if it was saved.
 function restoreCamera(key) { cameraKey = key; framed = !!key && loadCamera(); }
-// After a new game/state: the first one frames the active hero, unless a remembered camera was restored; after
-// that the camera follows.
+// After a new game/state: the first one frames the active hero (and switching zones re-frames cleanly),
+// unless a remembered camera was restored; after that the camera follows.
 function frameOrFollow() {
-  if (!framed && S) { framed = true; focusActive(); saveCamera(); followed = { active: S.active, round: S.round }; }
+  const z = (S && S.zone) || null;
+  const zoneChanged = framed && z !== lastZone && (z !== null || lastZone !== null);
+  lastZone = z;
+  if ((!framed || zoneChanged) && S) { framed = true; focusActive(); saveCamera(); followed = { active: S.active, round: S.round }; }
   else follow();
 }
 function orbitBy(by) { orbit(by); wake(); }
