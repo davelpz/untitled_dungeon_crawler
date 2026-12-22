@@ -66,3 +66,11 @@ def test_editor_select_tool_edits_monster_boss_name_in_place(page, live_server):
     expect(page.locator("#notesList")).to_contain_text("Potion of Healing")
     page.locator("#btnValidate").click()
     expect(page.locator("#valSummary")).to_contain_text("Valid")
+
+    # Place 4 custom hero start squares S1-S4 in R1 and validate.
+    page.locator("#toolPalette button[data-tool='start']").click()
+    for sx, sy in ((2, 2), (3, 2), (2, 3), (3, 3)):
+        page.mouse.click(box["x"] + ((sx + 0.5) / 14) * box["width"], box["y"] + ((sy + 0.5) / 10) * box["height"])
+    expect(page.locator("#edCanvas")).to_contain_text("S4")
+    page.locator("#btnValidate").click()
+    expect(page.locator("#valSummary")).to_contain_text("Valid")

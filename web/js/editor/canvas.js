@@ -117,8 +117,14 @@ function renderCanvas(svg, z, monMeta, selected = null) {
     }
   }
 
-  // 5. Monsters & Letter Markers
+  // 5. Hero Start Squares, Monsters & Letter Markers
   const topG = el("g", {}, svg);
+  for (let i = 0; i < (z.start || []).length; i++) {
+    const [hx, hy] = z.start[i];
+    const cx = hx * CS + CS / 2, cy = hy * CS + CS / 2;
+    el("circle", { cx, cy, r: CS * 0.36, fill: "#285943", stroke: "#8fe3b4", "stroke-width": 2 }, topG);
+    el("text", { x: cx, y: cy + 4, "text-anchor": "middle", fill: "#eafff2", "font-size": 10, "font-weight": 800 }, topG, `S${i + 1}`);
+  }
   for (const m of z.monsters || []) {
     const cx = m.x * CS + CS / 2, cy = m.y * CS + CS / 2;
     const abbr = (monMeta && monMeta[m.t] && monMeta[m.t].abbr) || m.t.slice(0, 2).toUpperCase();

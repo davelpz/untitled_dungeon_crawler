@@ -7,6 +7,7 @@ import {
   activeZone,
   addZone,
   blankQuest,
+  clearHeroStarts,
   deleteEntity,
   deleteZone,
   ensureFurnitureLootNote,
@@ -23,6 +24,7 @@ import {
   setCellRock,
   setCellRoom,
   setCellVoid,
+  setHeroStart,
   setStairs,
   toggleBlocked,
   toggleEdge,
@@ -51,6 +53,7 @@ let selected = null;
 
 const toolState = {
   roomId: "R1",
+  startSlot: 0,
   monsterType: "goblin",
   monsterName: "",
   furnType: "chest",
@@ -142,6 +145,25 @@ function renderToolOptions() {
   if (currentTool === "room") {
     box.innerHTML = `<label>Room ID <input type="text" id="optRoomId" value="${toolState.roomId}"></label>`;
     $("optRoomId").addEventListener("input", e => { toolState.roomId = e.target.value.trim() || "R1"; });
+  } else if (currentTool === "start") {
+    const z = activeZone(quest, currentZoneId);
+    const placed = (z.start || []).length;
+    const slotOpts = [0, 1, 2, 3].map(i => {
+      const p = (z.start || [])[i];
+      const suffix = p ? ` (${p[0]},${p[1]})` : "";
+      return `<option value="${i}"${i === toolState.startSlot ? " selected" : ""}>Hero ${i + 1} (S${i + 1})${suffix}</option>`;
+    }).join("");
+    box.innerHTML = `<label>Hero Slot <select id="optStartSlot">${slotOpts}</select></label>` +
+      `<div style="color:var(--ink-dim);font-size:11px">${placed}/4 custom start squares set. Click map to place (auto-advances S1-S4).</div>` +
+      `<button type="button" id="optClearStarts" class="wide">Use Stairs Instead (Clear)</button>`;
+    $("optStartSlot").addEventListener("change", e => { toolState.startSlot = Number(e.target.value) || 0; });
+    $("optClearStarts").addEventListener("click", () => {
+      clearHeroStarts(activeZone(quest, currentZoneId));
+      toolState.startSlot = 0;
+      renderToolOptions();
+      redraw();
+      setMsg("Cleared custom hero starts (heroes will start on the stairs).");
+    });
   } else if (currentTool === "monster") {
     box.innerHTML = `<label>Monster <select id="optMonType">${monOpts}</select></label>` +
       `<label>Boss Name (optional) <input type="text" id="optMonName" value="${toolState.monsterName}" placeholder="e.g. Verag"></label>`;
@@ -378,7 +400,11 @@ function applyToolAt(hit, isDrag) {
     else if (currentTool === "erase") { setCellVoid(z, x, y, false); eraseAt(z, x, y); }
     else if (!isDrag) {
       if (currentTool === "stairs") setStairs(z, x, y);
-      else if (currentTool === "monster") placeMonster(z, x, y, toolState.monsterType, toolState.monsterName);
+      else if (currentTool === "start") {
+        setHeroStart(z, toolState.startSlot, x, y);
+        toolState.startSlot = (toolState.startSlot + 1) % 4;
+        renderToolOptions();
+      } else if (currentTool === "monster") placeMonster(z, x, y, toolState.monsterType, toolState.monsterName);
       else if (currentTool === "furniture") placeFurniture(z, x, y, toolState.furnType, toolState.furnW, toolState.furnH);
       else if (currentTool === "blocked") toggleBlocked(z, x, y);
       else if (currentTool === "trap") placeTrap(z, x, y, toolState.trapKind);

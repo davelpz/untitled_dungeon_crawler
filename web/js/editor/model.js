@@ -168,6 +168,10 @@ function setCellRoom(z, x, y, roomId) {
   const ck = K(x, y);
   if (lay.void) lay.void = lay.void.filter(v => v !== ck);
   if (z.rock) z.rock = z.rock.filter(v => v !== ck);
+  if (Array.isArray(z.start)) {
+    z.start = z.start.filter(p => !(p[0] === x && p[1] === y));
+    if (!z.start.length) delete z.start;
+  }
 }
 
 function setCellVoid(z, x, y, on) {
@@ -231,6 +235,17 @@ function nextId(list, prefix) {
 
 function setStairs(z, x, y) {
   z.stairs = { x, y };
+}
+
+function setHeroStart(z, slotIdx, x, y) {
+  if (!Array.isArray(z.start)) z.start = [];
+  const idx = Math.max(0, Math.min(3, Number(slotIdx) || 0));
+  while (z.start.length <= idx) z.start.push([x, y]);
+  z.start[idx] = [x, y];
+}
+
+function clearHeroStarts(z) {
+  delete z.start;
 }
 
 function placeMonster(z, x, y, type, name = "") {
@@ -317,6 +332,10 @@ function eraseAt(z, x, y) {
   if (z.traps) z.traps = z.traps.filter(t => !(t.x === x && t.y === y));
   if (z.transitions) z.transitions = z.transitions.filter(t => !(t.x === x && t.y === y));
   if (z.rock) z.rock = z.rock.filter(v => v !== ck);
+  if (Array.isArray(z.start)) {
+    z.start = z.start.filter(p => !(p[0] === x && p[1] === y));
+    if (!z.start.length) delete z.start;
+  }
   if (z.letters) {
     for (const [L, pos] of Object.entries(z.letters)) {
       if (pos[0] === x && pos[1] === y) {
@@ -355,6 +374,10 @@ function resizeZone(z, newW, newH) {
   if (z.traps) z.traps = z.traps.filter(t => inBounds(t.x, t.y));
   if (z.transitions) z.transitions = z.transitions.filter(t => inBounds(t.x, t.y));
   if (z.stairs && !inBounds(z.stairs.x + 1, z.stairs.y + 1)) z.stairs = { x: 0, y: 0 };
+  if (Array.isArray(z.start)) {
+    z.start = z.start.filter(p => inBounds(p[0], p[1]));
+    if (!z.start.length) delete z.start;
+  }
 }
 
 function findEntityAt(z, x, y) {
@@ -393,6 +416,7 @@ export {
   activeZone,
   addZone,
   blankQuest,
+  clearHeroStarts,
   deleteEntity,
   deleteZone,
   ensureFurnitureLootNote,
@@ -411,6 +435,7 @@ export {
   setCellRock,
   setCellRoom,
   setCellVoid,
+  setHeroStart,
   setStairs,
   toggleBlocked,
   toggleEdge,
