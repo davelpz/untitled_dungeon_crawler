@@ -25,7 +25,7 @@ from collections.abc import Callable
 from typing import Any
 
 from .. import roster
-from ..board import cell_key, reg
+from ..board import cell_key, layout_for
 from . import STATE_SCHEMA, Illegal, allies, ask, effects, ending, equipment, traps, turns
 from .figures import (
     The,
@@ -61,6 +61,8 @@ def public_board(quest: Quest) -> PublicBoard:
     board: PublicBoard = {"quest": quest["id"], "name": quest["name"], "goal": quest.get("goal", ""),
                           "parchment": quest.get("parchment", ""), "stairs": quest["stairs"],
                           "rock": list(quest.get("rock", []))}
+    if quest.get("layout"):
+        board["layout"] = quest["layout"]
     if quest.get("teleport"):
         board["teleport"] = True              # Quest 10: the doors teleport (the numbered squares stay private)
     return board
@@ -301,7 +303,7 @@ def take_gold(state: GameState, hero: str | None = None) -> None:
     the room takes the gold. While carrying it they may not attack or defend (hqgm.rules.combat). No action used."""
     hid, h = _active_hero(state, hero)
     mine = state.get("mine")
-    if not mine or reg(h["x"], h["y"]) != mine.get("room"):
+    if not mine or layout_for(state).reg(h["x"], h["y"]) != mine.get("room"):
         raise Illegal("There is no gold to take here.")
     if h.get("mineGold"):
         raise Illegal(f"{The(hid, state)} already carries the gold.")
@@ -332,7 +334,7 @@ def pick_up(state: GameState, quest: Quest, furniture: str, hero: str | None = N
         raise Illegal("There is nothing here the heroes can carry.")
     if h.get("carrying"):
         raise Illegal(f"{The(hid, state)} already carries a {h['carrying']}: one at a time.")
-    if not can_melee(state.get("doors") or {}, h["x"], h["y"], qf["x"], qf["y"]):
+    if not can_melee(state.get("doors") or {}, h["x"], h["y"], qf["x"], qf["y"], layout=layout_for(quest)):
         raise Illegal("Stand right next to it to pick it up.")
     item = note.get("item") or "Chest"
     del state["furniture"][furniture]
@@ -402,10 +404,13 @@ REQUEST_LABELS = {
 def no_treasure_here(quest: Quest | None, x: int, y: int) -> bool:
     """Does a quest note forbid treasure searches in the room holding (x, y)? (Quest 2's and Quest 6's cells.)
     Only the room's own letters count; a note's ``noTreasure`` says so."""
-    room = reg(x, y)
-    if not quest or not room:
+    if not quest:
         return False
-    return any(reg(int(at[0]), int(at[1])) == room and ((quest.get("notes") or {}).get(letter) or {}).get("noTreasure")
+    layout = layout_for(quest)
+    room = layout.reg(x, y)
+    if not room:
+        return False
+    return any(layout.reg(int(at[0]), int(at[1])) == room and ((quest.get("notes") or {}).get(letter) or {}).get("noTreasure")
                for letter, at in (quest.get("letters") or {}).items())
 
 
@@ -433,7 +438,7 @@ def request(state: GameState, kind: str, hero: str | None = None, *, quest: Ques
     if kind == "treasure" and no_treasure_here(quest, h["x"], h["y"]):
         raise Illegal("Heroes cannot search for treasure in this room.")
     if kind == "treasure":
-        room = reg(h["x"], h["y"])
+        room = layout_for(quest).reg(h["x"], h["y"])
         assert room   # search_refusal checked it
         state.setdefault("searched", {}).setdefault(room, []).append(hid)
     state.setdefault("requests", []).append({"hero": hid, "kind": kind, "round": state.get("round"), "x": h["x"], "y": h["y"]})

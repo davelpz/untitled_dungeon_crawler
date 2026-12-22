@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .. import cards, dice
-from ..board import H, W, cell_key, in_bounds, reg
+from ..board import cell_key, layout_for
 from ..roster import The_monster, monster_name, new_monster, the_monster
 from . import Illegal, combat, equipment, fx_rev
 from . import effects as fx_
@@ -200,7 +200,8 @@ def _escape(c: DreadCast) -> dict[str, Any] | None:
     entry.update(x=int(x), y=int(y))
     if m.get("name"):
         entry["name"] = m["name"]
-    room = reg(int(x), int(y))
+    layout = layout_for(c.quest)
+    room = layout.reg(int(x), int(y))
     if room and (state.get("rooms") or {}).get(room):
         if cell_key(int(x), int(y)) in occupied(state):
             near = free_squares_around(state, c.quest, int(x), int(y), 1)
@@ -250,18 +251,19 @@ def _dread_ball_of_flame(c: DreadCast) -> None:
 @dread_spell("Firestorm")
 def _firestorm(c: DreadCast) -> None:
     state = c.state
-    room = reg(*c.me)
+    layout = layout_for(c.quest)
+    room = layout.reg(*c.me)
     if not room:
         raise Illegal("Firestorm is not used in corridors.")
     hit = []
     for hid, t in state["heroes"].items():
-        if t.get("alive") and reg(t["x"], t["y"]) == room:
+        if t.get("alive") and layout.reg(t["x"], t["y"]) == room:
             d6 = dice.roll_d6(3)
             raw = sum(d6)
             why = f"Firestorm (rolled {dice.format_roll(d6)}, ignores Armor = {raw} dmg)"
             hit.append({"hero": hid, "d6": d6, "damage": fx_.damage_hero(state, hid, raw, why)})
     for mid, o in list((state.get("monsters") or {}).items()):
-        if mid != c.caster and reg(o["x"], o["y"]) == room:
+        if mid != c.caster and layout.reg(o["x"], o["y"]) == room:
             d6 = dice.roll_d6(3)
             raw = sum(d6)
             why = f"Firestorm (rolled {dice.format_roll(d6)}, ignores Armor = {raw} dmg)"
@@ -273,18 +275,19 @@ def _firestorm(c: DreadCast) -> None:
 @dread_spell("Cloud of Dread")
 def _cloud_of_dread(c: DreadCast) -> None:
     state = c.state
-    room = reg(*c.me)
+    layout = layout_for(c.quest)
+    room = layout.reg(*c.me)
     area = None if room else visible_corridor(state, c.quest, *c.me)
-    c.result["area"] = ([[x, y] for y in range(H) for x in range(W) if reg(x, y) == room] if room
+    c.result["area"] = ([[x, y] for y in range(layout.h) for x in range(layout.w) if layout.reg(x, y) == room] if room
                         else sorted([int(n) for n in k.split(",")] for k in area or ()))
     caught = []
     for hid, t in state["heroes"].items():
         if not t.get("alive"):
             continue
         if room:
-            inside = reg(t["x"], t["y"]) == room
+            inside = layout.reg(t["x"], t["y"]) == room
         else:
-            inside = not reg(t["x"], t["y"]) and cell_key(t["x"], t["y"]) in (area or set())
+            inside = not layout.reg(t["x"], t["y"]) and cell_key(t["x"], t["y"]) in (area or set())
         if inside:
             fx_.add(t, "paralyzed", c.spell)
             caught.append({"hero": hid, "brokenAtOnce": fx_.try_break(state, hid, "paralyzed")})
@@ -331,19 +334,23 @@ def _lightning_bolt(c: DreadCast) -> None:
     state = c.state
     if c.direction not in DIRECTIONS:
         raise Illegal(f"Lightning Bolt needs a direction: {', '.join(DIRECTIONS)}.")
+    layout = layout_for(c.quest)
     dx, dy = DIRECTIONS[c.direction]
     doors = state.get("doors") or {}
     x, y = c.me
     path, struck = [], []
     while True:
         nx, ny = x + dx, y + dy
-        if not in_bounds(nx, ny):
+        if not layout.is_playable(nx, ny):
             break
         if dx == 0 or dy == 0:
-            blocked = edge_blocks(doors, "V", max(x, nx), y) if dx else edge_blocks(doors, "H", x, max(y, ny))
+            blocked = (edge_blocks(doors, "V", max(x, nx), y, layout=layout) if dx
+                       else edge_blocks(doors, "H", x, max(y, ny), layout=layout))
         else:
-            way_a = edge_blocks(doors, "V", max(x, nx), y) or edge_blocks(doors, "H", nx, max(y, ny))
-            way_b = edge_blocks(doors, "H", x, max(y, ny)) or edge_blocks(doors, "V", max(x, nx), ny)
+            way_a = (edge_blocks(doors, "V", max(x, nx), y, layout=layout)
+                     or edge_blocks(doors, "H", nx, max(y, ny), layout=layout))
+            way_b = (edge_blocks(doors, "H", x, max(y, ny), layout=layout)
+                     or edge_blocks(doors, "V", max(x, nx), ny, layout=layout))
             blocked = way_a and way_b
         if blocked:
             break

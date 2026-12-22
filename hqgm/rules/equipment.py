@@ -16,7 +16,7 @@ from collections.abc import Mapping
 from typing import Any, cast
 
 from .. import cards, roster
-from ..board import reg
+from ..board import layout_for
 from . import Illegal
 from . import effects as fx_
 from .figures import The
@@ -302,9 +302,10 @@ def collect(state: GameState) -> list[str]:
     room = state.get("equipmentRoom")
     if not room:
         return []
+    layout = layout_for(state)
     out = []
     for hid, h in state["heroes"].items():
-        if taken(h) and h.get("alive") and reg(h["x"], h["y"]) == room:
+        if taken(h) and h.get("alive") and layout.reg(h["x"], h["y"]) == room:
             give_back(state, hid)
             log(state, f"{The(hid, state)} collects their equipment"
                 + (" and can cast spells again." if roster.spell_school_count(hid) else "."), True)

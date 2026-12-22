@@ -61,7 +61,7 @@ from dataclasses import dataclass
 from typing import Any, cast
 
 from .. import cards, dice
-from ..board import cell_key
+from ..board import cell_key, layout_for
 from ..roster import has_ability
 from . import Illegal, equipment, turns
 from . import effects as fx_
@@ -400,7 +400,7 @@ def _beside_trap(state: GameState, h: Hero, x: int, y: int) -> str | None:
     """Why the hero is not right next to the trap on (x, y) (orthogonally, no wall or closed door between)."""
     if abs(x - h["x"]) + abs(y - h["y"]) != 1:
         return "Stand right next to the trap (not diagonally)."
-    if step_edge_blocks(state.get("doors") or {}, h["x"], h["y"], x, y):
+    if step_edge_blocks(state.get("doors") or {}, h["x"], h["y"], x, y, layout=layout_for(state)):
         return "A wall or a closed door is between you and the trap."
     return None
 
@@ -435,7 +435,7 @@ def jump_refusal(state: GameState, hid: str, trap: tuple[int, int], to: tuple[in
         return why
     if abs(lx - tx) + abs(ly - ty) != 1 or (lx, ly) == (h["x"], h["y"]):
         return "Land on a square right next to the trap, on another side than the one you jump from."
-    if step_edge_blocks(state.get("doors") or {}, tx, ty, lx, ly):
+    if step_edge_blocks(state.get("doors") or {}, tx, ty, lx, ly, layout=layout_for(state)):
         return "A wall or a closed door is in the way of that landing square."
     what = blocker(lx, ly)
     if what:
@@ -516,7 +516,7 @@ def disarm_refusal(state: GameState, hid: str, trap: tuple[int, int]) -> str | N
     if fx_.has(h, "restrained"):
         return "Held fast by the vines. Free yourself first."
     if k["kind"] == "chest":
-        if not can_melee(state.get("doors") or {}, h["x"], h["y"], tx, ty):
+        if not can_melee(state.get("doors") or {}, h["x"], h["y"], tx, ty, layout=layout_for(state)):
             return "Stand right next to the chest to disarm it."
         return None
     why = _beside_trap(state, h, tx, ty)

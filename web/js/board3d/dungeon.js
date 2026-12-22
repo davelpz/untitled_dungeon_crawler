@@ -5,7 +5,7 @@
 // board3d.js (issue #77).
 
 import * as THREE from "three";
-import { H, inB, isWallEdge, K, reg, ROOMS, W } from "../layout.js";
+import { H, inB, isVoid, isWallEdge, K, reg, ROOMS, W } from "../layout.js";
 import { exploredCells } from "../shared.js";
 import { camera, controls, cutaway, dungeon, MAX_ANISOTROPY, opt, PIT_DEPTH, report, S, SCONCE_TURN, SCONCE_Y, STAIRS_DEPTH, TORCH_GAP, WALL_FULL, WALL_LOW, WALL_T } from "./core.js";
 import { box, brick, canvasTex, clear, FLAME, M, rng, unitBox } from "./materials.js";
@@ -74,7 +74,7 @@ function loadPainted() {
 function buildFloors(open, isStairs, pits, paint, mtx) {
   const cells = { room: [], corridor: [] };
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++)
-    if (open(x, y) && !isStairs(x, y) && !pits.has(K(x, y))) cells[reg(x, y) ? "room" : "corridor"].push([x, y]);
+    if (!isVoid(x, y) && open(x, y) && !isStairs(x, y) && !pits.has(K(x, y))) cells[reg(x, y) ? "room" : "corridor"].push([x, y]);
   const tile = FLOOR_TILE_GEO;
   for (const [kind, list] of Object.entries(cells)) {
     if (!list.length) continue;
@@ -192,7 +192,10 @@ function buildTorches(open, isRock, isStairs, doors) {
     ["H", x, y, x + .5, y + WALL_T / 2, 0, x, y - 1], ["V", x, y, x + WALL_T / 2, y + .5, Math.PI / 2, x - 1, y],
     ["V", x + 1, y, x + 1 - WALL_T / 2, y + .5, -Math.PI / 2, x + 1, y], ["H", x, y + 1, x + .5, y + 1 - WALL_T / 2, Math.PI, x, y + 1]];
   const solid = ([d, ex, ey, , , , ox, oy]) => !(`${d}:${ex}:${ey}` in doors) && (isWallEdge(d, ex, ey) || isRock(ox, oy) || !inB(ox, oy));
-  const roomKnown = rects => rects.some(([x1, y1, x2, y2]) => open(x1, y1) && open(x2, y2));
+  const roomKnown = rects => rects.some(([x1, y1, x2, y2]) => {
+    for (let y = y1; y <= y2; y++) for (let x = x1; x <= x2; x++) if (open(x, y)) return true;
+    return false;
+  });
   const lit = new Set();
   if (opt.torches) {
     let i = 0;
@@ -203,8 +206,15 @@ function buildTorches(open, isRock, isStairs, doors) {
       return !!w;
     };
     for (const rects of Object.values(ROOMS)) {
-      if (!roomKnown(rects)) continue;
-      const [x1, y1, x2, y2] = rects[0], w = x2 - x1 + 1, h = y2 - y1 + 1;
+      if (!rects.length || !roomKnown(rects)) continue;
+      let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+      for (const [rx1, ry1, rx2, ry2] of rects) {
+        if (rx1 < x1) x1 = rx1;
+        if (ry1 < y1) y1 = ry1;
+        if (rx2 > x2) x2 = rx2;
+        if (ry2 > y2) y2 = ry2;
+      }
+      const w = x2 - x1 + 1, h = y2 - y1 + 1;
       torch((x1 + x2 + 1) / 2, (y1 + y2 + 1) / 2, 6, Math.max(7, Math.hypot(w, h) + 3));
       const mid = (a, b) => [...Array(b - a + 1).keys()].map(n => a + n).sort((p, q) => Math.abs(p - (a + b) / 2) - Math.abs(q - (a + b) / 2));
       const tries = [...mid(x1, x2).map(x => [x, y1, 0]), ...mid(y1, y2).map(y => [x1, y, 1]), ...mid(y1, y2).map(y => [x2, y, 2]), ...mid(x1, x2).map(x => [x, y2, 3])];

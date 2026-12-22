@@ -20,7 +20,7 @@ from collections.abc import Callable
 from typing import Any
 
 from . import cards
-from .board import ROOMS, H, W, cell_key, door_cells, in_bounds, is_wall_edge, parse_edge, reg
+from .board import CLASSIC_LAYOUT, BoardLayout, cell_key, door_cells, layout_from_dict, parse_edge
 from .roster import STAT_KEYS, is_monster_type, monster_types
 from .rules.events import EFFECTS
 
@@ -48,21 +48,122 @@ def validate(q: dict[str, Any]) -> list[str]:
     return c.out
 
 
+def _parse_layout_rooms(raw_rooms: Any, w: int, h: int, out: list[str]) -> dict[str, list[tuple[int, int, int, int]]]:
+    rooms_clean: dict[str, list[tuple[int, int, int, int]]] = {}
+    if not isinstance(raw_rooms, dict):
+        out.append("layout.rooms must be an object mapping room id to list of [x1, y1, x2, y2]")
+        return rooms_clean
+    for rid, rects in raw_rooms.items():
+        if not isinstance(rects, list) or not rects:
+            out.append(f"layout.rooms[{rid!r}] must be a non-empty list of [x1, y1, x2, y2]")
+            continue
+        parsed: list[tuple[int, int, int, int]] = []
+        for r in rects:
+            if not (isinstance(r, list) and len(r) == 4 and all(isinstance(v, int) and not isinstance(v, bool) for v in r)):
+                out.append(f"layout.rooms[{rid!r}]: rect {r!r} must be [x1, y1, x2, y2]")
+                continue
+            x1, y1, x2, y2 = r
+            if not (0 <= x1 <= x2 < w and 0 <= y1 <= y2 < h):
+                out.append(f"layout.rooms[{rid!r}]: rect {r!r} is out of bounds for {w}x{h}")
+                continue
+            parsed.append((x1, y1, x2, y2))
+        if parsed:
+            rooms_clean[str(rid)] = parsed
+    return rooms_clean
+
+
+def _parse_layout_edges(vals: Any, field: str, w: int, h: int, out: list[str]) -> set[str]:
+    if not isinstance(vals, list):
+        out.append(f"layout.{field} must be a list of edge keys")
+        return set()
+    seen: set[str] = set()
+    for ek in vals:
+        if not isinstance(ek, str):
+            out.append(f"layout.{field}: {ek!r} must be an edge key 'V:x:y' or 'H:x:y'")
+            continue
+        try:
+            d, ex, ey = parse_edge(ek)
+        except Exception:
+            out.append(f"layout.{field}: invalid edge key {ek!r}")
+            continue
+        if d not in ("V", "H"):
+            out.append(f"layout.{field}: {ek!r} must start with V or H")
+            continue
+        if not ((0 <= ex <= w and 0 <= ey < h) if d == "V" else (0 <= ex < w and 0 <= ey <= h)):
+            out.append(f"layout.{field}: {ek!r} is out of bounds for {w}x{h}")
+            continue
+        seen.add(ek)
+    return seen
+
+
+def _parse_layout_void(void_raw: Any, w: int, h: int, out: list[str]) -> set[str]:
+    if not isinstance(void_raw, list):
+        out.append("layout.void must be a list of 'x,y' strings")
+        return set()
+    clean: set[str] = set()
+    for ck in void_raw:
+        if not isinstance(ck, str):
+            out.append(f"layout.void: {ck!r} must be an 'x,y' string")
+            continue
+        try:
+            vx, vy = map(int, ck.split(","))
+        except Exception:
+            out.append(f"layout.void: invalid cell key {ck!r}")
+            continue
+        if not (0 <= vx < w and 0 <= vy < h):
+            out.append(f"layout.void: {ck!r} is out of bounds for {w}x{h}")
+            continue
+        clean.add(cell_key(vx, vy))
+    return clean
+
+
+def _validate_layout_dict(raw: Any) -> tuple[BoardLayout, list[str]]:
+    """Validate an optional quest ``layout`` dict and return ``(layout, problems)``."""
+    if raw is None:
+        return CLASSIC_LAYOUT, []
+    if not isinstance(raw, dict):
+        return CLASSIC_LAYOUT, ["layout must be an object"]
+    out: list[str] = []
+    w, h = raw.get("width"), raw.get("height")
+    if not (isinstance(w, int) and not isinstance(w, bool) and w >= 2):
+        out.append("layout.width must be an integer >= 2")
+    if not (isinstance(h, int) and not isinstance(h, bool) and h >= 2):
+        out.append("layout.height must be an integer >= 2")
+    if out:
+        return CLASSIC_LAYOUT, out
+    assert isinstance(w, int) and isinstance(h, int)
+    theme = raw.get("theme", "dungeon")
+    if not isinstance(theme, str) or not theme.strip():
+        out.append("layout.theme must be a non-empty string")
+        theme = "dungeon"
+    rooms_clean = _parse_layout_rooms(raw.get("rooms", {}), w, h, out)
+    walls = _parse_layout_edges(raw.get("walls") or [], "walls", w, h, out)
+    open_edges = _parse_layout_edges(raw.get("openEdges") or [], "openEdges", w, h, out)
+    both = sorted(walls & open_edges)
+    if both:
+        out.append(f"layout: edge(s) cannot be in both walls and openEdges: {', '.join(both)}")
+    void_clean = _parse_layout_void(raw.get("void") or [], w, h, out)
+    return BoardLayout(w, h, rooms_clean, walls=walls, open_edges=open_edges, void=void_clean, theme=theme), out
+
+
 class _Check:
-    """What :func:`validate`'s checkers share: the quest, the problems found, the rock, the ids used so far and
-    which square each piece already takes (two pieces on one square is a mistake)."""
+    """What :func:`validate`'s checkers share: the quest, its layout, the problems found, the rock, the ids
+    used so far and which square each piece already takes (two pieces on one square is a mistake)."""
 
     def __init__(self, q: dict[str, Any]):
         self.q = q
-        self.out: list[str] = []
+        self.layout, self.out = _validate_layout_dict(q.get("layout"))
         self.rock = set(q["rock"])
         self.ids: set[str] = set()
         self.occupied: dict[str, str] = {}
 
     def square(self, where: str, x: Any, y: Any, may_be_rock: bool = False) -> bool:
-        """Note a square off the board or (unless ``may_be_rock``) on rock. False when it is not on the board."""
-        if not (isinstance(x, int) and isinstance(y, int) and in_bounds(x, y)):
+        """Note a square off the board, on void, or (unless ``may_be_rock``) on rock. False when off-board."""
+        if not (isinstance(x, int) and isinstance(y, int) and self.layout.in_bounds(x, y)):
             self.out.append(f"{where}: {x},{y} is off the board")
+            return False
+        if self.layout.is_void(x, y):
+            self.out.append(f"{where}: {x},{y} is void")
             return False
         if not may_be_rock and cell_key(x, y) in self.rock:
             self.out.append(f"{where}: {x},{y} is solid rock")
@@ -83,7 +184,7 @@ class _Check:
 def _check_rock_and_stairs(c: _Check) -> None:
     for k in c.rock:
         x, y = map(int, k.split(","))
-        if not in_bounds(x, y):
+        if not c.layout.in_bounds(x, y):
             c.out.append(f"rock square {k} is off the board")
     st = c.q["stairs"]
     for dx in (0, 1):
@@ -91,18 +192,18 @@ def _check_rock_and_stairs(c: _Check) -> None:
             c.square("stairs", st["x"] + dx, st["y"] + dy)
 
 
-def _door_problem(d: dict[str, Any], rock: set[str]) -> str | None:
+def _door_problem(d: dict[str, Any], rock: set[str], layout: BoardLayout) -> str | None:
     """What is wrong with one door or secret door, or None: its key must match d/x/y, and it must sit on a wall
-    inside the board with something other than rock on at least one side."""
+    inside the board with something other than rock/void on at least one side."""
     if d.get("key") != f"{d.get('d')}:{d.get('x')}:{d.get('y')}":
         return f"key does not match d/x/y ({d.get('d')}:{d.get('x')}:{d.get('y')})"
     dd, x, y = parse_edge(d["key"])
     if dd not in ("V", "H"):
         return "d must be V or H"
     ax, ay, bx, by = door_cells(dd, x, y)
-    if not (in_bounds(ax, ay) and in_bounds(bx, by)):
+    if not (layout.is_playable(ax, ay) and layout.is_playable(bx, by)):
         return "on the edge of the board"
-    if not is_wall_edge(dd, x, y):
+    if not layout.is_wall_edge(dd, x, y):
         return "not on a wall (both sides are the same room or corridor)"
     if cell_key(ax, ay) in rock and cell_key(bx, by) in rock:
         return "rock on both sides"
@@ -112,7 +213,7 @@ def _door_problem(d: dict[str, Any], rock: set[str]) -> str | None:
 def _check_doors(c: _Check) -> None:
     for group in ("doors", "secretDoors"):
         for d in c.q.get(group, []):
-            problem = _door_problem(d, c.rock)
+            problem = _door_problem(d, c.rock, c.layout)
             if problem:
                 c.out.append(f"{group[:-1]} {d.get('key')}: {problem}")
 
@@ -135,7 +236,7 @@ def _check_furniture(c: _Check) -> None:
             for x in range(f["x"], f["x"] + f.get("w", 1)):
                 if c.square(where, x, y):
                     c.occupy(where, x, y)
-                    rooms.add(reg(x, y))
+                    rooms.add(c.layout.reg(x, y))
         if len(rooms) > 1 or None in rooms:
             c.out.append(f"{where}: must sit inside one room (covers {sorted(r or 'corridor' for r in rooms)})")
         if f.get("note") and f["note"] not in c.q["letters"]:
@@ -219,7 +320,7 @@ _CHECKS: tuple[Callable[[_Check], None], ...] = (
     _check_letters_and_notes, _check_traps, _check_escape,
     lambda c: c.out.extend(_check_teleport(c.q, c.square)),
     _check_wandering,
-    lambda c: c.out.extend(_check_events(c.q, c.square)),
+    lambda c: c.out.extend(_check_events(c.q, c.square, c.layout)),
     lambda c: c.out.extend(_check_rewards(c.q)),
     lambda c: c.out.extend(_check_win(c.q)),
 )
@@ -316,7 +417,7 @@ def _check_rewards(q: dict[str, Any]) -> list[str]:
     return out
 
 
-def _check_events(q: dict[str, Any], square: Any) -> list[str]:
+def _check_events(q: dict[str, Any], square: Any, layout: BoardLayout = CLASSIC_LAYOUT) -> list[str]:
     """The issue #6 vocabulary (hqgm/rules/events.py): start squares, false doors, monster fields, note
     triggers and effects, treasure that waits. Every id, letter, door and card named must exist."""
     out = _check_setup(q, square)
@@ -326,7 +427,7 @@ def _check_events(q: dict[str, Any], square: Any) -> list[str]:
         quest_items = {}
     fx = _Effects(q, square, quest_items, out)
     for letter, n in q["notes"].items():
-        _check_note(q, fx, letter, n)
+        _check_note(q, fx, letter, n, layout)
     for name, spec in quest_items.items():
         if cards.find(name):
             out.append(f"quest item {name!r}: a card has that name; give quest items a name of their own")
@@ -369,7 +470,8 @@ def _check_setup(q: dict[str, Any], square: Any) -> list[str]:
     return out
 
 
-def _check_note(q: dict[str, Any], fx: _Effects, letter: str, n: dict[str, Any]) -> None:
+def _check_note(q: dict[str, Any], fx: _Effects, letter: str, n: dict[str, Any],
+                layout: BoardLayout = CLASSIC_LAYOUT) -> None:
     """One quest note: its trigger (``when``), its effects and its trap's, what it waits for, its flags."""
     out = fx.out
     where = f"note {letter}"
@@ -382,7 +484,7 @@ def _check_note(q: dict[str, Any], fx: _Effects, letter: str, n: dict[str, Any])
             out.append(f"{where}: when door {when['door']!r} is not a door of this quest")
         elif keys[0] in ("revealed", "enter") and when[keys[0]] not in q["letters"]:
             out.append(f"{where}: when {keys[0]} {when[keys[0]]!r} is not a letter on the map")
-        elif keys[0] in ("revealed", "enter") and not reg(*q["letters"][when[keys[0]]]):
+        elif keys[0] in ("revealed", "enter") and not layout.reg(*q["letters"][when[keys[0]]]):
             out.append(f"{where}: letter {when[keys[0]]} is in a corridor; {keys[0]} needs a room")
     if n.get("do") is not None:
         fx.check(where, n["do"])
@@ -400,7 +502,7 @@ def _check_note(q: dict[str, Any], fx: _Effects, letter: str, n: dict[str, Any])
     if "noTreasure" in n and not isinstance(n["noTreasure"], bool):
         out.append(f"{where}: noTreasure must be true or false")
     finds_kit = any(isinstance(e, dict) and e.get("do") == "findEquipment" for e in n.get("do") or [])
-    if finds_kit and letter in q["letters"] and not reg(*q["letters"][letter]):
+    if finds_kit and letter in q["letters"] and not layout.reg(*q["letters"][letter]):
         out.append(f"{where}: findEquipment needs the letter in a room (the heroes collect it there)")
 
 
@@ -523,29 +625,42 @@ def _check_monster_fields(where: str, m: dict[str, Any]) -> list[str]:
     return out
 
 
+def _overlay_board_geometry(layout: BoardLayout, rock: set[str], cs: int) -> list[str]:
+    w, h = layout.w, layout.h
+    parts: list[str] = []
+    for y in range(h):
+        for x in range(w):
+            if layout.is_void(x, y):
+                parts.append(f'<rect x="{x * cs}" y="{y * cs}" width="{cs}" height="{cs}" fill="#1a1a1a"/>')
+                continue
+            fill = "#555" if cell_key(x, y) in rock else ("#efe6cf" if layout.reg(x, y) else "#cfcac0")
+            parts.append(f'<rect x="{x * cs}" y="{y * cs}" width="{cs}" height="{cs}" fill="{fill}" stroke="#999" stroke-width=".5"/>')
+    for room, rects in layout.rooms.items():
+        if rects:
+            x1, y1, _x2, _y2 = rects[0]
+            parts.append(f'<text x="{x1 * cs + 3}" y="{y1 * cs + 11}" fill="#a99" font-size="10">{room}</text>')
+    for y in range(h):
+        for x in range(w + 1):
+            if layout.is_wall_edge("V", x, y):
+                parts.append(f'<line x1="{x * cs}" y1="{y * cs}" x2="{x * cs}" y2="{(y + 1) * cs}" stroke="#7e1d2a" stroke-width="3"/>')
+    for y in range(h + 1):
+        for x in range(w):
+            if layout.is_wall_edge("H", x, y):
+                parts.append(f'<line x1="{x * cs}" y1="{y * cs}" x2="{(x + 1) * cs}" y2="{y * cs}" stroke="#7e1d2a" stroke-width="3"/>')
+    return parts
+
+
 def overlay_svg(q: dict[str, Any], cs: int = 32) -> str:
-    """The quest drawn on the fixed board, for comparing with the printed quest map."""
+    """The quest drawn on its board layout, for comparing with the printed or custom quest map."""
+    layout = layout_from_dict(q.get("layout"))
+    w, h = layout.w, layout.h
     rock = set(q.get("rock", []))
-    parts = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W * cs}" height="{H * cs + 30}" '
+    parts = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{w * cs}" height="{h * cs + 30}" '
              f'font-family="Arial, sans-serif" font-size="{cs // 3}">',
              '<rect width="100%" height="100%" fill="#fff"/>',
-             f'<text x="6" y="{H * cs + 20}" font-size="14">Quest {q.get("id")}: {q.get("name", "")} '
+             f'<text x="6" y="{h * cs + 20}" font-size="14">Quest {q.get("id")}: {q.get("name", "")} '
              f'(rock shaded, doors brown, blocked X, monsters red, letters blue)</text>']
-    for y in range(H):
-        for x in range(W):
-            fill = "#555" if cell_key(x, y) in rock else ("#efe6cf" if reg(x, y) else "#cfcac0")
-            parts.append(f'<rect x="{x * cs}" y="{y * cs}" width="{cs}" height="{cs}" fill="{fill}" stroke="#999" stroke-width=".5"/>')
-    for room, rects in ROOMS.items():
-        x1, y1, x2, y2 = rects[0]
-        parts.append(f'<text x="{x1 * cs + 3}" y="{y1 * cs + 11}" fill="#a99" font-size="10">{room}</text>')
-    for y in range(H):
-        for x in range(W + 1):
-            if is_wall_edge("V", x, y):
-                parts.append(f'<line x1="{x * cs}" y1="{y * cs}" x2="{x * cs}" y2="{(y + 1) * cs}" stroke="#7e1d2a" stroke-width="3"/>')
-    for y in range(H + 1):
-        for x in range(W):
-            if is_wall_edge("H", x, y):
-                parts.append(f'<line x1="{x * cs}" y1="{y * cs}" x2="{(x + 1) * cs}" y2="{y * cs}" stroke="#7e1d2a" stroke-width="3"/>')
+    parts.extend(_overlay_board_geometry(layout, rock, cs))
     st = q.get("stairs")
     if st:
         parts.append(f'<rect x="{st["x"] * cs + 2}" y="{st["y"] * cs + 2}" width="{2 * cs - 4}" height="{2 * cs - 4}" fill="none" stroke="#333" stroke-width="2" stroke-dasharray="4 2"/>')

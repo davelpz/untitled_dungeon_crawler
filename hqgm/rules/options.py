@@ -46,7 +46,7 @@ from collections import deque
 from typing import Any
 
 from .. import cards, roster
-from ..board import cell_key, in_bounds, reg
+from ..board import cell_key, layout_for
 from . import effects as fx_
 from . import ending, equipment, turns
 from .combat import FISTS
@@ -85,6 +85,7 @@ def _trap_stops(state: GameState) -> set[str]:
 def _bfs(state: GameState, x0: int, y0: int, left: int, passable: Any) -> tuple[dict[str, int], dict[str, str]]:
     """Breadth-first over orthogonal steps from (x0, y0), at most ``left`` steps. ``passable(x, y, nx, ny,
     d)`` says whether the step is allowed. Returns (distance per square, previous square per square)."""
+    layout = layout_for(state)
     start = cell_key(x0, y0)
     dist, prev = {start: 0}, {}
     q = deque([(x0, y0)])
@@ -96,7 +97,7 @@ def _bfs(state: GameState, x0: int, y0: int, left: int, passable: Any) -> tuple[
         for dx, dy in ORTHOGONAL:      # right, left, down, up: the order the board searched, so paths match
             nx, ny = x + dx, y + dy
             k = cell_key(nx, ny)
-            if not in_bounds(nx, ny) or k in dist or not passable(x, y, nx, ny, d):
+            if not layout.is_playable(nx, ny) or k in dist or not passable(x, y, nx, ny, d):
                 continue
             dist[k], prev[k] = d + 1, cell_key(x, y)
             q.append((nx, ny))
@@ -191,13 +192,15 @@ def disarmable(state: GameState, hid: str) -> list[dict[str, Any]]:
 def _public_sight(state: GameState, a: tuple[int, int], b: tuple[int, int]) -> bool:
     """Line of sight from what the heroes know (GDD section 11.1: allies never block LoS; enemies block)."""
     blocked = {cell_key(o["x"], o["y"]) for o in (state.get("blocked") or {}).values()}
-    return los(state.get("doors") or {}, blocked, a[0], a[1], b[0], b[1], monster_squares(state))
+    return los(state.get("doors") or {}, blocked, a[0], a[1], b[0], b[1], monster_squares(state),
+               layout=layout_for(state))
 
 
 def attacks(state: GameState, hid: str, h: Hero, m: Monster) -> list[dict[str, Any]]:
     """Every way hero ``hid`` can attack monster ``m`` now with their equipped Main Hand weapon (or Fists)."""
+    layout = layout_for(state)
     doors = state.get("doors") or {}
-    beside = can_melee(doors, h["x"], h["y"], m["x"], m["y"])
+    beside = can_melee(doors, h["x"], h["y"], m["x"], m["y"], layout=layout)
     main = equipment.hero_slots(h).get("mainHand")
     thrown_away = list(h.get("thrownWeapons") or [])
     st = equipment.effective_stats(hid, h)
@@ -209,7 +212,7 @@ def attacks(state: GameState, hid: str, h: Hero, m: Monster) -> list[dict[str, A
         if c.get("ranged"):
             if _public_sight(state, (h["x"], h["y"]), (m["x"], m["y"])):
                 out.append(base_opt | {"how": "shoot"})
-        elif beside or (diagonal and can_melee_diagonal(doors, h["x"], h["y"], m["x"], m["y"])):
+        elif beside or (diagonal and can_melee_diagonal(doors, h["x"], h["y"], m["x"], m["y"], layout=layout)):
             out.append(base_opt | {"how": "melee"})
         elif c.get("thrown") and _public_sight(state, (h["x"], h["y"]), (m["x"], m["y"])):
             out.append(base_opt | {"how": "throw"})
@@ -360,11 +363,13 @@ def turn_options(state: GameState) -> dict[str, Any] | None:
     out["searchTreasure"] = out["searchWhy"]["treasure"] is None
     out["freeVines"] = [vid for vid, v in state["heroes"].items() if actions_left > 0 and v.get("alive")
                         and fx_.has(v, "restrained") and (vid == hid or abs(v["x"] - h["x"]) + abs(v["y"] - h["y"]) == 1)]
+    layout = layout_for(state)
     out["pickUp"] = [fid for fid, f in (state.get("furniture") or {}).items()
-                     if f.get("carry") and not h.get("carrying") and can_melee(doors, h["x"], h["y"], f["x"], f["y"])]
+                     if f.get("carry") and not h.get("carrying")
+                     and can_melee(doors, h["x"], h["y"], f["x"], f["y"], layout=layout)]
     out["throughDoor"] = through_door_refusal(state, hid)[0]
     mine = state.get("mine")
-    out["takeGold"] = bool(mine and reg(h["x"], h["y"]) == mine.get("room") and not h.get("mineGold"))
+    out["takeGold"] = bool(mine and layout.reg(h["x"], h["y"]) == mine.get("room") and not h.get("mineGold"))
     out["dropGold"] = bool(h.get("mineGold"))
     out["giveTo"] = [vid for vid, v in state["heroes"].items() if vid != hid and v.get("alive") and not v.get("escaped")]
     return out

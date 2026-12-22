@@ -9,6 +9,7 @@
 
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/OrbitControls.js";
+import { H, setLayout, W } from "../layout.js";
 import { wantsWebGL } from "../renderer.js";
 import { reducedMotion } from "../shared.js";
 
@@ -60,8 +61,32 @@ let ctx = { interactive: false, selected: null };   // from the page with every 
 let report = () => {};                    // where load errors go (init's onStatus)
 let pace = ms => ms;                      // the page's pace (init: core.js T, which follows SLOW)
 let ready = null;                         // init's promise: the roster and the models list are in
+let lastBoardW = 26, lastBoardH = 19;
+function syncBoardBounds(w, h) {
+  if (w === lastBoardW && h === lastBoardH) return;
+  lastBoardW = w;
+  lastBoardH = h;
+  const cx = w / 2, cz = h / 2, span = Math.hypot(w, h);
+  sun.position.set(cx - 9, Math.max(18, span * 0.55), cz - 7.5);
+  sun.target.position.set(cx, 0, cz);
+  Object.assign(sun.shadow.camera, {
+    left: -(cx + 4),
+    right: cx + 4,
+    top: cz + 4,
+    bottom: -(cz + 4),
+    near: 1,
+    far: Math.max(50, span + 25),
+  });
+  sun.shadow.camera.updateProjectionMatrix();
+  ground.position.set(cx, -0.12, cz);
+  const gScale = Math.max(1, Math.max(w, h) / 80);
+  ground.scale.set(gScale, gScale, 1);
+  controls.maxDistance = Math.max(40, span * 1.4);
+}
 function setState(state, context = {}) {
   S = state;
+  setLayout(state && state.board && state.board.layout);
+  syncBoardBounds(W, H);
   ctx = {
     interactive: !!context.interactive,
     selected: context.selected || null,

@@ -32,7 +32,7 @@ from typing import Any
 
 from .. import cards
 from .. import deck as deckmod
-from ..board import cell_key, door_cells, reg
+from ..board import cell_key, door_cells, layout_for
 from ..roster import is_monster_type, monster_name, new_monster
 from . import Illegal, ask, events
 from . import effects as fx_
@@ -50,9 +50,10 @@ def _note(state: GameState, rev: int, now: int, title: str, text: str, gold: int
 
 def _in_view(state: GameState, quest: Quest, x: int, y: int) -> set[str]:
     """The searcher's room, or the corridor squares in their sight."""
-    room = reg(x, y)
+    layout = layout_for(quest)
+    room = layout.reg(x, y)
     if room:
-        return {f"{cx},{cy}" for cy in range(19) for cx in range(26) if reg(cx, cy) == room}
+        return {f"{cx},{cy}" for cy in range(layout.h) for cx in range(layout.w) if layout.reg(cx, cy) == room}
     return visible_corridor(state, quest, x, y)
 
 

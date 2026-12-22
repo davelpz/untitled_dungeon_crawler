@@ -412,3 +412,52 @@ def test_enter_or_space_closes_a_scroll_without_also_ending_the_turn(page, live_
         expect(page.locator("#qnote")).to_be_hidden()
         expect(page.locator("#banner")).to_contain_text("Barbarian's turn")   # no turn ended, no move started
         assert page.evaluate("S.turn.moveLeft || 0") == 0
+
+
+def test_custom_layout_renders_dynamically_and_hides_unexplored_rooms(page, live_server):
+    """Phase 1 flexible map: a custom 12x10 quest resizes the 2D SVG board, omits void floor tiles, keeps
+    unexplored rooms out of the browser's game/state, and dynamically reveals them when a door opens."""
+    from hqgm.rules import intents as r_intents
+
+    expect = sync_api.expect
+    custom_q = {
+        "id": 99,
+        "name": "Sunken Cavern",
+        "goal": "Explore the cavern.",
+        "parchment": "",
+        "layout": {
+            "width": 12,
+            "height": 10,
+            "theme": "cavern",
+            "rooms": {"entry": [[1, 1, 4, 4]], "vault": [[5, 1, 8, 4]]},
+            "walls": ["V:3:2"],
+            "openEdges": [],
+            "void": ["0,0", "11,9"],
+        },
+        "stairs": {"x": 1, "y": 1},
+        "rock": [],
+        "doors": [{"key": "V:5:2", "d": "V", "x": 5, "y": 2}],
+        "blocked": [],
+        "furniture": [],
+        "monsters": [{"id": "g1", "t": "goblin", "x": 6, "y": 2}],
+        "letters": {},
+        "wandering": "goblin",
+        "notes": {},
+    }
+    state = r_intents.new_game(custom_q)
+    state["heroes"]["barbarian"]["x"], state["heroes"]["barbarian"]["y"] = 4, 2
+    mcp_call(live_server.mcp_url, "write_doc", {"path": "zargon/quest99", "data": custom_q})
+    mcp_call(live_server.mcp_url, "write_doc", {"path": "game/state", "data": state})
+
+    page.wait_for_function("S && S.board && S.board.quest === 99")
+    expect(page.locator("#board")).to_have_attribute("viewBox", "0 0 480 400")
+    # Fog-of-war secrecy: unrevealed room "vault" is NOT in the browser's S.board.layout.rooms.
+    assert page.evaluate("'entry' in S.board.layout.rooms && !('vault' in S.board.layout.rooms)") is True
+    # Void cell 0,0 is adjacent to explored entry (1,1), so it is excluded from floor rects (12*10 - 1 = 119).
+    floor_count = page.locator("#board g[data-layer='floor'] rect").count()
+    assert floor_count == 119
+
+    # Open door V:5:2 -> vault is revealed in S.board.layout.rooms and goblin appears.
+    page.evaluate("async () => { await openDoor('V:5:2'); }")
+    page.wait_for_function("S && S.board && S.board.layout && 'vault' in S.board.layout.rooms")
+    assert page.evaluate("'g1' in S.monsters") is True

@@ -3,7 +3,7 @@
 // Split out of the single board.js (issue #8); the modules share state through core.js.
 // Rendering goes through here too (onRender, requestRender, safeRender; issue #127): core.js imports nothing from
 // main.js, so no module does, and the board's modules never load in a cycle with the entry point.
-import { H, isWallEdge, K, reg, W } from "../layout.js";
+import { H, isVoid, isWallEdge, K, layoutSig, reg, setLayout, W } from "../layout.js";
 import { exploredCells } from "../shared.js";
 
 // ---------- Fixed gameboard (the printed board, same for every quest) ----------
@@ -123,6 +123,7 @@ let acting = Promise.resolve();       // intents go one at a time, in click orde
 function adopt(data, version) {
   if (!data || version < ui.Sver) return false;
   S = JSON.parse(JSON.stringify(data)); ui.Sver = version;
+  setLayout(S.board && S.board.layout);
   if (ui.selected && !(S.monsters||{})[ui.selected]) ui.selected = null;
   setStatus(`Synced · rev ${S.rev||0}`);
   return true;
@@ -237,4 +238,4 @@ function shownState() {
   return { ...S, ...map, heroes, monsters: shownMonsters() };
 }
 
-export { $, act, adopt, allyMeta, busyWhile, CARD_FILES, CS, esc, escortedBy, exploredSet, figMeta, FURN_LABEL, FX_BAD, FX_LABEL, fxChips, H, hasFx, HERO_META, heroName, heroOpt, hpOf, isWallEdge, K, knownTraps, lastActError, loadRoster, maxHpOf, MON_META, onRender, OPT, parseDoor, peek, reg, requestRender, rockSet, S, safeRender, send, setStatus, showMsg, shownHero, shownLog, shownMonsters, shownState, spellSchoolsOf, T, theFig, theHero, TOPT, TRAP_NAME, W };
+export { $, act, adopt, allyMeta, busyWhile, CARD_FILES, CS, esc, escortedBy, exploredSet, figMeta, FURN_LABEL, FX_BAD, FX_LABEL, fxChips, H, hasFx, HERO_META, heroName, heroOpt, hpOf, isVoid, isWallEdge, K, knownTraps, lastActError, layoutSig, loadRoster, maxHpOf, MON_META, onRender, OPT, parseDoor, peek, reg, requestRender, rockSet, S, safeRender, send, setStatus, showMsg, shownHero, shownLog, shownMonsters, shownState, spellSchoolsOf, T, theFig, theHero, TOPT, TRAP_NAME, W };

@@ -28,7 +28,7 @@ from collections.abc import Iterable
 from typing import Any, cast
 
 from .. import cards
-from ..board import cell_key, in_bounds, reg
+from ..board import cell_key, layout_for
 from . import effects as fx_
 from .brief import Wish
 from .figures import ORTHOGONAL, ally_squares, blocked_squares, can_see, fig_hp, fig_max_hp, hero_squares, living_allies
@@ -138,6 +138,7 @@ def _distances(state: GameState, quest: Quest, targets: Iterable[tuple[int, int]
     """How many steps every square is from the nearest of ``targets``, as a monster walks (no walls or closed doors,
     nothing in ``blockers``). Other monsters are left out of it: they move too. ``around_heroes`` False also walks
     through heroes, for a monster queueing behind one who fills a corridor."""
+    layout = layout_for(quest)
     doors = state.get("doors") or {}
     blocked = set(blockers if blockers is not None else blocked_squares(state, quest))
     if around_heroes:
@@ -149,7 +150,8 @@ def _distances(state: GameState, quest: Quest, targets: Iterable[tuple[int, int]
         for dx, dy in ORTHOGONAL:
             nx, ny = x + dx, y + dy
             k = cell_key(nx, ny)
-            if not in_bounds(nx, ny) or k in dist or k in blocked or step_edge_blocks(doors, x, y, nx, ny):
+            if (not layout.is_playable(nx, ny) or k in dist or k in blocked
+                    or step_edge_blocks(doors, x, y, nx, ny, layout=layout)):
                 continue
             dist[k] = dist[cell_key(x, y)] + 1
             queue.append((nx, ny))
@@ -187,8 +189,9 @@ def _flee(turn: TurnInPlay, mid: str, m: Monster) -> list[Any] | None:
     spell = next((s for s in spells_left(state, mid) if cards.flag(s, "flees", "dreadSpells")), None)
     if spell is None or m.get("castRound") == state.get("round") or not quest.get("escapeTo"):
         return None
+    layout = layout_for(quest)
     doors = state.get("doors") or {}
-    cornered = any(h.get("alive", True) and can_melee(doors, m["x"], m["y"], h["x"], h["y"])
+    cornered = any(h.get("alive", True) and can_melee(doors, m["x"], m["y"], h["x"], h["y"], layout=layout)
                    for h in state["heroes"].values())
     if fig_hp(m) >= fig_max_hp(m) and not cornered:
         return None
@@ -233,10 +236,11 @@ def _under(state: GameState, hid: str, spell: str) -> bool:
 
 def _worth_the_room(state: GameState, mid: str, m: Monster, card: dict[str, Any]) -> bool:
     """Is a spell on the caster's whole room worth it: more heroes in the room than monsters it would burn too?"""
-    room = reg(m["x"], m["y"])
+    layout = layout_for(state)
+    room = layout.reg(m["x"], m["y"])
     if not room:
         return False
-    heroes = sum(1 for hid, h in state["heroes"].items() if h.get("alive", True) and reg(h["x"], h["y"]) == room
+    heroes = sum(1 for hid, h in state["heroes"].items() if h.get("alive", True) and layout.reg(h["x"], h["y"]) == room
                  and not fx_.stone_block(state, hid) and not _under(state, hid, card["name"]))
-    friends = sum(1 for oid, o in state["monsters"].items() if oid != mid and reg(o["x"], o["y"]) == room)
+    friends = sum(1 for oid, o in state["monsters"].items() if oid != mid and layout.reg(o["x"], o["y"]) == room)
     return heroes > (friends if card.get("hitsMonsters") else 0)

@@ -10,7 +10,7 @@
 // attacks come from S.options.turn (hqgm/rules/options.py), the same lists the big screen draws; what is drawn is only
 // what game/state holds, so the fog hides what the heroes have not seen (the quest map never reaches a browser).
 import { CS, esc, exploredSet, FURN_LABEL, HERO_META, hpOf, K, knownTraps, maxHpOf, parseDoor, reg, S, TOPT, TRAP_NAME, W, H } from "../board/core.js";
-import { isWallEdge } from "../layout.js";
+import { isVoid, isWallEdge } from "../layout.js";
 import { pathTo, portraitSrc } from "../shared.js";
 import { heroArt, icon, monsterArt } from "./art.js";
 
@@ -32,7 +32,8 @@ function knownBox() {
 // The view: {cx, cy} its middle in squares, ``zoom`` an index in ZOOMS. Returns the SVG viewBox for a box of ``aspect``
 // (height over width), kept over what the heroes have seen (centred on it when the view is bigger).
 function viewBox(view, aspect) {
-  const w = ZOOMS[view.zoom] * CS, h = w * aspect, k = knownBox();
+  const squares = view.zoom === ZOOMS.length - 1 ? Math.max(ZOOMS[view.zoom], W, H) : ZOOMS[view.zoom];
+  const w = squares * CS, h = w * aspect, k = knownBox();
   let x = view.cx * CS - w / 2, y = view.cy * CS - h / 2;
   x = w >= k.x1 - k.x0 ? (k.x0 + k.x1 - w) / 2 : Math.max(k.x0, Math.min(k.x1 - w, x));
   y = h >= k.y1 - k.y0 ? (k.y0 + k.y1 - h) / 2 : Math.max(k.y0, Math.min(k.y1 - h, y));
@@ -51,7 +52,7 @@ function inView(view, aspect, x, y) {
 function floors(known) {
   const out = [];
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    if (known && !known.has(K(x, y))) continue;
+    if (isVoid(x, y) || (known && !known.has(K(x, y)))) continue;
     const room = reg(x, y);
     out.push(`<rect x="${x * CS}" y="${y * CS}" width="${CS}" height="${CS}" fill="url(#${room ? "mfRoom" : "mfCorr"})"/>`);
     if (room) out.push(`<rect x="${x * CS}" y="${y * CS}" width="${CS}" height="${CS}" fill="rgba(255,190,110,.10)"/>`);

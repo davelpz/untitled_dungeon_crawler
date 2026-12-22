@@ -60,7 +60,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, cast
 
-from ..board import reg
+from ..board import layout_for
 from ..roster import monster_name
 from . import Illegal, equipment
 from . import effects as fx_
@@ -159,7 +159,7 @@ def _attack(e: dict[str, Any], c: Ctx) -> dict[str, Any]:
         return {"attack": None}
     doors = c.state.get("doors") or {}
     move_ev = _approach(c, mid, str(hid)) if e.get("approach") else None
-    if not can_melee(doors, m["x"], m["y"], h["x"], h["y"]):
+    if not can_melee(doors, m["x"], m["y"], h["x"], h["y"], layout=layout_for(c.quest)):
         log(c.state, f"{monster_name(m)} is not next to {the(hid, c.state)}: it comes for them on Malakor's turn.", True)
         return {"attack": None, "note": "not adjacent"}
     if m.get("statue"):
@@ -176,15 +176,16 @@ def _approach(c: Ctx, mid: str, hid: str) -> dict[str, Any] | None:
     """``approach``: the monster first steps, within its Move, to the nearest square from which it can attack the
     hero (Quest 11's gargoyle "springs to life and immediately attacks" whoever opened the chest, wherever in its
     room they stand). Returns the board's move event, or None when it already stands there or cannot get there."""
+    layout = layout_for(c.quest)
     m, h = c.state["monsters"][mid], c.state["heroes"][hid]
     doors = c.state.get("doors") or {}
-    if can_melee(doors, m["x"], m["y"], h["x"], h["y"]):
+    if can_melee(doors, m["x"], m["y"], h["x"], h["y"], layout=layout):
         return None
     reach = monster_reach(c.state, c.quest, mid)
     spots = []
     for k, d in reach.items():
         sx, sy = (int(v) for v in k.split(","))
-        if can_melee(doors, sx, sy, h["x"], h["y"]):
+        if can_melee(doors, sx, sy, h["x"], h["y"], layout=layout):
             spots.append((d, sx, sy))
     if not spots:
         return None
@@ -324,7 +325,7 @@ def play(state: GameState, quest: Quest, letter: str, hero: str | None, fx: dict
 
 def _room_of(quest: Quest, letter: str) -> str | None:
     at = (quest.get("letters") or {}).get(letter)
-    return reg(int(at[0]), int(at[1])) if at else None
+    return layout_for(quest).reg(int(at[0]), int(at[1])) if at else None
 
 
 def due(state: GameState, quest: Quest, letter: str, note: Note) -> tuple[bool, str | None]:
@@ -339,8 +340,9 @@ def due(state: GameState, quest: Quest, letter: str, note: Note) -> tuple[bool, 
         room = _room_of(quest, when["revealed"])
         return bool(room and (state.get("rooms") or {}).get(room)), active
     if "enter" in when:
+        layout = layout_for(quest)
         room = _room_of(quest, when["enter"])
-        inside = [hid for hid, h in state["heroes"].items() if h.get("alive") and room and reg(h["x"], h["y"]) == room]
+        inside = [hid for hid, h in state["heroes"].items() if h.get("alive") and room and layout.reg(h["x"], h["y"]) == room]
         return bool(inside), (active if active in inside else (inside[0] if inside else None))
     if "killed" in when:
         ids = list(when["killed"])

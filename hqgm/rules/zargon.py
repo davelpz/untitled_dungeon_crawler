@@ -15,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from ..board import cell_key
+from ..board import cell_key, layout_for
 from ..roster import monster_name
 from . import Illegal, combat
 from . import effects as fx_
@@ -220,7 +220,7 @@ class TurnInPlay:
             raise Illegal(f"{where}: {h['name'] if ally else the(target, state)} has already fallen.")
         if not ally and (why := fx_.stone_block(state, target)):
             raise Illegal(f"{where}: {why} Attack someone else or leave the attack out.")
-        if not can_melee(state.get("doors") or {}, m["x"], m["y"], h["x"], h["y"]):
+        if not can_melee(state.get("doors") or {}, m["x"], m["y"], h["x"], h["y"], layout=layout_for(self.quest)):
             raise Illegal(f"{where}: {h['name'] if ally else the(target, state)} at {h['x']},{h['y']} is not next to "
                           f"{m['x']},{m['y']} (or a wall or closed door is between them).")
         res, ev, _line = combat.resolve_monster_attack(state, mid, target, is_ally=bool(ally))

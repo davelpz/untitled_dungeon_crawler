@@ -3,7 +3,7 @@
 // unexplored floor. Split out of board3d.js (issue #77).
 
 import * as THREE from "three";
-import { H, inB, isWallEdge, K, W } from "../layout.js";
+import { H, inB, isVoid, isWallEdge, K, W } from "../layout.js";
 import { dungeon, opt, pace, reducedMotion, S } from "./core.js";
 import { canvasTex, unitBox } from "./materials.js";
 import { effect } from "./anim.js";
@@ -21,7 +21,7 @@ let veilsMade = 0;
 // hero (or the middle of what is new), slower for a big reveal.
 function freshCells(isKnown) {
   const now = new Set();
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (isKnown(x, y)) now.add(K(x, y));
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (!isVoid(x, y) && isKnown(x, y)) now.add(K(x, y));
   const quest = S.board && S.board.quest;
   const grew = prevKnown && prevQuest === quest && prevAll === opt.all && [...prevKnown].every(k => now.has(k));
   const added = grew ? [...now].filter(k => !prevKnown.has(k)) : [];
@@ -73,10 +73,10 @@ function fogEdges(isKnown, isRock) {
   fogEdgeCount = 0;
   const sides = [[0, -1, "H", 0, 0, 0], [0, 1, "H", 0, 1, Math.PI], [-1, 0, "V", 0, 0, Math.PI / 2], [1, 0, "V", 1, 0, -Math.PI / 2]];
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    if (!isKnown(x, y) || isRock(x, y)) continue;
+    if (isVoid(x, y) || !isKnown(x, y) || isRock(x, y)) continue;
     for (const [dx, dy, d, ex, ey, rot] of sides) {
       const ux = x + dx, uy = y + dy;
-      if (!inB(ux, uy) || isKnown(ux, uy) || isRock(ux, uy) || isWallEdge(d, x + ex, y + ey)) continue;
+      if (!inB(ux, uy) || isVoid(ux, uy) || isKnown(ux, uy) || isRock(ux, uy) || isWallEdge(d, x + ex, y + ey)) continue;
       const m = new THREE.Mesh(fogGeo, fogMat);
       m.position.set(x + .5 + dx * .25, .014, y + .5 + dy * .25);
       m.rotation.y = rot;

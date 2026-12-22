@@ -171,6 +171,18 @@ class Trap(TypedDict, total=False):
     furniture: str
 
 
+class BoardLayoutDict(TypedDict, total=False):
+    """Data-driven board geometry (hqgm.board.BoardLayout). Omitted on classic 26x19 quests."""
+    width: int
+    height: int
+    theme: str                # "dungeon" (default), "cavern", "crypt", "outdoor", ...
+    rooms: dict[str, list[list[int]]]   # room id -> list of inclusive [x1, y1, x2, y2] rects
+    walls: list[str]          # explicit internal wall edge keys ("V:x:y" / "H:x:y")
+    openEdges: list[str]      # doorless archway edge keys ("V:x:y" / "H:x:y")
+    void: list[str]           # non-playable "x,y" squares outside the map silhouette
+    partial: bool             # true on browser projections with fog-of-war secrecy
+
+
 class PublicBoard(TypedDict, total=False):
     """The public part of the quest map (hqgm.rules.intents.public_board)."""
     quest: int
@@ -181,6 +193,7 @@ class PublicBoard(TypedDict, total=False):
     stairsHidden: bool        # Quests 6 and 9: not seen yet, so not sent to the browser (hqgm.rules.reveal)
     teleport: bool            # Quest 10: every door teleports (hqgm.rules.teleport); the squares stay private
     rock: list[str]
+    layout: BoardLayoutDict   # custom board layout when not using the classic 26x19 preset
 
 
 # Any figure: effects (hqgm.rules.effects) work on all three.
@@ -440,6 +453,7 @@ class Quest(TypedDict, total=False):
     name: str
     goal: str
     parchment: str
+    layout: BoardLayoutDict   # optional custom map layout; omitted = classic 26x19 HeroQuest board
     stairs: dict[str, int]    # {"x", "y"}: the top-left square of the 2 x 2 stairway
     start: list[list[int]]    # [[x, y], ...] in party order, instead of the stairway (Quests 6, 9)
     rock: list[str]           # "x,y" squares of solid rock

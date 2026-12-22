@@ -19,11 +19,17 @@ function dressRooms({ under, walls, solid, roomKnown, lit, isStairs, doors }) {
   const hang = ids.filter(k => DECOR_MODELS[k].wall), heaps = ids.filter(k => !DECOR_MODELS[k].wall);
   if (!ids.length) return;
   for (const [room, rects] of Object.entries(ROOMS)) {
-    if (!roomKnown(rects)) continue;
-    const [x1, y1, x2, y2] = rects[0];
+    if (!rects.length || !roomKnown(rects)) continue;
+    let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
     const cells = [];
-    for (const [a, b, c, d] of rects) for (let y = b; y <= d; y++) for (let x = a; x <= c; x++) cells.push([x, y]);
-    if (cells.some(([x, y]) => under.has(K(x, y)))) continue;
+    for (const [a, b, c, d] of rects) {
+      if (a < x1) x1 = a;
+      if (b < y1) y1 = b;
+      if (c > x2) x2 = c;
+      if (d > y2) y2 = d;
+      for (let y = b; y <= d; y++) for (let x = a; x <= c; x++) if (reg(x, y) === room) cells.push([x, y]);
+    }
+    if (!cells.length || cells.some(([x, y]) => under.has(K(x, y)))) continue;
     const r = rng(hashStr("decor:" + room));
     // Wall spots: the room's solid wall edges, not a torch's and not next to a door along the same wall.
     const nearDoor = ([d, ex, ey]) => (d === "H" ? [[ex - 1, ey], [ex + 1, ey]] : [[ex, ey - 1], [ex, ey + 1]])

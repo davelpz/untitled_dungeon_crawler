@@ -24,7 +24,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any, cast
 
-from ..board import H, W, cell_key, door_cells, in_bounds, reg
+from ..board import cell_key, door_cells, layout_for
 from ..roster import monster_name, new_monster
 from .geometry import los
 from .schema import Door, GameState, Monster, Quest, QuestMonster
@@ -49,11 +49,12 @@ def stairs_check(state: GameState) -> None:
     st = board.get("stairs")
     if not board.get("stairsHidden") or not st:
         return
+    layout = layout_for(state)
     seen = set(state.get("seenCells") or [])
     rooms = state.get("rooms") or {}
     for dx, dy in ((0, 0), (1, 0), (0, 1), (1, 1)):
         x, y = st["x"] + dx, st["y"] + dy
-        r = reg(x, y)
+        r = layout.reg(x, y)
         if cell_key(x, y) in seen or (r and rooms.get(r)):
             board["stairsHidden"] = False
             return
@@ -65,11 +66,12 @@ def explored(state: GameState) -> set[str] | None:
     fogged."""
     if not isinstance(state.get("seenCells"), list):
         return None
+    layout = layout_for(state)
     out = set(state.get("seenCells") or [])
     rooms = state.get("rooms") or {}
-    for y in range(H):
-        for x in range(W):
-            r = reg(x, y)
+    for y in range(layout.h):
+        for x in range(layout.w):
+            r = layout.reg(x, y)
             if r and rooms.get(r):
                 out.add(cell_key(x, y))
     st = (state.get("board") or {}).get("stairs")
@@ -143,8 +145,10 @@ def reveal_room(state: GameState, quest: Quest, room: str | None) -> list[QuestM
     blocked = state.setdefault("blocked", {})
     doors = state.setdefault("doors", {})
 
+    layout = layout_for(quest)
+
     def in_room(x: int, y: int) -> bool:
-        return in_bounds(x, y) and reg(x, y) == room
+        return layout.is_playable(x, y) and layout.reg(x, y) == room
 
     found: list[QuestMonster] = []
     for f in quest.get("furniture", []):
@@ -170,16 +174,17 @@ def reveal_room(state: GameState, quest: Quest, room: str | None) -> list[QuestM
 
 
 def visible_corridor(state: GameState, quest: Quest, x: int, y: int) -> set[str]:
-    """Corridor squares (not rock) a figure at (x, y) can see, plus its own square."""
+    """Corridor squares (not rock or void) a figure at (x, y) can see, plus its own square."""
+    layout = layout_for(quest)
     doors = state.get("doors") or {}
     blocked = all_blocked(quest)
     rock = rock_set(quest)
     visible = {cell_key(x, y)}
-    for cy in range(H):
-        for cx in range(W):
-            if reg(cx, cy) or cell_key(cx, cy) in rock:
+    for cy in range(layout.h):
+        for cx in range(layout.w):
+            if not layout.is_playable(cx, cy) or layout.reg(cx, cy) or cell_key(cx, cy) in rock:
                 continue
-            if los(doors, blocked, x, y, cx, cy):
+            if los(doors, blocked, x, y, cx, cy, layout=layout):
                 visible.add(cell_key(cx, cy))
     return visible
 
@@ -197,9 +202,10 @@ def _remember(state: GameState, keys: Any) -> None:
 
 def reveal_from(state: GameState, quest: Quest, x: int, y: int) -> list[QuestMonster]:
     """A hero looks around from (x, y). Returns every monster found (room and corridor)."""
-    found = reveal_room(state, quest, reg(x, y))
+    layout = layout_for(quest)
+    found = reveal_room(state, quest, layout.reg(x, y))
     visible = visible_corridor(state, quest, x, y)
-    _remember(state, (k for k in visible if not reg(*(int(v) for v in k.split(",")))))
+    _remember(state, (k for k in visible if not layout.reg(*(int(v) for v in k.split(",")))))
     blocked = state.setdefault("blocked", {})
     doors = state.setdefault("doors", {})
     spotted: list[QuestMonster] = []
@@ -207,14 +213,15 @@ def reveal_from(state: GameState, quest: Quest, x: int, y: int) -> list[QuestMon
         if cell_key(b["x"], b["y"]) in visible and b["id"] not in blocked:
             blocked[b["id"]] = dict(b)
     for m in quest.get("monsters", []):
-        if not reg(m["x"], m["y"]) and cell_key(m["x"], m["y"]) in visible and not _seen(state, m["id"]):
+        if not layout.reg(m["x"], m["y"]) and cell_key(m["x"], m["y"]) in visible and not _seen(state, m["id"]):
             add_monster(state, m)
             spotted.append(m)
     for d in quest.get("doors", []):
         if d["key"] in doors:
             continue
         ax, ay, bx, by = door_cells(d["d"], d["x"], d["y"])
-        if (not reg(ax, ay) and cell_key(ax, ay) in visible) or (not reg(bx, by) and cell_key(bx, by) in visible):
+        if ((not layout.reg(ax, ay) and cell_key(ax, ay) in visible)
+                or (not layout.reg(bx, by) and cell_key(bx, by) in visible)):
             doors[d["key"]] = "closed"
     if spotted:
         log(state, f"Spotted down the corridor: {summarize(spotted)}.", True)
@@ -225,17 +232,17 @@ def reveal_all(state: GameState, quest: Quest, open_doors: bool = False) -> list
     """Put everything on the board (a quest event such as Quest 2's alarm): every room with its furniture,
     blocked squares and monsters, every corridor monster and blocked square, and every door (opened when
     ``open_doors``). Secret doors stay hidden unless already found. Returns the monsters revealed."""
+    layout = layout_for(quest)
     found: list[QuestMonster] = []
-    rooms: set[str] = {r for y in range(H) for x in range(W) if (r := reg(x, y))}
-    for room in sorted(rooms):
+    for room in sorted(layout.all_rooms()):
         found += reveal_room(state, quest, room)
     blocked = state.setdefault("blocked", {})
     for b in quest.get("blocked", []):
         blocked.setdefault(b["id"], dict(b))
     rock = rock_set(quest)
-    _remember(state, (cell_key(x, y) for y in range(H) for x in range(W)
-                      if not reg(x, y) and cell_key(x, y) not in rock))      # the whole dungeon, no fog left
-    corridor = [m for m in quest.get("monsters", []) if not reg(m["x"], m["y"]) and not _seen(state, m["id"])]
+    _remember(state, (cell_key(x, y) for y in range(layout.h) for x in range(layout.w)
+                      if layout.is_playable(x, y) and not layout.reg(x, y) and cell_key(x, y) not in rock))
+    corridor = [m for m in quest.get("monsters", []) if not layout.reg(m["x"], m["y"]) and not _seen(state, m["id"])]
     for m in corridor:
         add_monster(state, m)
     found += corridor
@@ -276,9 +283,10 @@ def open_door_reveal(state: GameState, quest: Quest, key: str,
     if d is None:
         raise KeyError(key)
     state.setdefault("doors", {})[key] = "open"
+    layout = layout_for(quest)
     ax, ay, bx, by = door_cells(d["d"], d["x"], d["y"])
-    found = reveal_room(state, quest, reg(ax, ay)) if in_bounds(ax, ay) else []
-    found += reveal_room(state, quest, reg(bx, by)) if in_bounds(bx, by) else []
+    found = reveal_room(state, quest, layout.reg(ax, ay)) if layout.is_playable(ax, ay) else []
+    found += reveal_room(state, quest, layout.reg(bx, by)) if layout.is_playable(bx, by) else []
     if viewer:
         found += reveal_from(state, quest, *viewer)
     return found

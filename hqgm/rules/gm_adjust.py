@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Any, cast
 
-from ..board import cell_key, in_bounds
+from ..board import cell_key, layout_for
 from ..roster import is_monster_type, monster_name, monster_types, new_monster
 from . import Illegal, equipment, events
 from . import effects as fx_
@@ -73,7 +73,7 @@ def narrate(state: GameState, text: str, rev: int, now: int, cards: dict[str, An
 
 
 def _check_square(state: GameState, quest: Quest, x: Any, y: Any, what: str) -> None:
-    if not (isinstance(x, int) and isinstance(y, int) and in_bounds(x, y)):
+    if not (isinstance(x, int) and isinstance(y, int) and layout_for(quest).is_playable(x, y)):
         raise Illegal(f"{what}: {x},{y} is not on the board.")
     if cell_key(x, y) in blocked_squares(state, quest):
         raise Illegal(f"{what}: {x},{y} is rock, a blocked square or furniture.")

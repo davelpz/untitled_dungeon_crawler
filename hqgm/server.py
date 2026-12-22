@@ -67,12 +67,14 @@ from . import cards as cardmod
 from . import deck as deckmod
 from .auto_zargon import AutoZargon
 from .backups import RoundBackups, unreadable_advice
+from .board import cell_key, layout_from_dict
 from .mcp_tools import build_mcp
 from .migrations import SaveTooNew
 from .mind import ClaudeMind, Mind
 from .rules import Illegal
 from .rules import campaign as camp
 from .rules.options import hero_options
+from .rules.reveal import explored
 from .rules.schema import Campaign, GameState
 from .rules.zargon import board_notes
 from .slots import Slots, read_docs, summary
@@ -171,7 +173,7 @@ def browser_view(path: str, doc: Doc | None) -> dict[str, Any] | None:
         state = {k: v for k, v in doc.data.items() if k != "trapWatch"}
         if isinstance(state.get("turn"), dict) and "watched" in state["turn"]:
             state["turn"] = {k: v for k, v in state["turn"].items() if k != "watched"}
-        return with_options(hide_stairs(state))
+        return project_public_board(with_options(state))
     if path == "campaign":
         return doc.data if doc else None
     if path == "zargon/deck":
@@ -189,6 +191,27 @@ def hide_stairs(state: dict[str, Any]) -> dict[str, Any]:
     if not board.get("stairsHidden"):
         return state
     return {**state, "board": {k: v for k, v in board.items() if k != "stairs"}}
+
+
+def project_public_board(state: dict[str, Any]) -> dict[str, Any]:
+    """Strip hidden board geometry from ``game/state`` before sending it to a browser:
+    * hides ``stairs`` while ``stairsHidden`` is true;
+    * for quests with a custom ``layout``, projects ``board.layout`` and ``board.rock`` to explored squares
+      and revealed rooms only so unrevealed dungeon geometry stays secret."""
+    state = hide_stairs(state)
+    board = state.get("board")
+    if not isinstance(board, dict) or not isinstance(board.get("layout"), dict):
+        return state
+    known = explored(cast(GameState, state))
+    layout = layout_from_dict(board["layout"])
+    pub_board = dict(board)
+    pub_board["layout"] = layout.to_public_dict(known, state.get("rooms") or {})
+    if known is not None and isinstance(board.get("rock"), list):
+        def near_known(ck: str) -> bool:
+            cx, cy = map(int, ck.split(","))
+            return any(cell_key(cx + dx, cy + dy) in known for dy in (-1, 0, 1) for dx in (-1, 0, 1))
+        pub_board["rock"] = [ck for ck in board["rock"] if near_known(ck)]
+    return {**state, "board": pub_board}
 
 
 def with_options(state: dict[str, Any]) -> dict[str, Any]:

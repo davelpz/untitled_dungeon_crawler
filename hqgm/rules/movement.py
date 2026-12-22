@@ -20,7 +20,7 @@ from __future__ import annotations
 from collections import deque
 from typing import Any
 
-from ..board import cell_key, door_cells, in_bounds
+from ..board import cell_key, door_cells, layout_for
 from .figures import ally_squares, blocked_squares, fig_hp, hero_squares, living_allies, monster_squares
 from .geometry import can_melee, step_edge_blocks
 from .schema import GameState, Quest
@@ -59,6 +59,7 @@ def monster_route(state: GameState, quest: Quest, mid: str, to: tuple[int, int],
 def _monster_bfs(state: GameState, quest: Quest, mid: str,
                  blockers: set[str] | None, *, max_steps: int | None = None) -> tuple[dict[str, int], dict[str, str]]:
     """Steps from monster ``mid``'s square to every square within ``max_steps`` (default: 1 Move action)."""
+    layout = layout_for(quest)
     m = state["monsters"][mid]
     limit = monster_move_speed(m) if max_steps is None else max(0, int(max_steps))
     doors = state.get("doors") or {}
@@ -74,9 +75,9 @@ def _monster_bfs(state: GameState, quest: Quest, mid: str,
             continue
         for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
             k = cell_key(nx, ny)
-            if not in_bounds(nx, ny) or k in dist or k in blocked:
+            if not layout.is_playable(nx, ny) or k in dist or k in blocked:
                 continue
-            if step_edge_blocks(doors, x, y, nx, ny):
+            if step_edge_blocks(doors, x, y, nx, ny, layout=layout):
                 continue
             dist[k], prev[k] = d + 1, cell_key(x, y)
             queue.append((nx, ny))
@@ -90,6 +91,7 @@ def attack_options(state: GameState, quest: Quest, mid: str,
     Sorted by the hero's Body (weakest first, the default tactic), then by steps. Living allies (Sir Ragnar)
     are listed too, with ``"ally": true``; attack them the same way, by id.
     """
+    layout = layout_for(quest)
     reach = reach if reach is not None else monster_reach(state, quest, mid)
     doors = state.get("doors") or {}
     out = []
@@ -100,7 +102,7 @@ def attack_options(state: GameState, quest: Quest, mid: str,
         best = None
         for nx, ny in ((h["x"] + 1, h["y"]), (h["x"] - 1, h["y"]), (h["x"], h["y"] + 1), (h["x"], h["y"] - 1)):
             k = cell_key(nx, ny)
-            if k in reach and can_melee(doors, nx, ny, h["x"], h["y"]):
+            if k in reach and can_melee(doors, nx, ny, h["x"], h["y"], layout=layout):
                 if best is None or reach[k] < best[1] or (reach[k] == best[1] and (nx, ny) < tuple(best[0])):
                     best = ([nx, ny], reach[k])
         if best:

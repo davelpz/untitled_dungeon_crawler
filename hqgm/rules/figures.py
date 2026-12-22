@@ -33,7 +33,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from typing import Any, cast
 
-from ..board import cell_key, door_cells, in_bounds, parse_edge, reg
+from ..board import cell_key, door_cells, layout_for, parse_edge
 from ..roster import hero_label
 from . import Illegal
 from .geometry import los, step_edge_blocks
@@ -121,12 +121,13 @@ def set_fig_hp(fig: Any, val: int) -> None:
 
 def room_note(quest: Quest, x: int, y: int) -> tuple[str, Note] | tuple[None, None]:
     """The quest note whose letter sits in the same room as ``(x, y)``, or ``(None, None)``."""
-    room = reg(x, y)
+    layout = layout_for(quest)
+    room = layout.reg(x, y)
     if not room:
         return None, None
     notes = quest.get("notes") or {}
     for letter, (lx, ly) in (quest.get("letters") or {}).items():
-        if reg(lx, ly) == room and letter in notes:
+        if layout.reg(lx, ly) == room and letter in notes:
             return letter, notes[letter]
     return None, None
 
@@ -211,11 +212,12 @@ def blocked_squares(state: GameState, quest: Quest | None = None) -> set[str]:
     With ``quest``: from the full quest map, revealed or not (the server: Zargon's monsters, summons, a check
     that refuses). Without: only what the heroes know from game/state (the board's options), so nothing hidden
     is avoided and given away. One helper for both, so the two lists cannot drift apart (issue #76)."""
+    layout = layout_for(quest if quest is not None else state)
     if quest is not None:
-        out = set(rock_set(quest)) | {cell_key(b["x"], b["y"]) for b in quest.get("blocked", [])}
+        out = set(rock_set(quest)) | set(layout.void) | {cell_key(b["x"], b["y"]) for b in quest.get("blocked", [])}
         pieces: list[Any] = furniture_in_place(quest, state)
     else:
-        out = set((state.get("board") or {}).get("rock") or [])
+        out = set((state.get("board") or {}).get("rock") or []) | set(layout.void)
         out |= {cell_key(b["x"], b["y"]) for b in (state.get("blocked") or {}).values()}
         pieces = list((state.get("furniture") or {}).values())
     for f in pieces:
@@ -234,8 +236,9 @@ def blocker_at(state: GameState, quest: Quest, x: int, y: int,
     heroes (whether a move may END on one is the caller's check). Pass Through Rock lets a hero cross rock,
     Veil of Mist lets them pass monsters (M6 effects).
     """
+    layout = layout_for(quest)
     key = cell_key(x, y)
-    if not in_bounds(x, y):
+    if not layout.is_playable(x, y):
         return "the edge of the board"
     if key in rock_set(quest) and not through_rock:
         return "solid rock"
@@ -261,8 +264,9 @@ def public_blocker_at(state: GameState, x: int, y: int, through_rock: bool = Fal
     """:func:`blocker_at` from what the heroes know (game/state only), with the same reasons: what the board's
     options use, so a hidden monster or blocked square is not avoided (the server refuses the step when it is
     sent, and the board re-renders with it revealed)."""
+    layout = layout_for(state)
     key = cell_key(x, y)
-    if not in_bounds(x, y):
+    if not layout.is_playable(x, y):
         return "the edge of the board"
     if key in set((state.get("board") or {}).get("rock") or []) and not through_rock:
         return "solid rock"
@@ -287,7 +291,7 @@ def step_refusal(state: GameState, frm: tuple[int, int], to: tuple[int, int], bl
     (fx, fy), (x, y) = frm, to
     if abs(x - fx) + abs(y - fy) != 1:
         return "One square at a time, never diagonally."
-    if not through_rock and step_edge_blocks(state.get("doors") or {}, fx, fy, x, y):
+    if not through_rock and step_edge_blocks(state.get("doors") or {}, fx, fy, x, y, layout=layout_for(state)):
         return "A wall or a closed door is in the way."
     what = blocker(x, y)
     return f"The way is blocked by {what}." if what else None
@@ -356,10 +360,12 @@ def free_neighbours(state: GameState, x: int, y: int) -> list[tuple[int, int]]:
     the board can tell the player the same thing. Another hero, a monster or an ally on a square makes it
     unusable (a move cannot end on them); the figure on (x, y) itself does not count.
     """
+    layout = layout_for(state)
     doors = state.get("doors") or {}
     blocked = blocked_squares(state) | (occupied(state) - {cell_key(x, y)})
     return [(nx, ny) for nx, ny in ((x + dx, y + dy) for dx, dy in ORTHOGONAL)
-            if in_bounds(nx, ny) and cell_key(nx, ny) not in blocked and not step_edge_blocks(doors, x, y, nx, ny)]
+            if layout.is_playable(nx, ny) and cell_key(nx, ny) not in blocked
+            and not step_edge_blocks(doors, x, y, nx, ny, layout=layout)]
 
 
 # ----- sight and space -----
@@ -381,12 +387,13 @@ def search_refusal(state: GameState, hid: str, kind: str,
     # A statue still asleep (Quests 5 and 11: "appears to be a stone statue") is not a monster to the heroes
     # until it wakes, so it does not stop a search. In Quest 11 it must not: searching the chest beside it is
     # what wakes it (Dave, 11 Dec 2026: no search was offered in that room).
+    layout = layout_for(state)
     monsters = [m for m in (state.get("monsters") or {}).values() if m.get("statue") != "asleep"]
     if kind == "treasure":
-        room = reg(h["x"], h["y"])
+        room = layout.reg(h["x"], h["y"])
         if not room:
             return "Search for treasure inside a room."
-        if any(reg(m["x"], m["y"]) == room for m in monsters):
+        if any(layout.reg(m["x"], m["y"]) == room for m in monsters):
             return "A monster is in this room."
         if any(sees((h["x"], h["y"]), (m["x"], m["y"])) for m in monsters):
             return "A monster is in sight."
@@ -408,7 +415,8 @@ def can_see(state: GameState, quest: Quest, a: tuple[int, int], b: tuple[int, in
         opposing = hero_squares(state) | ally_squares(state)
     else:
         opposing = monster_squares(state)
-    return los(state.get("doors") or {}, all_blocked(quest), a[0], a[1], b[0], b[1], opposing)
+    return los(state.get("doors") or {}, all_blocked(quest), a[0], a[1], b[0], b[1], opposing,
+               layout=layout_for(quest))
 
 
 def free_squares_around(state: GameState, quest: Quest, x: int, y: int, n: int) -> list[tuple[int, int]]:
@@ -416,6 +424,7 @@ def free_squares_around(state: GameState, quest: Quest, x: int, y: int, n: int) 
     monsters). Squares with a figure on them, allies included, are never chosen, but the walk goes on past them:
     a figure fills its square, it does not wall off the floor behind it (Dave, 12 Dec 2026: the Barbarian searched
     in a corner with his three friends around him, and the wandering monster found nowhere to appear)."""
+    layout = layout_for(quest)
     walls = blocked_squares(state, quest)
     taken = occupied(state)
     doors = state.get("doors") or {}
@@ -425,7 +434,7 @@ def free_squares_around(state: GameState, quest: Quest, x: int, y: int, n: int) 
         nxt = []
         for cx, cy in frontier:
             for nx, ny in ((cx + dx, cy + dy) for dx, dy in ORTHOGONAL):
-                if (nx, ny) in seen or not in_bounds(nx, ny) or step_edge_blocks(doors, cx, cy, nx, ny):
+                if (nx, ny) in seen or not layout.is_playable(nx, ny) or step_edge_blocks(doors, cx, cy, nx, ny, layout=layout):
                     continue
                 seen.add((nx, ny))
                 if cell_key(nx, ny) in walls:

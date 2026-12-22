@@ -15,6 +15,7 @@ from __future__ import annotations
 from typing import Any
 
 from .. import cards, dice
+from ..board import layout_for
 from ..roster import has_ability, has_tag, monster_name, the_monster
 from . import Illegal, equipment, turns
 from . import effects as fx_
@@ -88,10 +89,11 @@ def _int(val: int | None, default: int) -> int:
 
 
 def _has_adjacent_monster(state: GameState, hid: str, *, exclude: str | None = None) -> bool:
+    layout = layout_for(state)
     h = state["heroes"][hid]
     doors = state.get("doors") or {}
     return any(
-        mid != exclude and can_melee(doors, h["x"], h["y"], m["x"], m["y"])
+        mid != exclude and can_melee(doors, h["x"], h["y"], m["x"], m["y"], layout=layout)
         for mid, m in (state.get("monsters") or {}).items()
     )
 
@@ -122,9 +124,10 @@ def _attack_profile(
             raise Illegal(f"{The(hid, state)}'s {weapon} was thrown and will be recovered once out of combat.")
         used = weapon
 
+    layout = layout_for(quest or state)
     card = _weapon_card(used)
-    beside = can_melee(doors, h["x"], h["y"], m["x"], m["y"])
-    diag = bool(card.get("diagonal")) and can_melee_diagonal(doors, h["x"], h["y"], m["x"], m["y"])
+    beside = can_melee(doors, h["x"], h["y"], m["x"], m["y"], layout=layout)
+    diag = bool(card.get("diagonal")) and can_melee_diagonal(doors, h["x"], h["y"], m["x"], m["y"], layout=layout)
     can_see_target = can_see(state, quest or {}, (h["x"], h["y"]), (m["x"], m["y"]), viewer_side="hero")
 
     ranged = False

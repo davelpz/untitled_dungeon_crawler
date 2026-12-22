@@ -2,7 +2,7 @@
 // delegated click handling) and the side panel (banner, actions, hero cards, log).
 import { openAsk } from "./ask.js";
 import { endQuest } from "./ending.js";
-import { $, allyMeta, CS, esc, escortedBy, exploredSet, FURN_LABEL, fxChips, H, hasFx, HERO_META, hpOf, isWallEdge, K, knownTraps, maxHpOf, MON_META, parseDoor, peek, reg, requestRender, rockSet, S, send, shownHero, shownLog, shownMonsters, T, theFig, theHero, TOPT, TRAP_NAME, ui, W } from "./core.js";
+import { $, allyMeta, CS, esc, escortedBy, exploredSet, FURN_LABEL, fxChips, H, hasFx, HERO_META, hpOf, isVoid, isWallEdge, K, knownTraps, layoutSig, maxHpOf, MON_META, parseDoor, peek, reg, requestRender, rockSet, S, send, shownHero, shownLog, shownMonsters, T, theFig, theHero, TOPT, TRAP_NAME, ui, W } from "./core.js";
 import { cap, figureStats, installPortraitFallback, monsterPhrase, monsterPortrait, numberMonsters, portraitSrc, reducedMotion } from "../shared.js";
 import { KEYS, markKey } from "./keys.js";
 import { aliveOrder, attack, endTurn, moveAlly, moveHero, openDoor, request, startMove, undoMove, useAbility } from "./turn.js";
@@ -100,9 +100,11 @@ function renderDice() {
 // ---------- 2D SVG Board (cached static floor & walls, dynamic layers) ----------
 let boardLayers = null;
 let staticFloorKey = null;
+let staticLayoutKey = null;
 
 function ensureBoardLayers(svg) {
-  if (!boardLayers || boardLayers.svg !== svg || !svg.contains(boardLayers.floor)) {
+  const lKey = layoutSig();
+  if (!boardLayers || boardLayers.svg !== svg || !svg.contains(boardLayers.floor) || lKey !== staticLayoutKey) {
     svg.innerHTML = "";
     svg.setAttribute("viewBox", `0 0 ${W * CS} ${H * CS}`);
     const root = el("g", {}, svg);
@@ -115,14 +117,16 @@ function ensureBoardLayers(svg) {
     for (let y = 0; y <= H; y++) for (let x = 0; x < W; x++) if (isWallEdge("H", x, y)) wallPath.push(`M${x * CS} ${y * CS}H${(x + 1) * CS}`);
     el("path", { d: wallPath.join(""), stroke: "#7e1d2a", "stroke-width": 5, "stroke-linecap": "square", fill: "none" }, walls);
     boardLayers = { svg, floor, dynamic, walls, top };
+    staticLayoutKey = lKey;
     staticFloorKey = null;
   }
-  const key = (peek() ? "P:" : "N:") + ((S.board && S.board.rock) || []).join(";");
+  const key = lKey + "|" + (peek() ? "P:" : "N:") + ((S.board && S.board.rock) || []).join(";");
   if (key !== staticFloorKey) {
     staticFloorKey = key;
     boardLayers.floor.innerHTML = "";
     const rock = rockSet(), showPeek = peek();
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (isVoid(x, y)) continue;
       let fill = reg(x, y) ? "#e8dbbd" : "#b3ac9f";
       if (showPeek && rock.has(K(x, y))) fill = "#6b5560";
       el("rect", { x: x * CS, y: y * CS, width: CS, height: CS, fill, stroke: "#00000022", "stroke-width": 1 }, boardLayers.floor);

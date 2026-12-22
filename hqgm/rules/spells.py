@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .. import cards, dice
-from ..board import cell_key, in_bounds
+from ..board import cell_key, layout_for
 from ..roster import The_monster, has_ability, monster_name, spell_schools, the_monster
 from . import Illegal, combat, equipment, fx_rev, turns
 from . import effects as fx_
@@ -246,12 +246,13 @@ def _push_away(state: GameState, quest: Quest, caster_pos: tuple[int, int], m: M
     step_y = (1 if dy > 0 else -1) if abs(dy) > abs(dx) and dy != 0 else 0
     if step_x == 0 and step_y == 0:
         return [m["x"], m["y"]]
+    layout = layout_for(quest)
     doors = state.get("doors") or {}
     blocked = blocked_squares(state, quest)
     for _ in range(squares):
         nx, ny = m["x"] + step_x, m["y"] + step_y
         k = cell_key(nx, ny)
-        if not in_bounds(nx, ny) or k in blocked or step_edge_blocks(doors, m["x"], m["y"], nx, ny):
+        if not layout.is_playable(nx, ny) or k in blocked or step_edge_blocks(doors, m["x"], m["y"], nx, ny, layout=layout):
             break
         if k in (occupied(state) - {cell_key(m["x"], m["y"])}):
             break
@@ -282,12 +283,13 @@ def _courage(c: HeroCast) -> None:
 def _fireball(c: HeroCast) -> None:
     """Ranged 3d6 fire attack (ignores Armor) against target monster AND all orthogonally adjacent figures."""
     mid, m = c.monster_target()
+    layout = layout_for(c.quest)
     tx, ty = m["x"], m["y"]
     doors = c.state.get("doors") or {}
     blast_squares = {(tx, ty)}
     for dx, dy in ORTHOGONAL:
         nx, ny = tx + dx, ty + dy
-        if in_bounds(nx, ny) and not step_edge_blocks(doors, tx, ty, nx, ny):
+        if layout.is_playable(nx, ny) and not step_edge_blocks(doors, tx, ty, nx, ny, layout=layout):
             blast_squares.add((nx, ny))
 
     victims: list[dict[str, Any]] = []
