@@ -27,6 +27,7 @@ from .generator import (
     generate_quest,
     is_solvable,
 )
+from .rules import events as event_rules
 from .rules import intents
 from .rules import items as item_rules
 from .rules.schema import Quest
@@ -89,6 +90,11 @@ def _loot_items() -> list[str]:
     return sorted(names)
 
 
+def _dread_spells() -> list[str]:
+    all_c = cards.all_cards()
+    return sorted({str(c["name"]) for c in all_c.get("dreadSpells", []) if isinstance(c, dict) and c.get("name")})
+
+
 def _sanitize_filename(raw: str) -> str:
     stem = re.sub(r"\.json$", "", (raw or "").strip().lower())
     stem = re.sub(r"[^a-z0-9_-]+", "_", stem).strip("_")
@@ -139,8 +145,12 @@ def register_editor_routes(app: FastAPI, store: DocStore) -> None:
             "winModes": list(WIN_MODES),
             "noteKinds": sorted(quests.NOTE_KINDS),
             "transitionKinds": sorted(quests.TRANSITION_KINDS),
+            "whenKinds": list(quests.WHEN_KINDS),
+            "statueStates": list(quests.STATUE),
+            "effects": list(event_rules.EFFECTS),
             "monsters": roster.public_catalog()["monsters"],
             "items": _loot_items(),
+            "dreadSpells": _dread_spells(),
         }, headers={"Cache-Control": "no-cache"})
 
     @app.get("/api/editor/quests")

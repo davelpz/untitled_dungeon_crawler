@@ -19,13 +19,19 @@ def test_editor_page_meta_and_quest_list_are_served(tmp_path):
         assert "goblin" in meta["monsters"]
         assert "dungeon" in meta["themes"]
         assert "chest" in meta["furniture"]
+        assert "Potion of Healing" in meta["items"]
+        assert "Ball of Flame" in meta["dreadSpells"]
+        assert "revealSecretDoor" in meta["effects"]
 
         qlist = c.get("/api/editor/quests").json()["quests"]
         assert any(q["path"] == "base/quest1.json" for q in qlist)
 
-        q1 = c.get("/api/editor/quest?path=base/quest1.json").json()
-        assert q1["ok"] is True
-        assert q1["quest"]["id"] == 1
+        # All 14 base quests must load and validate cleanly through the editor API.
+        for n in range(1, 15):
+            loaded = c.get(f"/api/editor/quest?path=base/quest{n}.json").json()
+            assert loaded["ok"] is True
+            val = c.post("/api/editor/validate", json={"quest": loaded["quest"]}).json()
+            assert val["ok"] is True, f"base/quest{n}.json failed editor validation: {val['errors']}"
 
         # Path traversal must be rejected.
         assert c.get("/api/editor/quest?path=../../pyproject.toml").status_code == 404

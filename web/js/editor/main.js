@@ -1,18 +1,20 @@
-// editor/main.js: Visual Quest Editor entry point (Phase 4 of issue #24).
-// Connects the SVG canvas, tool palette, zone manager, metadata form, procedural generator panel,
-// live server validation, save/load/import/export, and Playtest button.
+// editor/main.js: Visual Quest Editor entry point (Phase 4 & issue #25).
+// Coordinates the SVG canvas, tool palette, zone manager, entity Inspector (inspector.js),
+// Win/Rewards/Special/JSON panels (panels.js), procedural generator, validation, save/load, and Playtest.
 
 import { hitTest, renderCanvas } from "./canvas.js";
+import { chipListHtml, renderInspector } from "./inspector.js";
 import {
   activeZone,
   addZone,
   blankQuest,
+  clearEscapeTo,
   clearHeroStarts,
-  deleteEntity,
+  clearTeleport,
   deleteZone,
-  ensureFurnitureLootNote,
   ensureLayout,
   eraseAt,
+  findEdgeEntityAt,
   findEntityAt,
   isMultiZone,
   placeFurniture,
@@ -24,12 +26,15 @@ import {
   setCellRock,
   setCellRoom,
   setCellVoid,
+  setEscapeTo,
   setHeroStart,
   setStairs,
+  setTeleportSquare,
   toggleBlocked,
   toggleEdge,
   zoneIds,
 } from "./model.js";
+import { openJsonModal, renderRewardsPanel, renderSpecialPanel, renderWinPanel } from "./panels.js";
 
 const $ = id => document.getElementById(id);
 
@@ -41,8 +46,12 @@ let meta = {
   winModes: ["boss", "clear"],
   noteKinds: ["treasure", "event", "rule", "monster", "trap", "secret", "search", "carry"],
   transitionKinds: ["stairs", "portal", "gate"],
+  whenKinds: ["door", "revealed", "enter", "killed"],
+  statueStates: ["asleep", "awake"],
+  effects: ["scroll", "give", "addAlly", "placeMonster", "wake", "attack", "moveFurniture", "revealSecretDoor", "revealAll", "findEquipment", "mine"],
   monsters: { goblin: { name: "Goblin", abbr: "Go" }, orc: { name: "Orc", abbr: "Or" } },
   items: ["Potion of Healing", "Heroic Brew"],
+  dreadSpells: ["Ball of Flame", "Escape", "Fear", "Firestorm"],
 };
 
 let quest = blankQuest();
@@ -54,6 +63,7 @@ let selected = null;
 const toolState = {
   roomId: "R1",
   startSlot: 0,
+  teleportNum: 2,
   monsterType: "goblin",
   monsterName: "",
   furnType: "chest",
@@ -101,13 +111,13 @@ function syncMetaUI() {
   $("qName").value = quest.name || "";
   $("qGoal").value = quest.goal || "";
   $("qParchment").value = quest.parchment || "";
-  if (quest.wandering) $("qWandering").value = quest.wandering;
-  const w = quest.win;
-  if (!w) $("qWinMode").value = "none";
-  else if (!Array.isArray(w) && w.killed === "all") $("qWinMode").value = "clear";
-  else $("qWinMode").value = "boss";
-  const rew = Array.isArray(quest.reward) ? quest.reward[0] : quest.reward;
-  $("qRewardGold").value = String((rew && rew.gold) || 0);
+  $("qWandering").value = quest.wandering == null ? "__none__" : quest.wandering;
+  renderWinPanel(quest, meta, () => redraw(false));
+  renderRewardsPanel(quest, meta);
+  renderSpecialPanel(quest, () => {
+    renderWinPanel(quest, meta, () => redraw(false));
+    if (selected && selected.kind === "letter") redraw(true);
+  });
 }
 
 function syncNotesUI() {
@@ -115,25 +125,19 @@ function syncNotesUI() {
   const box = $("notesList");
   const entries = Object.entries(z.notes || {});
   if (!entries.length) {
-    box.innerHTML = `<div style="color:var(--ink-dim)">No notes in this zone. Use the Letter / Note tool to add one.</div>`;
+    box.innerHTML = `<div class="ed-dim">No notes in this zone. Use the Letter / Note tool to add one.</div>`;
     return;
   }
   box.innerHTML = entries.map(([L, n]) => {
-    const extras = [n.kind, n.gold ? `${n.gold}g` : "", ...(n.items || [])].filter(Boolean).join(", ");
-    return `<div class="ed-note-row"><div><strong>${L}</strong> (${extras}): ${n.text || ""}</div>` +
+    const extras = [n.kind, n.gold ? `${n.gold}g` : "", ...(n.items || []), n.when ? "event" : ""].filter(Boolean).join(", ");
+    return `<div class="ed-note-row clickable" data-sel-note="${L}"><div><strong>${L}</strong> (${extras}): ${n.text || ""}</div>` +
       `<button type="button" data-del-note="${L}" title="Delete note">&times;</button></div>`;
   }).join("");
 }
 
-function itemChipsHtml(items, attr) {
-  if (!items || !items.length) return `<div style="color:var(--ink-dim);font-size:11px">No items attached.</div>`;
-  return items.map((name, i) =>
-    `<div class="ed-note-row"><span>${name}</span><button type="button" ${attr}="${i}" title="Remove item">&times;</button></div>`
-  ).join("");
-}
-
 function renderToolOptions() {
   const box = $("toolOptions");
+  const z = activeZone(quest, currentZoneId);
   const monOpts = Object.entries(meta.monsters).map(([id, m]) => `<option value="${id}"${id === toolState.monsterType ? " selected" : ""}>${m.name}</option>`).join("");
   const furnOpts = meta.furniture.map(f => `<option value="${f}"${f === toolState.furnType ? " selected" : ""}>${f}</option>`).join("");
   const noteOpts = meta.noteKinds.map(k => `<option value="${k}"${k === toolState.noteKind ? " selected" : ""}>${k}</option>`).join("");
@@ -146,24 +150,31 @@ function renderToolOptions() {
     box.innerHTML = `<label>Room ID <input type="text" id="optRoomId" value="${toolState.roomId}"></label>`;
     $("optRoomId").addEventListener("input", e => { toolState.roomId = e.target.value.trim() || "R1"; });
   } else if (currentTool === "start") {
-    const z = activeZone(quest, currentZoneId);
     const placed = (z.start || []).length;
     const slotOpts = [0, 1, 2, 3].map(i => {
       const p = (z.start || [])[i];
-      const suffix = p ? ` (${p[0]},${p[1]})` : "";
-      return `<option value="${i}"${i === toolState.startSlot ? " selected" : ""}>Hero ${i + 1} (S${i + 1})${suffix}</option>`;
+      return `<option value="${i}"${i === toolState.startSlot ? " selected" : ""}>Hero ${i + 1} (S${i + 1})${p ? ` (${p[0]},${p[1]})` : ""}</option>`;
     }).join("");
     box.innerHTML = `<label>Hero Slot <select id="optStartSlot">${slotOpts}</select></label>` +
-      `<div style="color:var(--ink-dim);font-size:11px">${placed}/4 custom start squares set. Click map to place (auto-advances S1-S4).</div>` +
+      `<div class="ed-dim">${placed}/4 custom start squares set (auto-advances S1-S4).</div>` +
       `<button type="button" id="optClearStarts" class="wide">Use Stairs Instead (Clear)</button>`;
     $("optStartSlot").addEventListener("change", e => { toolState.startSlot = Number(e.target.value) || 0; });
-    $("optClearStarts").addEventListener("click", () => {
-      clearHeroStarts(activeZone(quest, currentZoneId));
-      toolState.startSlot = 0;
-      renderToolOptions();
-      redraw();
-      setMsg("Cleared custom hero starts (heroes will start on the stairs).");
-    });
+    $("optClearStarts").addEventListener("click", () => { clearHeroStarts(z); toolState.startSlot = 0; renderToolOptions(); redraw(false); setMsg("Cleared custom hero starts."); });
+  } else if (currentTool === "escapeTo") {
+    box.innerHTML = `<div class="ed-dim">Click a square for the Escape Dread spell destination (Quest 8).</div>` +
+      `<button type="button" id="optClearEsc" class="wide">Clear Escape Square</button>`;
+    $("optClearEsc").addEventListener("click", () => { clearEscapeTo(z); redraw(false); setMsg("Cleared escapeTo."); });
+  } else if (currentTool === "teleport") {
+    const nums = Array.from({ length: 11 }, (_, i) => i + 2);
+    const opts = nums.map(n => {
+      const p = z.teleport && z.teleport[String(n)];
+      return `<option value="${n}"${n === toolState.teleportNum ? " selected" : ""}>Roll ${n}${p ? ` (${p[0]},${p[1]})` : ""}</option>`;
+    }).join("");
+    box.innerHTML = `<label>Dice Total (2-12) <select id="optTpNum">${opts}</select></label>` +
+      `<div class="ed-dim">${Object.keys(z.teleport || {}).length}/11 teleport squares set (auto-advances).</div>` +
+      `<button type="button" id="optClearTp" class="wide">Clear Teleport Squares</button>`;
+    $("optTpNum").addEventListener("change", e => { toolState.teleportNum = Number(e.target.value) || 2; });
+    $("optClearTp").addEventListener("click", () => { clearTeleport(z); toolState.teleportNum = 2; renderToolOptions(); redraw(false); setMsg("Cleared teleport squares."); });
   } else if (currentTool === "monster") {
     box.innerHTML = `<label>Monster <select id="optMonType">${monOpts}</select></label>` +
       `<label>Boss Name (optional) <input type="text" id="optMonName" value="${toolState.monsterName}" placeholder="e.g. Verag"></label>`;
@@ -198,7 +209,7 @@ function renderToolOptions() {
       `<label>Kind <select id="optNoteKind">${noteOpts}</select></label></div>` +
       `<label>Gold <input type="number" id="optNoteGold" min="0" value="${toolState.noteGold}"></label>` +
       `<label>Add Item<div class="ed-row"><select id="optNoteItemSel">${itemOpts}</select><button type="button" id="optNoteItemAdd">+</button></div></label>` +
-      `<div id="optNoteItems">${itemChipsHtml(toolState.noteItems, "data-rm-tool-item")}</div>` +
+      `<div id="optNoteItems">${chipListHtml(toolState.noteItems, "data-rm-tool-item")}</div>` +
       `<label>Text <textarea id="optNoteText" rows="2">${toolState.noteText}</textarea></label>`;
     $("optLetter").addEventListener("input", e => { toolState.letter = e.target.value.toUpperCase(); });
     $("optNoteKind").addEventListener("change", e => { toolState.noteKind = e.target.value; });
@@ -213,165 +224,22 @@ function renderToolOptions() {
     });
     $("optNoteText").addEventListener("input", e => { toolState.noteText = e.target.value; });
   } else {
-    box.innerHTML = `<div style="color:var(--ink-dim);font-size:11px">Click or drag on the map to apply <strong>${currentTool}</strong>.</div>`;
-  }
-}
-
-function renderInspector() {
-  const card = $("inspectorCard"), title = $("inspectorTitle"), body = $("inspectorBody");
-  if (!selected) {
-    card.hidden = true;
-    body.innerHTML = "";
-    return;
-  }
-  const z = activeZone(quest, currentZoneId);
-  card.hidden = false;
-
-  const delBtn = `<button type="button" id="inspDelete" class="wide" style="color:var(--err)">Delete Selected</button>`;
-  const wireDelete = () => {
-    $("inspDelete").addEventListener("click", () => {
-      deleteEntity(z, selected);
-      selected = null;
-      redraw();
-      setMsg("Deleted selected item.");
-    });
-  };
-
-  if (selected.kind === "monster") {
-    const m = selected.item;
-    title.textContent = `Monster: ${m.id} (${m.x},${m.y})`;
-    const monOpts = Object.entries(meta.monsters)
-      .map(([id, info]) => `<option value="${id}"${id === m.t ? " selected" : ""}>${info.name}</option>`).join("");
-    body.innerHTML = `<label>Type <select id="inspMonType">${monOpts}</select></label>` +
-      `<label>Boss Name <input type="text" id="inspMonName" value="${m.name || ""}" placeholder="Optional boss name"></label>` +
-      `<div class="ed-grid2">` +
-      `<label>HP Override <input type="number" id="inspMonHp" min="1" value="${m.hp ?? ""}" placeholder="default"></label>` +
-      `<label>Armor Override <input type="number" id="inspMonArm" min="0" value="${m.armor ?? ""}" placeholder="default"></label>` +
-      `<label>Accuracy Override <input type="number" id="inspMonAcc" value="${m.accuracy ?? ""}" placeholder="default"></label>` +
-      `<label>Power (d6) Override <input type="number" id="inspMonPwr" min="1" value="${m.power ?? ""}" placeholder="default"></label>` +
-      `</div>` +
-      `<label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="inspMonTitled" style="width:auto"${m.titled ? " checked" : ""}> Titled ("the Witch Lord")</label>` +
-      delBtn;
-    $("inspMonType").addEventListener("change", e => { m.t = e.target.value; redraw(false); });
-    $("inspMonName").addEventListener("input", e => {
-      const v = e.target.value.trim();
-      if (v) m.name = v; else { delete m.name; delete m.titled; $("inspMonTitled").checked = false; }
-      redraw(false);
-    });
-    const setOptInt = (elId, key) => $(elId).addEventListener("change", e => {
-      const raw = e.target.value.trim();
-      if (raw === "") delete m[key];
-      else m[key] = Number(raw);
-    });
-    setOptInt("inspMonHp", "hp");
-    setOptInt("inspMonArm", "armor");
-    setOptInt("inspMonAcc", "accuracy");
-    setOptInt("inspMonPwr", "power");
-    $("inspMonTitled").addEventListener("change", e => {
-      if (e.target.checked && m.name) m.titled = true;
-      else { delete m.titled; e.target.checked = false; }
-    });
-    wireDelete();
-  } else if (selected.kind === "furniture") {
-    const f = selected.item;
-    title.textContent = `Furniture: ${f.id} (${f.x},${f.y})`;
-    const furnOpts = meta.furniture.map(k => `<option value="${k}"${k === f.t ? " selected" : ""}>${k}</option>`).join("");
-    body.innerHTML = `<label>Type <select id="inspFurnType">${furnOpts}</select></label>` +
-      `<div class="ed-grid2"><label>W <input type="number" id="inspFurnW" min="1" max="4" value="${f.w || 1}"></label>` +
-      `<label>H <input type="number" id="inspFurnH" min="1" max="4" value="${f.h || 1}"></label></div>` +
-      `<label>Linked Note Letter <input type="text" id="inspFurnNote" maxlength="2" value="${f.note || ""}" placeholder="Optional"></label>` +
-      `<button type="button" id="inspFurnLoot" class="brass wide">${f.note ? `Edit Loot Note (${f.note})` : "Add / Edit Chest Loot"}</button>` +
-      delBtn;
-    $("inspFurnType").addEventListener("change", e => { f.t = e.target.value; redraw(false); });
-    $("inspFurnW").addEventListener("change", e => { f.w = Number(e.target.value) || 1; selected.w = f.w; redraw(false); });
-    $("inspFurnH").addEventListener("change", e => { f.h = Number(e.target.value) || 1; selected.h = f.h; redraw(false); });
-    $("inspFurnNote").addEventListener("input", e => {
-      const v = e.target.value.trim().toUpperCase();
-      if (v) f.note = v; else delete f.note;
-    });
-    $("inspFurnLoot").addEventListener("click", () => {
-      const L = ensureFurnitureLootNote(z, f);
-      selected = { kind: "letter", letter: L, item: z.notes[L], x: f.x, y: f.y, w: 1, h: 1 };
-      redraw();
-      setMsg(`Editing loot note ${L} for ${f.t}.`);
-    });
-    wireDelete();
-  } else if (selected.kind === "transition") {
-    const tr = selected.item;
-    title.textContent = `Transition: ${tr.id} (${tr.x},${tr.y})`;
-    const zOpts = zoneIds(quest).map(id => `<option value="${id}"${id === tr.toZone ? " selected" : ""}>${id}</option>`).join("");
-    const trKinds = meta.transitionKinds.map(k => `<option value="${k}"${k === tr.kind ? " selected" : ""}>${k}</option>`).join("");
-    const dest = (tr.to && tr.to[0]) || [1, 1];
-    body.innerHTML = `<label>Target Zone <select id="inspTrZone">${zOpts}</select></label>` +
-      `<div class="ed-grid2"><label>To X <input type="number" id="inspTrX" min="0" value="${dest[0]}"></label>` +
-      `<label>To Y <input type="number" id="inspTrY" min="0" value="${dest[1]}"></label></div>` +
-      `<label>Kind <select id="inspTrKind">${trKinds}</select></label>` +
-      `<label>Label <input type="text" id="inspTrLabel" value="${tr.label || ""}"></label>` +
-      delBtn;
-    $("inspTrZone").addEventListener("change", e => { tr.toZone = e.target.value; redraw(false); });
-    const setDest = () => { tr.to = [[Number($("inspTrX").value) || 0, Number($("inspTrY").value) || 0]]; };
-    $("inspTrX").addEventListener("change", setDest);
-    $("inspTrY").addEventListener("change", setDest);
-    $("inspTrKind").addEventListener("change", e => { tr.kind = e.target.value; redraw(false); });
-    $("inspTrLabel").addEventListener("input", e => { tr.label = e.target.value; });
-    wireDelete();
-  } else if (selected.kind === "trap") {
-    const tp = selected.item;
-    title.textContent = `Trap (${tp.x},${tp.y})`;
-    body.innerHTML = `<label>Kind <select id="inspTrapKind">` +
-      ["pit", "spear", "block"].map(k => `<option value="${k}"${k === tp.kind ? " selected" : ""}>${k}</option>`).join("") +
-      `</select></label>` + delBtn;
-    $("inspTrapKind").addEventListener("change", e => { tp.kind = e.target.value; redraw(false); });
-    wireDelete();
-  } else if (selected.kind === "letter") {
-    const L = selected.letter;
-    if (!z.notes) z.notes = {};
-    if (!z.notes[L]) z.notes[L] = { kind: "treasure", text: "" };
-    const n = z.notes[L];
-    title.textContent = `Note ${L} (${selected.x},${selected.y})`;
-    const noteOpts = meta.noteKinds.map(k => `<option value="${k}"${k === n.kind ? " selected" : ""}>${k}</option>`).join("");
-    const itemOpts = (meta.items || []).map(name => `<option value="${name}">${name}</option>`).join("");
-    body.innerHTML = `<label>Kind <select id="inspNoteKind">${noteOpts}</select></label>` +
-      `<label>Gold <input type="number" id="inspNoteGold" min="0" value="${n.gold || 0}"></label>` +
-      `<label>Add Item<div class="ed-row"><select id="inspNoteItemSel">${itemOpts}</select><button type="button" id="inspNoteItemAdd">+</button></div></label>` +
-      `<div id="inspNoteItems">${itemChipsHtml(n.items || [], "data-rm-insp-item")}</div>` +
-      `<label>Text <textarea id="inspNoteText" rows="3">${n.text || ""}</textarea></label>` + delBtn;
-    $("inspNoteKind").addEventListener("change", e => { n.kind = e.target.value; syncNotesUI(); });
-    $("inspNoteGold").addEventListener("change", e => {
-      const g = Number(e.target.value) || 0;
-      if (g > 0) n.gold = g; else delete n.gold;
-      syncNotesUI();
-    });
-    $("inspNoteItemAdd").addEventListener("click", () => {
-      const v = $("inspNoteItemSel").value;
-      if (!v) return;
-      if (!n.items) n.items = [];
-      n.items.push(v);
-      if (!n.text || !n.text.trim()) n.text = `You find ${v}!`;
-      renderInspector();
-      syncNotesUI();
-    });
-    $("inspNoteItems").addEventListener("click", e => {
-      const b = e.target.closest("button[data-rm-insp-item]");
-      if (!b || !n.items) return;
-      n.items.splice(Number(b.dataset.rmInspItem), 1);
-      if (!n.items.length) delete n.items;
-      renderInspector();
-      syncNotesUI();
-    });
-    $("inspNoteText").addEventListener("input", e => { n.text = e.target.value; syncNotesUI(); });
-    wireDelete();
-  } else if (selected.kind === "blocked") {
-    title.textContent = `Blocked (${selected.x},${selected.y})`;
-    body.innerHTML = `<div style="color:var(--ink-dim);font-size:12px">Blocked rubble square (${selected.item.id}).</div>` + delBtn;
-    wireDelete();
+    box.innerHTML = `<div class="ed-dim">Click on the map to apply <strong>${currentTool}</strong> (click near a wall edge with Select to edit doors).</div>`;
   }
 }
 
 function redraw(refreshInspector = true) {
   const z = activeZone(quest, currentZoneId);
   renderCanvas($("edCanvas"), z, meta.monsters, selected);
-  if (refreshInspector) renderInspector();
+  if (refreshInspector) {
+    renderInspector(selected, z, quest, meta, {
+      redraw,
+      syncNotesUI,
+      setMsg,
+      clearSelected: () => { selected = null; },
+      selectEntity: ent => { selected = ent; redraw(true); },
+    });
+  }
   syncNotesUI();
 }
 
@@ -379,7 +247,7 @@ function syncAll() {
   syncZoneUI();
   syncMetaUI();
   renderToolOptions();
-  redraw();
+  redraw(true);
 }
 
 function applyToolAt(hit, isDrag) {
@@ -390,8 +258,9 @@ function applyToolAt(hit, isDrag) {
     const { x, y } = hit;
     if (currentTool === "select") {
       if (!isDrag) {
-        selected = findEntityAt(z, x, y);
-        setMsg(selected ? `Selected ${selected.kind} at ${x},${y}.` : `Nothing placed at ${x},${y}.`);
+        const edgeEnt = hit.nearEdge ? findEdgeEntityAt(z, hit.nearEdge.d, hit.nearEdge.x, hit.nearEdge.y) : null;
+        selected = edgeEnt || findEntityAt(z, x, y);
+        setMsg(selected ? `Selected ${selected.kind}.` : `Nothing placed at ${x},${y}.`);
       }
     } else if (currentTool === "room") setCellRoom(z, x, y, toolState.roomId);
     else if (currentTool === "corridor") setCellRoom(z, x, y, null);
@@ -400,11 +269,10 @@ function applyToolAt(hit, isDrag) {
     else if (currentTool === "erase") { setCellVoid(z, x, y, false); eraseAt(z, x, y); }
     else if (!isDrag) {
       if (currentTool === "stairs") setStairs(z, x, y);
-      else if (currentTool === "start") {
-        setHeroStart(z, toolState.startSlot, x, y);
-        toolState.startSlot = (toolState.startSlot + 1) % 4;
-        renderToolOptions();
-      } else if (currentTool === "monster") placeMonster(z, x, y, toolState.monsterType, toolState.monsterName);
+      else if (currentTool === "start") { setHeroStart(z, toolState.startSlot, x, y); toolState.startSlot = (toolState.startSlot + 1) % 4; renderToolOptions(); }
+      else if (currentTool === "escapeTo") setEscapeTo(z, x, y);
+      else if (currentTool === "teleport") { setTeleportSquare(z, toolState.teleportNum, x, y); toolState.teleportNum = toolState.teleportNum >= 12 ? 2 : toolState.teleportNum + 1; renderToolOptions(); }
+      else if (currentTool === "monster") placeMonster(z, x, y, toolState.monsterType, toolState.monsterName);
       else if (currentTool === "furniture") placeFurniture(z, x, y, toolState.furnType, toolState.furnW, toolState.furnH);
       else if (currentTool === "blocked") toggleBlocked(z, x, y);
       else if (currentTool === "trap") placeTrap(z, x, y, toolState.trapKind);
@@ -412,7 +280,7 @@ function applyToolAt(hit, isDrag) {
       else if (currentTool === "letter") placeLetterNote(z, x, y, toolState.letter, toolState.noteKind, toolState.noteGold, toolState.noteText, toolState.noteItems);
     }
   }
-  redraw();
+  redraw(true);
 }
 
 async function runValidate() {
@@ -472,49 +340,49 @@ function wireEvents() {
     const next = deleteZone(quest, currentZoneId);
     if (next) { currentZoneId = next; selected = null; syncAll(); setMsg("Zone removed."); }
   });
-  const onResize = () => {
-    resizeZone(activeZone(quest, currentZoneId), $("zoneW").value, $("zoneH").value);
-    redraw();
-  };
+  const onResize = () => { resizeZone(activeZone(quest, currentZoneId), $("zoneW").value, $("zoneH").value); redraw(false); };
   $("zoneW").addEventListener("change", onResize);
   $("zoneH").addEventListener("change", onResize);
-  $("zoneName").addEventListener("input", e => {
-    if (isMultiZone(quest)) { activeZone(quest, currentZoneId).name = e.target.value; syncZoneUI(); }
-  });
+  $("zoneName").addEventListener("input", e => { if (isMultiZone(quest)) { activeZone(quest, currentZoneId).name = e.target.value; syncZoneUI(); } });
   $("zoneTheme").addEventListener("change", e => { ensureLayout(activeZone(quest, currentZoneId)).theme = e.target.value; });
 
   $("qId").addEventListener("change", e => { quest.id = Number(e.target.value) || 100; });
   $("qName").addEventListener("input", e => { quest.name = e.target.value; });
   $("qGoal").addEventListener("input", e => { quest.goal = e.target.value; });
   $("qParchment").addEventListener("input", e => { quest.parchment = e.target.value; });
-  $("qWandering").addEventListener("change", e => { quest.wandering = e.target.value; });
-  $("qWinMode").addEventListener("change", e => {
-    const v = e.target.value;
-    if (v === "none") delete quest.win;
-    else if (v === "clear") quest.win = { killed: "all", home: false };
-    else {
-      const z = activeZone(quest, currentZoneId);
-      const boss = (z.monsters || []).find(m => m.name) || (z.monsters || [])[0];
-      quest.win = boss ? { killed: [boss.id], home: false } : { killed: "all", home: false };
-    }
-  });
-  $("qRewardGold").addEventListener("change", e => {
-    const g = Number(e.target.value) || 0;
-    if (g > 0) quest.reward = { gold: g, split: true };
-    else delete quest.reward;
-  });
+  $("qWandering").addEventListener("change", e => { quest.wandering = e.target.value === "__none__" ? null : e.target.value; });
 
   $("notesList").addEventListener("click", e => {
-    const btn = e.target.closest("button[data-del-note]");
-    if (!btn) return;
-    const z = activeZone(quest, currentZoneId), L = btn.dataset.delNote;
-    if (z.notes) delete z.notes[L];
-    if (z.letters) delete z.letters[L];
-    redraw();
+    const delBtn = e.target.closest("button[data-del-note]");
+    const z = activeZone(quest, currentZoneId);
+    if (delBtn) {
+      const L = delBtn.dataset.delNote;
+      if (z.notes) delete z.notes[L];
+      if (z.letters) delete z.letters[L];
+      if (selected && selected.kind === "letter" && selected.letter === L) selected = null;
+      redraw(true);
+      return;
+    }
+    const row = e.target.closest("[data-sel-note]");
+    if (row) {
+      const L = row.dataset.selNote;
+      const pos = (z.letters && z.letters[L]) || [0, 0];
+      selected = { kind: "letter", letter: L, item: (z.notes || {})[L], x: pos[0], y: pos[1], w: 1, h: 1 };
+      redraw(true);
+      setMsg(`Selected note ${L}.`);
+    }
   });
 
   $("btnNew").addEventListener("click", () => { quest = blankQuest(); currentZoneId = "main"; selected = null; syncAll(); setMsg("Created blank quest."); });
   $("btnValidate").addEventListener("click", () => { runValidate(); });
+  $("btnJson").addEventListener("click", () => openJsonModal(quest, next => {
+    quest = next;
+    currentZoneId = zoneIds(quest)[0];
+    selected = null;
+    syncAll();
+    runValidate();
+    setMsg("Applied raw JSON.");
+  }));
 
   $("btnGenerate").addEventListener("click", async () => {
     setMsg("Generating...");
@@ -601,6 +469,7 @@ function wireEvents() {
     try {
       quest = JSON.parse(await file.text());
       currentZoneId = zoneIds(quest)[0];
+      selected = null;
       $("saveFilename").value = file.name;
       syncAll();
       await runValidate();
@@ -622,7 +491,7 @@ async function init() {
   fillSelect($("genTheme"), meta.themes.map(t => [t, t]), "dungeon");
   fillSelect($("genStyle"), meta.styles.map(s => [s, s]), "classic");
   fillSelect($("genDiff"), meta.difficulties.map(d => [d, d]), "normal");
-  fillSelect($("qWandering"), Object.entries(meta.monsters).map(([id, m]) => [id, m.name]), "goblin");
+  fillSelect($("qWandering"), [["__none__", "(None - use wanderingText)"], ...Object.entries(meta.monsters).map(([id, m]) => [id, m.name])], "goblin");
 
   wireEvents();
   syncAll();

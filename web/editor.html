@@ -17,6 +17,7 @@
         <option value="">Load quest...</option>
       </select>
       <button type="button" id="btnNew">New</button>
+      <button type="button" id="btnJson">Raw JSON</button>
       <button type="button" id="btnImport">Import JSON</button>
       <input type="file" id="fileImport" accept=".json" hidden>
       <button type="button" id="btnExport">Export JSON</button>
@@ -67,6 +68,8 @@
           <button type="button" data-tool="trap">Trap</button>
           <button type="button" data-tool="transition">Transition</button>
           <button type="button" data-tool="letter">Letter / Note</button>
+          <button type="button" data-tool="escapeTo">Escape To</button>
+          <button type="button" data-tool="teleport">Teleport 2-12</button>
           <button type="button" data-tool="erase">Erase</button>
         </div>
         <div id="toolOptions" class="ed-tool-opts"></div>
@@ -113,16 +116,21 @@
         <label>Name <input type="text" id="qName"></label>
         <label>Goal <input type="text" id="qGoal"></label>
         <label>Parchment <textarea id="qParchment" rows="3"></textarea></label>
-        <div class="ed-grid2">
-          <label>Win Mode
-            <select id="qWinMode">
-              <option value="clear">Kill All Monsters</option>
-              <option value="boss">Kill First/Named Boss</option>
-              <option value="none">Manual / None</option>
-            </select>
-          </label>
-          <label>Reward Gold <input type="number" id="qRewardGold" min="0" step="25" value="200"></label>
-        </div>
+      </section>
+
+      <section class="ed-card">
+        <h2>Win Conditions</h2>
+        <div id="winPanel" class="ed-stack"></div>
+      </section>
+
+      <section class="ed-card">
+        <h2>Rewards &amp; Bounties</h2>
+        <div id="rewardsPanel" class="ed-stack"></div>
+      </section>
+
+      <section class="ed-card">
+        <h2>Special Quest Rules</h2>
+        <div id="specialPanel" class="ed-stack"></div>
       </section>
 
       <section class="ed-card">
@@ -137,6 +145,18 @@
         <div id="notesList" class="ed-notes"></div>
       </section>
     </aside>
+  </div>
+
+  <div id="jsonModal" class="ed-modal" hidden>
+    <div class="ed-modal-card">
+      <div class="ed-row" style="justify-content:space-between">
+        <h2 style="margin:0;color:var(--brass)">Raw Quest JSON</h2>
+        <button type="button" id="btnJsonClose">Close</button>
+      </div>
+      <textarea id="jsonText" rows="24" spellcheck="false"></textarea>
+      <div id="jsonErr" class="ed-val err"></div>
+      <button type="button" id="btnJsonApply" class="primary">Apply JSON</button>
+    </div>
   </div>
 
   <script type="module" src="js/editor/main.js"></script>

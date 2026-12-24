@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 sync_api = pytest.importorskip("playwright.sync_api")
@@ -73,4 +75,30 @@ def test_editor_select_tool_edits_monster_boss_name_in_place(page, live_server):
         page.mouse.click(box["x"] + ((sx + 0.5) / 14) * box["width"], box["y"] + ((sy + 0.5) / 10) * box["height"])
     expect(page.locator("#edCanvas")).to_contain_text("S4")
     page.locator("#btnValidate").click()
+    expect(page.locator("#valSummary")).to_contain_text("Valid")
+
+
+def test_editor_loads_quest6_and_edits_advanced_mechanics(page, live_server):
+    expect = sync_api.expect
+    page.goto(f"{live_server.url}editor", wait_until="domcontentloaded")
+    # Load Quest 6 (Legacy of the Orc Warlord): escape + equipmentTaken + custom start + notes.
+    page.locator("#loadSelect").select_option("base/quest6.json")
+    expect(page.locator("#qName")).to_have_value("Legacy of the Orc Warlord")
+    expect(page.locator("#spEscape")).to_be_checked()
+    expect(page.locator("#spEquipTaken")).to_be_checked()
+    expect(page.locator("#valSummary")).to_contain_text("Valid")
+
+    # Click a note row in #notesList to open it in the Inspector.
+    page.locator("#notesList .ed-note-row").first.click()
+    expect(page.locator("#inspectorCard")).to_be_visible()
+    expect(page.locator("#inspectorTitle")).to_contain_text("Note ")
+
+    # Add a monster bounty and verify Raw JSON modal opens and applies cleanly.
+    page.locator("#bAdd").click()
+    expect(page.locator("#bList")).to_contain_text("20g")
+    page.locator("#btnJson").click()
+    expect(page.locator("#jsonModal")).to_be_visible()
+    expect(page.locator("#jsonText")).to_have_value(re.compile("Legacy of the Orc Warlord"))
+    page.locator("#btnJsonApply").click()
+    expect(page.locator("#jsonModal")).to_be_hidden()
     expect(page.locator("#valSummary")).to_contain_text("Valid")

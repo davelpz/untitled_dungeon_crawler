@@ -248,6 +248,53 @@ function clearHeroStarts(z) {
   delete z.start;
 }
 
+function setEscapeTo(z, x, y) {
+  z.escapeTo = [x, y];
+}
+
+function clearEscapeTo(z) {
+  delete z.escapeTo;
+}
+
+function setTeleportSquare(z, num, x, y) {
+  if (!z.teleport || typeof z.teleport !== "object") z.teleport = {};
+  z.teleport[String(num)] = [x, y];
+}
+
+function clearTeleport(z) {
+  delete z.teleport;
+}
+
+function allQuestMonsters(q) {
+  if (!isMultiZone(q)) return q.monsters || [];
+  const out = [];
+  for (const z of Object.values(q.zones)) out.push(...(z.monsters || []));
+  return out;
+}
+
+function allQuestAllies(q) {
+  const zones = isMultiZone(q) ? Object.values(q.zones) : [q];
+  const ids = new Set();
+  for (const z of zones) {
+    for (const n of Object.values(z.notes || {})) {
+      if (n && n.ally && n.ally.id) ids.add(n.ally.id);
+      for (const e of (n && n.do) || []) {
+        if (e && e.ally && e.ally.id) ids.add(e.ally.id);
+      }
+    }
+  }
+  return [...ids].sort();
+}
+
+function findEdgeEntityAt(z, d, x, y) {
+  const key = `${d}:${x}:${y}`;
+  const door = (z.doors || []).find(o => o.key === key);
+  if (door) return { kind: "door", item: door, d: door.d, x: door.x, y: door.y };
+  const sdoor = (z.secretDoors || []).find(o => o.key === key);
+  if (sdoor) return { kind: "secretDoor", item: sdoor, d: sdoor.d, x: sdoor.x, y: sdoor.y };
+  return null;
+}
+
 function placeMonster(z, x, y, type, name = "") {
   if (!z.monsters) z.monsters = [];
   z.monsters = z.monsters.filter(m => !(m.x === x && m.y === y));
@@ -406,6 +453,8 @@ function deleteEntity(z, sel) {
   else if (sel.kind === "furniture" && z.furniture) z.furniture = z.furniture.filter(o => o !== sel.item);
   else if (sel.kind === "trap" && z.traps) z.traps = z.traps.filter(o => o !== sel.item);
   else if (sel.kind === "blocked" && z.blocked) z.blocked = z.blocked.filter(o => o !== sel.item);
+  else if (sel.kind === "door" && z.doors) z.doors = z.doors.filter(o => o !== sel.item);
+  else if (sel.kind === "secretDoor" && z.secretDoors) z.secretDoors = z.secretDoors.filter(o => o !== sel.item);
   else if (sel.kind === "letter") {
     if (z.letters) delete z.letters[sel.letter];
     if (z.notes) delete z.notes[sel.letter];
@@ -415,13 +464,18 @@ function deleteEntity(z, sel) {
 export {
   activeZone,
   addZone,
+  allQuestAllies,
+  allQuestMonsters,
   blankQuest,
+  clearEscapeTo,
   clearHeroStarts,
+  clearTeleport,
   deleteEntity,
   deleteZone,
   ensureFurnitureLootNote,
   ensureLayout,
   eraseAt,
+  findEdgeEntityAt,
   findEntityAt,
   isMultiZone,
   placeFurniture,
@@ -435,8 +489,10 @@ export {
   setCellRock,
   setCellRoom,
   setCellVoid,
+  setEscapeTo,
   setHeroStart,
   setStairs,
+  setTeleportSquare,
   toggleBlocked,
   toggleEdge,
   zoneIds,

@@ -84,4 +84,21 @@ button.wide { width: 100%; }
 .ed-val.err { color: var(--err); }
 .ed-val-list { margin: 0; padding-left: 16px; color: var(--err); font-size: 11px; max-height: 140px; overflow-y: auto; }
 .ed-notes { display: flex; flex-direction: column; gap: 6px; font-size: 12px; max-height: 220px; overflow-y: auto; }
-.ed-note-row { background: #161210; border: 1px solid var(--border); border-radius: 4px; padding: 6px; display: flex; justify-content: space-between; gap: 6px; }
+.ed-note-row { background: #161210; border: 1px solid var(--border); border-radius: 4px; padding: 6px; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.ed-note-row.clickable { cursor: pointer; }
+.ed-note-row.clickable:hover { border-color: var(--brass); }
+.ed-stack { display: flex; flex-direction: column; gap: 6px; }
+.ed-sub { background: #161210; border: 1px solid var(--border); border-radius: 4px; padding: 7px; display: flex; flex-direction: column; gap: 6px; }
+.ed-chk { flex-direction: row; align-items: center; gap: 6px; color: var(--ink); font-size: 12px; }
+.ed-chk input { width: auto; }
+.ed-dim { color: var(--ink-dim); font-size: 11px; }
+.ed-modal {
+  position: fixed; inset: 0; background: rgba(0, 0, 0, .72); z-index: 40;
+  display: flex; align-items: center; justify-content: center; padding: 20px;
+}
+.ed-modal[hidden] { display: none; }
+.ed-modal-card {
+  width: min(760px, 94vw); background: var(--panel); border: 1px solid var(--brass);
+  border-radius: 8px; padding: 14px; display: flex; flex-direction: column; gap: 10px;
+}
+.ed-modal-card textarea { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }

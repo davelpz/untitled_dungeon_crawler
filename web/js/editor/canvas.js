@@ -112,13 +112,29 @@ function renderCanvas(svg, z, monMeta, selected = null) {
   // 4. Doors & Secret Doors
   for (const [group, fill] of [["doors", "#9a6328"], ["secretDoors", "#2b6a8b"]]) {
     for (const d of z[group] || []) {
-      if (d.d === "V") el("rect", { x: d.x * CS - 4, y: d.y * CS + 6, width: 8, height: CS - 12, rx: 2, fill, stroke: "#1a120d", "stroke-width": 1.2 }, wallG);
-      else el("rect", { x: d.x * CS + 6, y: d.y * CS - 4, width: CS - 12, height: 8, rx: 2, fill, stroke: "#1a120d", "stroke-width": 1.2 }, wallG);
+      const stroke = d.false ? "#e05a5a" : (d.search === false ? "#d8a8ff" : "#1a120d");
+      const dash = (d.false || d.search === false) ? "3 2" : "";
+      const attrs = d.d === "V"
+        ? { x: d.x * CS - 4, y: d.y * CS + 6, width: 8, height: CS - 12, rx: 2, fill, stroke, "stroke-width": 1.6 }
+        : { x: d.x * CS + 6, y: d.y * CS - 4, width: CS - 12, height: 8, rx: 2, fill, stroke, "stroke-width": 1.6 };
+      if (dash) attrs["stroke-dasharray"] = dash;
+      el("rect", attrs, wallG);
     }
   }
 
-  // 5. Hero Start Squares, Monsters & Letter Markers
+  // 5. EscapeTo, Teleport, Hero Start Squares, Monsters & Letter Markers
   const topG = el("g", {}, svg);
+  if (Array.isArray(z.escapeTo) && z.escapeTo.length === 2) {
+    const [ex, ey] = z.escapeTo;
+    el("rect", { x: ex * CS + 3, y: ey * CS + 3, width: CS - 6, height: CS - 6, rx: 4, fill: "#3e2259", stroke: "#c78cff", "stroke-width": 2 }, topG);
+    el("text", { x: ex * CS + CS / 2, y: ey * CS + CS / 2 + 3, "text-anchor": "middle", fill: "#f2dcff", "font-size": 8, "font-weight": 800 }, topG, "ESC");
+  }
+  for (const [num, pos] of Object.entries(z.teleport || {})) {
+    if (!Array.isArray(pos) || pos.length !== 2) continue;
+    const [tx, ty] = pos;
+    el("rect", { x: tx * CS + 4, y: ty * CS + 4, width: CS - 8, height: CS - 8, rx: 4, fill: "#18444d", stroke: "#5dd9e8", "stroke-width": 1.5 }, topG);
+    el("text", { x: tx * CS + CS / 2, y: ty * CS + CS / 2 + 4, "text-anchor": "middle", fill: "#d6fbff", "font-size": 10, "font-weight": 800 }, topG, num);
+  }
   for (let i = 0; i < (z.start || []).length; i++) {
     const [hx, hy] = z.start[i];
     const cx = hx * CS + CS / 2, cy = hy * CS + CS / 2;
@@ -128,26 +144,34 @@ function renderCanvas(svg, z, monMeta, selected = null) {
   for (const m of z.monsters || []) {
     const cx = m.x * CS + CS / 2, cy = m.y * CS + CS / 2;
     const abbr = (monMeta && monMeta[m.t] && monMeta[m.t].abbr) || m.t.slice(0, 2).toUpperCase();
-    el("circle", { cx, cy, r: CS * 0.38, fill: m.name ? "#a62b5a" : "#b83232", stroke: m.name ? "#f0cf78" : "#220c0c", "stroke-width": 2 }, topG);
+    const fill = m.statue === "asleep" ? "#6d747d" : (m.name ? "#a62b5a" : "#b83232");
+    el("circle", { cx, cy, r: CS * 0.38, fill, stroke: m.name ? "#f0cf78" : "#220c0c", "stroke-width": 2 }, topG);
     el("text", { x: cx, y: cy + 4, "text-anchor": "middle", fill: "#fff", "font-size": 10, "font-weight": 700 }, topG, abbr);
   }
   for (const [letter, pos] of Object.entries(z.letters || {})) {
     el("text", { x: pos[0] * CS + CS - 9, y: pos[1] * CS + 13, fill: "#1b55d6", "font-size": 12, "font-weight": 800 }, topG, letter);
   }
   if (selected) {
-    const sw = (selected.w || 1) * CS, sh = (selected.h || 1) * CS;
-    el("rect", {
-      x: selected.x * CS + 1.5,
-      y: selected.y * CS + 1.5,
-      width: sw - 3,
-      height: sh - 3,
-      rx: 4,
-      fill: "rgba(240, 207, 120, 0.16)",
-      stroke: "#f0cf78",
-      "stroke-width": 2.5,
-      "stroke-dasharray": "5 3",
-      "pointer-events": "none",
-    }, topG);
+    if (selected.kind === "door" || selected.kind === "secretDoor") {
+      const attrs = selected.d === "V"
+        ? { x: selected.x * CS - 6, y: selected.y * CS + 3, width: 12, height: CS - 6, rx: 3 }
+        : { x: selected.x * CS + 3, y: selected.y * CS - 6, width: CS - 6, height: 12, rx: 3 };
+      el("rect", { ...attrs, fill: "rgba(240, 207, 120, 0.25)", stroke: "#f0cf78", "stroke-width": 2.5, "pointer-events": "none" }, topG);
+    } else {
+      const sw = (selected.w || 1) * CS, sh = (selected.h || 1) * CS;
+      el("rect", {
+        x: selected.x * CS + 1.5,
+        y: selected.y * CS + 1.5,
+        width: sw - 3,
+        height: sh - 3,
+        rx: 4,
+        fill: "rgba(240, 207, 120, 0.16)",
+        stroke: "#f0cf78",
+        "stroke-width": 2.5,
+        "stroke-dasharray": "5 3",
+        "pointer-events": "none",
+      }, topG);
+    }
   }
 }
 
@@ -157,7 +181,6 @@ function hitTest(svg, clientX, clientY, w, h, tool) {
   const py = (clientY - rect.top) * (h * CS / rect.height);
   const cx = Math.max(0, Math.min(w - 1, Math.floor(px / CS)));
   const cy = Math.max(0, Math.min(h - 1, Math.floor(py / CS)));
-  if (!EDGE_TOOLS.has(tool)) return { kind: "cell", x: cx, y: cy };
   const fx = px / CS - cx, fy = py / CS - cy;
   const dists = [
     ["V", cx, cy, fx],
@@ -166,8 +189,9 @@ function hitTest(svg, clientX, clientY, w, h, tool) {
     ["H", cx, cy + 1, 1 - fy],
   ];
   dists.sort((a, b) => a[3] - b[3]);
-  const [d, ex, ey] = dists[0];
-  return { kind: "edge", d, x: ex, y: ey, cellX: cx, cellY: cy };
+  const [d, ex, ey, edgeDist] = dists[0];
+  if (EDGE_TOOLS.has(tool)) return { kind: "edge", d, x: ex, y: ey, cellX: cx, cellY: cy };
+  return { kind: "cell", x: cx, y: cy, nearEdge: edgeDist < 0.22 ? { d, x: ex, y: ey } : null };
 }
 
 export { CS, EDGE_TOOLS, hitTest, renderCanvas };
