@@ -4,7 +4,7 @@ A local dungeon-crawler tabletop server (v0.5.0, forked from `hq_gamemaster`) wh
 Game Master and **Vaelen** narrates quests. One Python process (`hqgm`) serves the 3D/2D board, phone
 controllers, a visual Quest Editor, a persistent game store, server-enforced rules, and MCP tools for Claude.
 
-![The 3D board: the heroes on the stairway in Quest 1](docs/images/board-3d.jpg)
+![The 3D board: Barbarian's turn in Quest 1 with numbered Orcs, hero cards, and monster cards](docs/images/board-3d.jpg)
 
 ## Highlights
 
@@ -94,7 +94,14 @@ Heroes take turns using 2 Actions (Move, Attack, Cast Spell, Use Ability, Search
 Click a hero card on the left to inspect stats, active equipment slots, backpack items, and spells; monster
 cards appear on the right as enemies are revealed, with numbered badges for duplicate creature types.
 
-![A hero card: the Wizard's equipment, worn artifacts and items](docs/images/hero-card.jpg)
+![A hero card: the Wizard's v1.4 attributes and 4 Active Equipment Slots](docs/images/hero-card.jpg)
+
+### Phone Controller (`/phone`)
+
+Players at the table can join from their phones to pick a hero, view their mini-map, move, attack, cast
+spells, use abilities, and manage gear.
+
+<img src="docs/images/phone-controller.jpg" alt="Phone controller hero selection screen" width="320">
 
 ### Auto-Malakor & AI Voice
 
@@ -110,9 +117,9 @@ cards appear on the right as enemies are revealed, with numbered badges for dupl
   ```
   Character and ruling prompts live in `data/zargon_character.md` and `data/zargon_rules.md`.
 
-Prefer a flat map? Click the **2D** toggle in the top bar (remembered per browser).
+Prefer a flat map? Switch to **2D** in Menu > Settings (remembered per browser).
 
-![The 2D board (Quest 1 with every room shown, for the picture)](docs/images/board-2d.jpg)
+![The 2D SVG board with fog of war, hero cards, and monster stat cards](docs/images/board-2d.jpg)
 
 ### Saves and backups
 
@@ -130,6 +137,8 @@ each campaign's `history/` folder (newest 50):
 - **Visual Quest Editor:** Open http://127.0.0.1:8765/editor to build single-floor or multi-floor quests,
   load and edit any base quest, generate a procedural base map, validate live, save to
   `data/quests/custom/`, or click **Playtest** to launch straight onto the board.
+
+![The Visual Quest Editor showing a generated 2-floor crypt quest](docs/images/quest-editor.jpg)
 - **Procedural Generator CLI:**
   ```powershell
   .\.venv\Scripts\python scripts\quest_generate.py --seed 42 --style open --theme crypt --floors 2 --out data\quests\custom\crypt.json
