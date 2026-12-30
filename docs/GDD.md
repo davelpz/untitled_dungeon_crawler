@@ -1,7 +1,7 @@
-# Game Design Document (GDD) — Untitled Dungeon Crawler
+# Game Design Document (GDD): Blade & Sorcery
 
-**Version:** 1.4  
-**Design Goal:** A tactical tabletop dungeon crawler inspired by HeroQuest—retaining fast, accessible gameplay while adding deeper, D&D-lite combat mechanics without heavy rules overhead.
+**Version:** 1.5 (Synced with v0.5.0)  
+**Design Goal:** A tactical tabletop dungeon crawler inspired by HeroQuest, retaining fast, accessible gameplay while adding deeper, D&D-lite combat mechanics without heavy rules overhead. **Malakor** serves as Game Master and **Vaelen** narrates quests.
 
 ---
 
@@ -64,7 +64,7 @@ When a figure attacks a target, resolve the strike in two steps:
 - Roll a number of d6s equal to the Attacker's **Power** and sum the result.
 - Subtract the Defender's **Armor** from the sum (Static Subtraction).
 - **Minimum Damage:** A successful hit always deals at least **1 damage**, even if Armor exceeds the damage roll.
-- **Critical Effect:** On a natural **20**, the attack bypasses mitigation completely—ignore the Defender's Armor.
+- **Critical Effect:** On a natural **20**, the attack bypasses mitigation completely (ignore the Defender's Armor).
 
 ---
 
@@ -80,7 +80,7 @@ When a figure attacks a target, resolve the strike in two steps:
 
 ---
 
-## 6. Health Points (HP) & Baseline Stat Scaling *(Provisional — Subject to Playtesting)*
+## 6. Health Points (HP) & Baseline Stat Scaling *(Tuned via Playtesting)*
 
 These baseline ranges establish initial combat pacing so attacks land roughly 55%–65% of the time and encounters stay lethal and fast-paced.
 
@@ -117,7 +117,7 @@ These baseline ranges establish initial combat pacing so attacks land roughly 55
 
 ---
 
-## 7. Starting Hero Archetypes *(Provisional — Subject to Playtesting)*
+## 7. Starting Hero Archetypes
 
 All stats below represent base (unequipped) attributes before adding weapons, armor, shields, or accessories.
 
@@ -125,27 +125,30 @@ All stats below represent base (unequipped) attributes before adding weapons, ar
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | **Barbarian** | 14 | 6 | +3 | 2d6 | 10 | 0 | **Heavy Brawler:** Highest health and raw innate power; hits hard with any weapon and takes a beating. |
 | **Dwarf** | 12 | 5 | +3 | 1d6 | 10 | 1 | **Sturdy Tank:** Slower on their feet, but naturally tough with innate 1 Armor even before putting on mail or a shield. |
-| **Elf** | 10 | 7 | +4 | 1d6 | 12 | 0 | **Agile Skirmisher:** Fastest movement, sharpest innate Accuracy (+4), and highest base Evasion (12)—plus access to light magic. |
+| **Elf** | 10 | 7 | +4 | 1d6 | 12 | 0 | **Agile Skirmisher:** Fastest movement, sharpest innate Accuracy (+4), and highest base Evasion (12), plus access to light magic. |
 | **Wizard** | 8 | 6 | +2 | 1d6 | 11 | 0 | **Glass-Cannon Caster:** Fragile in a brawl, relying on spells, ranged attacks, and enchanted accessories rather than physical strength. |
 
 ---
 
-## 8. Classic Monsters & Enemy Stats *(Provisional — Subject to Playtesting)*
+## 8. Classic Monsters & Enemy Stats
+
+Quest maps reference monster types by ID (`data/monsters.json`) and inherit these baseline stats unless a named boss specifies explicit overrides.
 
 | Monster | HP | Movement | Accuracy | Power | Evasion | Armor | Combat Behavior & Feel |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | **Goblin** | 4 | 8 | +1 | 1d6 | 11 | 0 | **Fast Harasser:** Nimble skirmisher; quick on its feet, but drops cleanly in one solid blow. |
 | **Skeleton** | 5 | 6 | +1 | 1d6 | 10 | 1 | **Bony Skirmisher:** Bare bones deflect glancing blows (1 Armor), but easy to shatter. |
 | **Zombie** | 6 | 4 | +0 | 2d6 | 8 | 0 | **Shambling Brute:** Very slow and easy to hit (8 Evasion), but hits hard if ignored. |
-| **Orc** | 7 | 6 | +2 | 2d6 | 10 | 1 | **Frontline Soldier:** Well-rounded warrior—takes a couple of real hits to bring down. |
+| **Orc** | 7 | 6 | +2 | 2d6 | 10 | 1 | **Frontline Soldier:** Well-rounded warrior; takes a couple of real hits to bring down. |
 | **Abomination (Fimir)** | 9 | 6 | +2 | 2d6 | 10 | 2 | **Heavy Bruiser:** Tough armored trooper (2 Armor) that threatens frontliners in packs. |
 | **Mummy** | 10 | 4 | +2 | 2d6 | 9 | 2 | **Relentless Juggernaut:** Slow and easy to target, but soaks up heavy punishment. |
-| **Dread Warrior (Chaos)** | 11 | 6 | +3 | 3d6 | 11 | 2 | **Armored Elite:** Heavy plate (2 Armor) and 3d6 Power—demands focus-fire or stagger control. |
+| **Dread Warrior (Chaos)** | 11 | 6 | +3 | 3d6 | 11 | 2 | **Armored Elite:** Heavy plate (2 Armor) and 3d6 Power; demands focus-fire or stagger control. |
+| **Dread Sorcerer** | 11 | 6 | +3 | 2d6 | 11 | 1 | **Dark Caster:** Boss spellcaster archetype (e.g., Balur, Witch Lord) wielding Dread spells alongside solid ranged/melee threat. |
 | **Gargoyle** | 14 | 6 | +3 | 3d6 | 10 | 3 | **Dungeon Boss:** Towering stone terror (3 Armor, 3d6 Power); requires coordinated spells, flanking, or crits to bring down. |
 
 ---
 
-## 9. Starter Weapons *(Provisional — Subject to Playtesting)*
+## 9. Starter Weapons
 
 All weapon stats are additive modifiers added directly to the hero's base Accuracy and Power.
 
@@ -158,11 +161,11 @@ All weapon stats are additive modifiers added directly to the hero's base Accura
 | **Spear** | 2-Hand | Non-Wizard | Melee (Diagonal) | +1 | +1d6 | Can attack diagonally (reaching over a tank in a doorway). |
 | **Greataxe** | 2-Hand | Non-Wizard | Melee | +0 | +3d6 | Heavy two-hander; no accuracy bonus, massive damage ceiling. |
 | **Shortbow** | 2-Hand | Non-Wizard | Ranged | +1 | +1d6 | Affordable starter ranged weapon; requires clear line of sight. |
-| **Crossbow** | 2-Hand | Non-Wizard | Ranged | +2 | +2d6 | Superior ranged upgrade—more accurate and harder-hitting than a bow; requires clear line of sight. |
+| **Crossbow** | 2-Hand | Non-Wizard | Ranged | +2 | +2d6 | Superior ranged upgrade: more accurate and harder-hitting than a bow; requires clear line of sight. |
 
 ---
 
-## 10. Starter Armor, Shields & Accessories *(Provisional — Subject to Playtesting)*
+## 10. Starter Armor, Shields & Accessories
 
 All armor, shield, and accessory stats are additive modifiers added directly to the hero's base attributes.
 
@@ -172,7 +175,7 @@ All armor, shield, and accessory stats are additive modifiers added directly to 
 | **Leather Armor** | Body | Non-Wizard | +1 | +1 | 0 | Agile all-rounder; boosts both dodging and light mitigation. |
 | **Chainmail** | Body | Non-Wizard | +0 | +2 | 0 | Reliable frontline protection with no movement penalty. |
 | **Plate Mail** | Body | Non-Wizard | -1 | +3 | -1 | Heavy tank armor; easier to hit and slightly slower, but shrugs off major damage. |
-| **Buckler / Small Shield** | Off-Hand | Non-Wizard | +1 | +0 | 0 | Light parrying shield for agile fighters; keeps Evasion high. |
+| **Buckler** | Off-Hand | Non-Wizard | +1 | +0 | 0 | Light parrying shield for agile fighters; keeps Evasion high. |
 | **Tower Shield** | Off-Hand | Non-Wizard | +2 | +1 | -1 | Heavy wall of defense; pairs with a 1-hand weapon to turn a hero into a doorway tank. |
 | **Arcane Talisman** | Accessory | Wizard / Elf | +0 | +0 | 0 | Focuses magical energy; toggle mode on hero card when equipping between **Accuracy** (`+1 Accuracy` to spells) and **Power** (`+1d6 Power` to spells). |
 | **Ring of Protection** | Accessory | All Heroes | +1 | +0 | 0 | Simple defensive trinket usable by any hero. |
@@ -207,9 +210,15 @@ All armor, shield, and accessory stats are additive modifiers added directly to 
   - **Jumping a Revealed Trap:** While moving, a figure may attempt to leap over a revealed trap by rolling `1d6` (on `2–6`, they clear it; on a `1`, they trigger it and end their move).
   - **Disarming a Revealed Trap (1 Action):** While adjacent to a revealed trap, the Dwarf (naturally) or any hero carrying a Toolkit may spend 1 Action to disarm it by rolling `1d6` (Dwarf succeeds on `2–6`; Toolkit succeeds on `4–6`; failing triggers the trap).
 
+### 11.5 Flexible Maps, Multi-Zone Dungeons & Companions
+
+- **Custom Board Layouts:** Quests may omit `layout` to use the classic 26x19 board, or specify a custom `BoardLayout` with arbitrary dimensions, multi-rectangle rooms, explicit internal walls, doorless archways (`openEdges`), non-playable `void` silhouettes, and a visual `theme` (`dungeon`, `cavern`, `crypt`, `outdoor`). Unexplored custom geometry is withheld from clients under fog of war.
+- **Multi-Floor / Multi-Zone Quests:** A quest may define multiple named `zones` connected by `transitions` (`stairs`, `portal`, `gate`). When the active hero activates a transition they stand on, the entire living party (and any living companions) transitions together to the destination zone while preserving per-zone state (explored fog, open doors, furniture, traps, and monsters) if the party returns.
+- **Companions / Allies:** Escorted allies (such as Sir Ragnar in Quest 2) use fixed Movement (default 4 squares), defend with passive Evasion and Armor, and are moved by their escort after the escort's own turn.
+
 ---
 
-## 12. Magic, Spells & Cooldowns *(Provisional — Subject to Playtesting)*
+## 12. Magic, Spells & Cooldowns
 
 ### 12.1 Spellcasting & Cooldown Rules
 
@@ -255,11 +264,11 @@ All armor, shield, and accessory stats are additive modifiers added directly to 
 
 ---
 
-## 13. Hero Abilities & Cooldowns *(Provisional — Subject to Playtesting)*
+## 13. Hero Abilities & Cooldowns
 
 ### 13.1 Shared Cooldown Rules
 
-- Hero Abilities follow the exact same cooldown tracking as spells—place a die or token on the ability card when used, tick it down by 1 at the start of the hero's turn, and reset all cooldowns to 0 whenever there are no monsters in Line of Sight.
+- Hero Abilities follow the exact same cooldown tracking as spells: place a die or token on the ability card when used, tick it down by 1 at the start of the hero's turn, and reset all cooldowns to 0 whenever there are no monsters in Line of Sight.
 - **0-Turn Cooldown (At-Will / Triggered):** Abilities with a 0-turn cooldown require no timer die and are always available whenever their condition is met (limited to once per turn unless noted otherwise).
 
 ### 13.2 Starter Hero Abilities
@@ -277,7 +286,7 @@ All armor, shield, and accessory stats are additive modifiers added directly to 
 
 ---
 
-## 14. Treasure Deck & Gold Economy *(Provisional — Subject to Playtesting)*
+## 14. Treasure Deck, Campaign Progression & Gold Economy
 
 ### 14.1 24-Card Treasure Deck & Deck Handling
 
@@ -324,7 +333,7 @@ All heroes start Quest 1 with **0 Gold** and basic starting gear:
 | Item | Slot | Restriction | Price | Notes |
 | --- | --- | --- | --- | --- |
 | **Padded Robes** | Body | All Heroes | 75 Gold | Light `+1 Evasion` upgrade for casters. |
-| **Buckler / Small Shield** | Off-Hand | Non-Wizard | 100 Gold | Affordable `+1 Evasion` pairing for 1-hand weapons. |
+| **Buckler** | Off-Hand | Non-Wizard | 100 Gold | Affordable `+1 Evasion` pairing for 1-hand weapons. |
 | **Leather Armor** | Body | Non-Wizard | 150 Gold | Balanced starter armor (`+1 Evasion`, `+1 Armor`). |
 | **Tower Shield** | Off-Hand | Non-Wizard | 250 Gold | Heavy frontline defense (`+2 Evasion`, `+1 Armor`, `-1 Movement`). |
 | **Chainmail** | Body | Non-Wizard | 400 Gold | Solid `+2 Armor` without slowing the hero down. |
@@ -342,9 +351,23 @@ All heroes start Quest 1 with **0 Gold** and basic starting gear:
 | **Potion of Defense** | All Heroes | 200 Gold | *(Free on your turn)* Gain `+2 Evasion` and `+1 Armor` until the start of your next turn. |
 | **Heroic Brew** | All Heroes | 250 Gold | *(Free before attacking)* Gain +1 free Attack Action this turn. |
 
+### 14.4 Campaign Progression
+
+- Gold, items, equipment, and titles carry from quest to quest.
+- If a quest is **failed** (all heroes fall), the party cannot advance to the next quest in the Quest Book and must retry the failed quest.
+
 ---
 
-## 15. Open / Upcoming Design Modules & Future Expansions
+## 15. Procedural Dungeons & Quest Editor
 
-- Sample Quest / Playtest Encounter
-- Future Expansion: Expanded Spell Lists & Additional Schools of Magic
+- **Seeded Procedural Generator (`hqgm/generator.py`):** Generates deterministic, validated, and reachability-checked single-floor or multi-floor quests from a seed, dimensions, room count, layout style (`classic`, `open`, `cavern`), theme (`dungeon`, `cavern`, `crypt`, `outdoor`), difficulty (`easy`, `normal`, `hard`), and win mode (`boss` or `clear`).
+- **Visual Quest Editor (`/editor`):** Full browser-based authoring tool supporting all Quest 1-14 mechanics, custom layouts, multi-zone transitions, procedural base-map generation, live validation, JSON save/import/export, and one-click playtesting.
+
+---
+
+## 16. Open / Upcoming Design Modules & Future Expansions
+
+- **Expanded Magic System (Issue #23):** Additional elemental spells, new schools of magic, and deeper caster progression.
+- **Procedural Mode UI Surfacing:** Exposing procedural quests directly to players (e.g., Skirmish / Random Quest mode or Endless Delve).
+- **Split-Party Multi-Zone Support:** Optional future extension allowing heroes to explore different zones simultaneously.
+- **New Campaigns & Monster Archetypes:** Additional quest books, custom themed 3D tilesets per biome, and new enemy types.
